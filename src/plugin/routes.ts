@@ -1,0 +1,16 @@
+export const routes = [
+  { id: 'dashboard', title: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { id: 'scenes', title: 'Scenes', icon: 'M3 4h18v16H3z M10 9l5 3-5 3z' },
+  { id: 'characters', title: 'Characters', icon: 'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-2a6 5 0 0 1 12 0v2 M15 4a4 4 0 0 1 0 7 M17 14q5 1 5 7' },
+  { id: 'unknown-characters', title: 'Unknown Characters', icon: 'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-2a6 5 0 0 1 12 0v2 M16 7a3 3 0 1 1 4 3q-1 1-1 3 M19 17v.1' },
+  { id: 'categories', title: 'Categories', icon: 'M2 5h8l2 3h10v12H2z M2 11h20' },
+  { id: 'all-tags', title: 'All Tags', icon: 'M3 3h9l10 10-9 9L3 12z M8 8h.1' },
+  { id: 'songs', title: 'Songs', icon: 'M9 17V5l12-2v12 M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0 M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0' },
+  { id: 'guided-tagger', title: 'Guided Tagger', icon: 'M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9' },
+  { id: 'rules-profiles', title: 'Rules & Profiles', icon: 'M3 7h5m5 0h8 M8 4h5v6H8z M3 17h10m5 0h3 M13 14h5v6h-5z' },
+  { id: 'saved-filters', title: 'Saved Filters', icon: 'M5 3h14v18l-7-5-7 5z' }
+] as const
+
+export function resolveRoute(hash: string) {
+  return routes.find(route => '#' + route.id === hash) ?? routes[0]
+}

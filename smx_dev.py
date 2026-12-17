@@ -1,6 +1,7 @@
 """Disposable Windows Stash lab. No configurable remote endpoint."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import http.client
 import json
@@ -190,14 +191,160 @@ def flags():
     return ["--config", str(CFG), "--host", ADDRESS[0], "--port", "9998", "--nobrowser"]
 
 
-def start():
+def plugin_inventory(folder):
+    inspect_tree(folder)
+    return {
+        str(p.relative_to(folder)): digest(p) if p.is_file() else None
+        for p in folder.rglob("*")
+    }
+
+
+def check_plugins():
+    plugins = D / "plugins"
+    require(not any((D / "scrapers").iterdir()), "Unexpected scrapers")
+    if not any(plugins.iterdir()):
+        return False
+    record = D / "config/smx-files.json"
+    require(
+        record.is_file()
+        and list(plugins.iterdir()) == [plugins / "smx"]
+        and plugin_inventory(plugins / "smx") == json.loads(record.read_text()),
+        "Unknown or changed plugin files",
+    )
+    return True
+
+
+def npm(script, **extra):
+    executable = shutil.which("npm.cmd")
+    if not executable:
+        raise RuntimeError("npm.cmd missing")
+    temp = str(D / "tmp")
+    subprocess.run(
+        [executable, "run", script],
+        cwd=ROOT,
+        check=True,
+        env={
+            **{k: v for k, v in os.environ.items() if not k.startswith("STASH_")},
+            "TEMP": temp,
+            "TMP": temp,
+            "npm_config_cache": str(D / "tmp/npm"),
+            **extra,
+        },
+    )
+
+
+def deploy():
+    exists = check_plugins()
+    if PID.exists():
+        status()
+        require(exists, "Stop Stash for initial deploy")
+    else:
+        free()
+    build = D / "run/build"
+    if build.exists():
+        shutil.rmtree(build)
+    npm("build")
+    inspect_tree(build)
+
+    inventory = plugin_inventory(build)
+    assets = build / "app/assets"
+    expected = {"entry.js", "smx.yml", "app", "app/index.html", "app/assets"}
+    for extension in ("js", "css"):
+        (asset,) = assets.glob(f"index-*.{extension}")
+        expected.add(asset.relative_to(build).as_posix())
+    require({Path(p).as_posix() for p in inventory} == expected, "Unexpected bundle")
+    target = D / "plugins/smx"
+    check_plugins()
+    old = D / "run/previous"
+    if old.exists():
+        shutil.rmtree(old)
+    if exists:
+        target.rename(old)
+    try:
+        build.rename(target)
+        record = D / "config/smx-files.json"
+        tmp = record.with_suffix(".tmp")
+        tmp.write_text(json.dumps(inventory, sort_keys=True))
+        tmp.replace(record)
+    except OSError:
+        if target.exists():
+            target.rename(build)
+        if exists:
+            old.rename(target)
+        raise
+    print("Deployed", target, flush=True)
+
+
+def sources():
+    files = [ROOT / "vite.config.ts", ROOT / "package.json"]
+    for folder in ("src", "plugin"):
+        files.extend(p for p in (ROOT / folder).rglob("*") if p.is_file())
+    return {p: p.stat().st_mtime_ns for p in files}
+
+
+@contextmanager
+def locked():
+    import msvcrt
+
+    owned()
+    with (D / "lock").open("a+b") as lock:
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        yield
+
+
+def watch():
+    # Keep status and stop available between builds. Bind this watcher to one run.
+    with locked():
+        require(PID.is_file(), "Start the deployed instance before watch")
+        owner = process()
+        last = sources()
+        deploy()
+    try:
+        while owner.is_running():
+            time.sleep(1)
+            current = sources()
+            if current != last:
+                last = current
+                try:
+                    with locked():
+                        if not PID.exists() or process() != owner:
+                            return
+                        deploy()
+                except subprocess.CalledProcessError:
+                    print("Build failed. Waiting for changes.")
+    except KeyboardInterrupt:
+        return
+
+
+def smoke():
+    import bcrypt
+
+    free()
+    require(check_plugins(), "Deploy first")
+    original = CFG.read_bytes()
+    for mode in ("normal", "disabled", "auth"):
+        secret = secrets.token_urlsafe(24) if mode == "auth" else ""
+        hashed = (
+            bcrypt.hashpw(secret.encode(), bcrypt.gensalt()).decode() if secret else ""
+        )
+        try:
+            child = start(disabled=mode == "disabled", password_hash=hashed)
+            try:
+                npm("smoke", SMX_MODE=mode, SMX_TEST_SECRET=secret)
+            finally:
+                child.terminate()
+                child.wait(10)
+                PID.unlink()
+        finally:
+            CFG.write_bytes(original)
+
+
+def start(*, disabled=False, password_hash=""):
     free()
     require(digest(EXE) == SHA, "Wrong binary")
     verify_tools()
-    for folder in ("plugins", "scrapers"):
-        require(
-            not any((D / folder).iterdir()), "M0A requires empty plugins and scrapers"
-        )
+    check_plugins()
     settings = yaml.safe_load(CFG.read_text(encoding="utf8"))
     require(
         all(isinstance(settings.get(key), str) for key in SECRETS), "Missing secret"
@@ -209,6 +356,10 @@ def start():
         **{k: settings[k] for k in SECRETS},
         "notifications_enabled": False,
     }
+    if disabled:
+        safe["plugins"] = {"package_sources": [], "disabled": ["smx"]}
+    if password_hash:
+        safe.update(username="smx-test", password=password_hash)
     CFG.write_text(yaml.safe_dump(safe), encoding="utf8")
     with (D / "logs/start.log").open("ab") as out:
         child = subprocess.Popen(
@@ -229,8 +380,9 @@ def start():
         for _ in range(120):
             require(child.poll() is None, "Startup failed, see .dev/logs/start.log")
             if listeners() == [(ADDRESS, process().pid)]:
-                status()
-                return
+                if not password_hash:
+                    status()
+                return child
             time.sleep(0.25)
         raise RuntimeError("Listener verification failed")
     except BaseException:
@@ -498,7 +650,16 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup").add_argument("--stash-version", choices=["0.32.1"])
-    for command in ("start", "stop", "status", "seed", "backup"):
+    for command in (
+        "start",
+        "stop",
+        "status",
+        "seed",
+        "backup",
+        "deploy",
+        "watch",
+        "test",
+    ):
         commands.add_parser(command)
     destroy = commands.add_parser("reset")
     destroy.add_argument("--confirm")
@@ -509,15 +670,12 @@ def main():
             sys.platform == "win32" and platform.machine() == "AMD64",
             "Windows x64 only",
         )
-        import msvcrt
-
         if args.command == "setup" and not D.exists():
             D.mkdir()
             (D / "owner").write_text(str(ROOT))
-        owned()
-        with (D / "lock").open("a+b") as lock:
-            lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        if args.command == "watch":
+            return watch()
+        with locked():
             if args.command == "setup":
                 free()
                 setup()
@@ -529,9 +687,14 @@ def main():
                 free()
                 print("Stopped")
             else:
-                {"stop": stop, "status": status, "seed": seed, "backup": backup}[
-                    args.command
-                ]()
+                {
+                    "deploy": deploy,
+                    "test": smoke,
+                    "stop": stop,
+                    "status": status,
+                    "seed": seed,
+                    "backup": backup,
+                }[args.command]()
     except (
         RuntimeError,
         ValueError,

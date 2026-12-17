@@ -1,0 +1,8 @@
+name: Stash Metadata Extended
+description: Alternate library navigation with a link back to classic Stash
+version: 0.1.0
+ui:
+  javascript:
+    - entry.js
+  assets:
+    /: app

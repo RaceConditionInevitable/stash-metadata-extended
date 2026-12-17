@@ -22,3 +22,46 @@ Ran setup, start, status, seed twice, stop, backup, restart and seed, stop, rese
 - No shutdown mutation in pinned schema. Stop rejects active jobs and uses Windows termination after PID, creation time, executable and arguments checks. Stopped snapshots preserve SQLite sidecars. No live DB manipulation. Requires a trusted local user and exclusive workspace access. Windows x64 only.
 
 Stopped for M0A review. Next prompt after explicit acceptance only — “Implement M0B only according to ROADMAP.md and docs/dev-environment.md.” No commit or deployment.
+
+## 2026-12-17 M0B review gate
+
+User approved M0A. Committed its eight files on main as ea65b0b before starting M0B. M0B remains uncommitted.
+
+### Design and files
+
+- Verified v0.32.1 pkg/plugin/config.go, ui/v2.5/src/docs/en/Manual/UIPluginApi.md, pluginApi.tsx, index.tsx, internal/api/authentication.go and internal/manager/config/config.go against the local Windows binary. Checked the StashUI README for its direct entry behavior. No third-party plugin code reused or installed.
+- plugin/smx.yml declares ui.javascript and ui.assets with / mapped to app. plugin/index.html loads Vite's relative module and CSS. src/plugin/entry.ts and navigation.ts add one link after the native brand. src/plugin/bootstrap.ts mounts and unmounts src/ui/Shell.svelte. A separate document isolates CSS. Library and About use hashes. The native collections and classic fallback use relative links. No React dependency, server, domain implementation or GraphQL writes added.
+- package.json, package-lock.json, tsconfig.json, vite.config.ts and playwright.config.ts pin and configure the build and tests. Svelte 5.61.1, TypeScript 5.9.3, Vite 7.3.8, Vitest 4.1.12 and Playwright 1.66.0 on Node 24.18.0 and npm 12.1.0. Checked npm lock license fields including MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, BlueOak-1.0.0 and CC0-1.0. Only the private project has no license field. Added bcrypt 4.3.0 (Apache-2.0) to pyproject.toml and uv.lock for temporary login tests.
+- smx_dev.py adds guarded deploy, watch and test. test_smx_dev.py verifies plugin inventory refusal. tests/unit/shell.test.ts covers entry origin, observer disposal and shell lifecycle. tests/e2e/shell.spec.ts covers the real loader, keyboard and history, reload, fallback, disabled mode, login and simulated prefix. Updated README.md and docs/dev-environment.md.
+
+### Verification and corrections
+
+Follow [the exact command sequence](dev-environment.md#running-m0b). Installed pinned npm dependencies using npm.cmd install --save-dev --save-exact --ignore-scripts --no-audit --no-fund --cache .dev/tmp/npm. Repeated npm.cmd ci --offline --ignore-scripts --no-audit --no-fund with the same cache in a clean .dev/run copy. npm.cmd run build produced byte-identical output for all five deployed files. Removed the temporary copy after verification. uv --no-cache sync --locked resolved ten packages. Sandbox fetching setuptools failed once and approved sync succeeded.
+
+- npm.cmd run check passed without errors or warnings. npm.cmd test passed 3/3. uv --no-cache run --locked python -m unittest -v passed 8/8. The handover validator passed all three groups. Ruff and mypy passed on both Python files after narrowing the optional npm path. git diff --check passed with Windows line ending notices.
+- uv --no-cache run --locked smx-dev test started and stopped three private v0.32.1 instances. Playwright on installed Edge passed four cases across normal, disabled and authenticated configurations. The subpath case runs only in normal mode, so two other invocations report it skipped. First run exposed a duplicate path and a native dialog. Corrected the entry to resolve against /plugin/smx/javascript and used the dialog close control. Verified /plugin/smx/assets/index.html, JS, CSS, back/forward, reload, one entry after returning, native Scenes and password redirect followed by login. Disabled SMX left classic navigation available and returned HTTP 400 for the direct asset. Temporary credentials stayed out of process arguments and screenshots. No live proxy was configured. Playwright simulated /lab/ asset routing. The navbar selector and script path are specific to this pinned release.
+- Tested smx-dev deploy, start, watch, status and stop with the same uv prefix. PID 15272 served index-C65EZO2o.js then index-BNU-GiIM.js after a source edit without restarting. The first watcher held the CLI lock between builds and the terminal did not deliver Ctrl+C. Ended the verified watcher by PID, start time, argv and cwd, then corrected lock scope. Retested with PID 29568. Status worked between builds, another source edit rebuilt and stop ended both the server and watcher. Refresh the browser to see changes. Manifest hot reload was not established.
+- Final status Stopped. Local SMX remains deployed under .dev/plugins/smx. No production deployment or access. No M1 work.
+
+Stop for M0B approval. Suggested next prompt after review — “Implement M1 only according to ROADMAP.md and docs/persistence.md.”
+
+## 2026-12-17 M0B acceptance checklist after shell review
+
+This review supersedes the earlier Library and About navigation description. Reviewed AGENTS.md, ROADMAP.md, ARCHITECTURE.md, docs/ui.md, docs/acceptance.md and docs/dev-environment.md. The previous shell exited to native collections and lacked the requested application routes. Kept the standard plugin entry and separate same-origin document. Added src/plugin/routes.ts, revised src/ui/Shell.svelte, tests/unit/shell.test.ts and tests/e2e/shell.spec.ts, and corrected README.md and docs/dev-environment.md.
+
+- [x] Persistent header, responsive navigation and explicit Classic Stash exit. Dashboard is the default and fallback for unknown fragments.
+- [x] Ten internal routes verified by heading, URL and active link. Dashboard, Scenes, Characters, Unknown Characters, Categories, All Tags, Songs, Guided Tagger, Rules & Profiles and Saved Filters retain the same navigation element. The nine future views show an unavailable message.
+- [x] Playwright on installed Edge and Stash v0.32.1 verified keyboard entry, back, forward, refresh on Saved Filters, classic return and re-entry. No duplicate navigation or classic entry.
+- [x] Mount and cleanup verified. Vitest checked a single hash listener and removal of the same callback. Playwright dispatched persisted and non-persisted pagehide events to verify retention and unmount. Classic navbar font and color matched before and after the visit. No SMX root or plugin stylesheet remained in classic.
+- [x] Verified relative JS and CSS assets, mobile navigation without horizontal overflow at 375 px, simulated /lab/ deep link, password login and disabled plugin behavior.
+- [x] Built, deployed and watched the shell using the existing commands below. The server requires no Node or watcher at runtime.
+- [x] No functional browsers, GraphQL data integration, engine, persistence, tagging or production work. Dev Stash and watch stopped. M0B remains uncommitted for review.
+
+### Commands and results for this revision
+
+- npm.cmd run check passed with zero errors and warnings. npm.cmd test passed 3/3 Vitest cases. npm.cmd run build passed. The final build inventory and file hashes matched the deployed plugin.
+- uv --no-cache run --locked smx-dev deploy passed. Ran uv --no-cache run --locked smx-dev start, then uv --no-cache run --locked smx-dev watch. Editing dashboard copy changed index-ChZ2EgCS.js to index-BweljJIr.js in the deployed output. The watcher exited successfully after uv --no-cache run --locked smx-dev stop. The following browser suite loaded the new bundle.
+- uv --no-cache run --locked smx-dev test passed four applicable Playwright cases across three configurations. The simulated prefix case runs only in normal mode, with two intentional skips in disabled and auth modes. The first run matched the Dashboard paragraph in a placeholder text assertion. Changed the assertion to match the exact heading and reran all modes successfully.
+- uv --no-cache run --locked python -m unittest -v passed 8/8 safeguards. uv --no-cache run --locked python scripts/validate_handover.py passed all three groups. uv --no-cache run --locked smx-dev status reported Stopped.
+
+Remaining limits include the simulated prefix instead of a deployed reverse proxy, synthetic pagehide checks for browser cache behavior, and the version-specific classic navbar selector. Refresh after watch builds and restart for manifest changes. Stop here for M0B review.

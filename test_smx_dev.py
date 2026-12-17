@@ -33,6 +33,26 @@ class Guards(unittest.TestCase):
             )
         )
 
+    def test_plugin_integrity(self):
+        lab.initialize()
+        self.assertFalse(lab.check_plugins())
+        folder = self.dev / "plugins/smx"
+        folder.mkdir()
+        script = folder / "entry.js"
+        script.write_text("test")
+        with self.assertRaises(RuntimeError):
+            lab.check_plugins()
+        record = self.dev / "config/smx-files.json"
+        record.write_text(json.dumps(lab.plugin_inventory(folder)))
+        self.assertTrue(lab.check_plugins())
+        script.write_text("changed")
+        with self.assertRaises(RuntimeError):
+            lab.check_plugins()
+        script.write_text("test")
+        (self.dev / "plugins/foreign").mkdir()
+        with self.assertRaises(RuntimeError):
+            lab.check_plugins()
+
     def test_port(self):
         with socket.socket() as other:
             other.bind(lab.ADDRESS)
