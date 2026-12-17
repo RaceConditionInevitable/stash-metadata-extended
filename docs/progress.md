@@ -101,3 +101,27 @@ Stopped at M1. No M2 work. Next prompt only after review and explicit authorizat
 
 Expanded docs/persistence.md after reviewing the M1 adapter, live, helper and browser probes. Documented lost-update timing, the limits of partial writes, and the difference between fixed-image storage and frame capture. Later safeguards and end-to-end image tests are proposals only. Documentation-only change. No runtime tests rerun. No M2 work.
 User approved M1 for commit with one editing tab per scene. Recorded this scope in docs/decisions.md and docs/persistence.md. No further concurrency or image work requested at this gate.
+
+## 2026-12-17 M2 domain engine review gate
+
+Recorded the approved single-tab assumption in docs/decisions.md and docs/persistence.md before committing M1 as 066a997. The known concurrent-tab limitation requires no further work for M2. Image input and capture constraints remain as documented.
+
+Implemented the offline TypeScript model in src/core/model.ts, src/core/time.ts, src/core/relationships.ts and src/core/validate.ts. Added tests/unit/domain.test.ts and tsconfig.core.json. See [the domain contract](data-model.md#m2-offline-engine-contract) for interpretation of fixture defaults, timing and cross-assignment exclusivity. No new dependencies.
+
+### Acceptance checklist
+
+- [x] Strict versioned scene, registry and tag definition schemas. One JSON-string scene boundary, explicit scope, revision checks and structured diagnostics for invalid or unresolved references.
+- [x] Separate local characters and appearances, default appearance construction, unknown usage IDs and links to performers or recordings without replacing local IDs. Reserved song and recording identities only.
+- [x] Named typed slots, minimum and maximum counts including unlimited groups, duplicate policies, per-participant exclusivity, optional and required slots, ordered roles and canonical unordered participant sets.
+- [x] Glasses accepts separate wearers. Fighting validates distinct participants independently of the scene signature. Defeat preserves direction and yields two views of a4. Protection supports groups. Repeatable facts and nonrepeatable duplicates tested separately.
+- [x] Half-open interval bounds, unknown versus whole-file timing, sort order, overlapping usages and timestamp-only references tested. Review contexts distinguish all four states and explicit negatives. Drafts and provenance survive serialization.
+
+### Commands and outcomes
+
+- npm.cmd test passed 46/46 across three files, including 35 M2 tests running in Node against the supplied JSON fixtures and all 177 original plus 10 example definitions. The first 40 passed. A follow-up check showed Zod skipped an own __proto__ key in a record. Added prevalidation and a regression test. The first extended run passed 45/46 because the test constructed malformed JSON with a trailing comma. Corrected the test input and reran successfully.
+- npm.cmd run check passed with zero errors and warnings. node_modules/.bin/tsc.cmd -p tsconfig.core.json passed without DOM or Node ambient types.
+- uv --no-cache run --locked python scripts/validate_handover.py passed all three groups. npm.cmd run build passed. Compared generated inventory and file hashes with the deployed UI-only shell and found them identical. uv --no-cache run --locked smx-dev status returned Stopped.
+
+The supplied catalog and fixtures remain unchanged. No live Stash operations, native projections, persistence writes, UI features or M3 implementation were added. The M2 gate is offline. The caller must supply scoped records and stable IDs. The engine handles one selected file per scene document. No open M2 test failures. The user approved M2 for commit.
+
+Stop here. Suggested next prompt only after acceptance — “Implement M3 only according to ROADMAP.md, docs/synchronization.md and the approved single-tab scene editing assumption.”
