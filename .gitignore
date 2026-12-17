@@ -17,3 +17,4 @@ dev.local.toml
 *.sqlite-shm
 *.log
 .DS_Store
+*.egg-info/

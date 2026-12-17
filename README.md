@@ -4,7 +4,7 @@ Development handover, revision 1 · 17 December 2026
 
 A standalone, lightweight AMV metadata and browsing frontend delivered as a standard Stash plugin. Stash remains the media server and source of native scenes, performers and tags. SMX extends it with typed contextual assignments, unidentified characters, multiple appearances, a layered visual category browser, configurable guided questionnaires, same-entity search, relationships with inverse presentation and a reusable soundtrack catalog.
 
-This is a specification and starter asset package, **not an implemented plugin or running Stash instance**. Codex will build it milestone by milestone. The user already has Codex CLI and is developing the independent AMV Analyzer in a separate repository.
+M0A includes the Windows x64 development CLI. See [setup and verification](docs/dev-environment.md#running-m0a-on-windows-x64). The plugin is still planned. The user already has Codex CLI and is developing the independent AMV Analyzer in a separate repository.
 
 ## Start
 
@@ -29,6 +29,6 @@ The initial dev target is Stash **v0.32.1**, loopback `127.0.0.1:9998`, Python 3
 - `docs/acceptance.md`, `docs/decisions.md`, `docs/references.md` — test plan, settled choices, remaining decisions, upstream links.
 - `catalog/` — byte-preserved CSV, descriptions and 177 SVGs; proposed SMX seed taxonomy and definition mapping.
 - `fixtures/` — deterministic synthetic examples and expected outcomes; not production imports.
-- `dev.example.toml` — illustrative configuration consumed by the future M0A CLI.
+- `dev.example.toml` — illustrative settings only.
 
-No production credentials or personal media are included. Never point development scripts at the real server. All proposed code interfaces and commands are specifications until implemented and tested.
+No production credentials or personal media are included. Never point development scripts at the real server. See docs/progress.md for verified commands and limitations.

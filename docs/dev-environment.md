@@ -9,7 +9,7 @@ Stash is a compiled Go application. uv manages Python tooling and launches the o
 - Bind to 127.0.0.1:9998 only (not 0.0.0.0); fail on occupied port, verify actual listener and health. Never reuse an existing instance. Test GraphQL version and identify owned dev process. Disable external metadata scrapers and external integrations. Synthetic media only. Development instance may use local-only authentication as documented; never expose tokens or bind publicly.
 - Own process via PID plus executable/start-time/ownership marker, verify before shutdown. Prefer graceful stop; terminate only confirmed owned process. Reset guarded by canonical path checks, marker, explicit confirmation and stopped process. No symlink escapes. Backups via supported Stash mechanism or consistent stopped-instance copy, not copying a live SQLite file alone.
 
-## CLI to implement (not currently available)
+## CLI contract (deploy, watch and test wrapper deferred)
 ```
 uv sync
 uv run smx-dev setup [--stash-version 0.32.1]
@@ -30,3 +30,42 @@ Generate small deterministic videos using FFmpeg test patterns or solid colors, 
 
 ## M0B build and E2E
 Vite/Svelte build outputs standard Stash plugin manifest, JS/CSS/assets. Verify exact manifest fields and loader format (single bundle if needed); no external CDN. Test base-path and auth, mounting/unmounting, back navigation, classic Stash remains usable, no duplicated listeners, CSS isolation, asset reload and plugin disable. Playwright browser install requires approval if sandbox demands. Use local screenshots/logs, never screenshots of production. Future compatibility matrix tests each Stash version in separate dev directory or explicitly reset/snapshot with migration plan; never upgrade the only DB irreversibly.
+## Running M0A on Windows x64
+
+Use a normal Windows account with a loaded profile, uv, CPython 3.12 and standalone FFmpeg and ffprobe executables on PATH. Use a trusted checkout on a local disk without junctions. Keep .dev private and under exclusive control. Do not copy personal files, plugins or scraper code there. Run from the repository root in PowerShell.
+
+```powershell
+uv --no-cache sync --locked
+uv --no-cache run --locked smx-dev setup --stash-version 0.32.1
+uv --no-cache run --locked python -m unittest -v
+uv --no-cache run --locked smx-dev start
+uv --no-cache run --locked smx-dev status
+uv --no-cache run --locked smx-dev seed
+uv --no-cache run --locked smx-dev seed
+uv --no-cache run --locked smx-dev stop
+uv --no-cache run --locked smx-dev backup
+uv --no-cache run --locked smx-dev start
+uv --no-cache run --locked smx-dev seed
+uv --no-cache run --locked smx-dev stop
+```
+
+Setup fetches the pinned Windows executable if absent, verifies its release digest and copies the two local media tools. Compare the printed mapping hashes across runs. While running, the unauthenticated UI is at http://127.0.0.1:9998/ and is accessible to other local users. Only use this on a trusted machine. The CLI ignores dev.example.toml and inherited Stash settings. It regenerates the config from an allowlist on start, preserving local signing secrets. Use the CLI exclusively. Do not edit the config, run competing clients or manipulate files during operations.
+
+The test clips are three-second synthetic color cuts with sine tones. Scene filenames are stable keys. The mapping at .dev/database/fixtures.json includes IDs and media digests. Native associations illustrate solo, variants, defeat, group and legacy cases. Other clips reserve scenarios for later work. No extended semantics, catalog import or automatic unknown performer creation. The CLI refuses ambiguous records and limits reads to 50 per entity type.
+
+Backups include the stopped database directory with WAL and sidecars, config including secrets, mapping, media and other data directories. Keep snapshots local. They exclude tools, runtime locks and earlier backups. Reset erases those data directories and keeps tools and snapshots. Restore replaces the same directories. Choose one command while stopped and substitute the ID printed by backup.
+
+```powershell
+uv --no-cache run --locked smx-dev reset --confirm RESET-SMX
+uv --no-cache run --locked smx-dev reset --confirm RESET-SMX --restore YOUR_SNAPSHOT_ID
+```
+
+After restore run start, seed and stop and compare the mapping hash. If a port, owner or PID check fails, leave other processes alone. Inspect only .dev/logs/start.log and .dev/run/process.json locally. Never bypass verification or reset an uncertain instance. A stale PID needs manual review. Windows termination can leave SQLite recovery files. Preserve all of them.
+
+For static checks run after setup with Stash stopped.
+
+```powershell
+uv --no-cache run --locked python scripts/validate_handover.py
+uv --no-cache run --locked ruff check --no-cache smx_dev.py test_smx_dev.py
+uv --no-cache run --locked mypy --cache-dir .dev/tmp/check smx_dev.py test_smx_dev.py
+```
