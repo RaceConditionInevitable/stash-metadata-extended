@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="K-Pop">
+<title>K-Pop</title>
+<rect width="120" height="120" fill="#39263c"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#ff9ed6" color="#ff9ed6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-20 -31H20Q46 -31 46 0T20 31H-20Q-46 31-46 0T-20 -31Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M5 35 10 14l14 10 14-10 5 21Z M5 35v6h38v-6M24 5v10m-5-5h10"/></g>
+</g></g></svg>

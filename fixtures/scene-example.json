@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "sceneId": "scene-fixture-01",
+  "fileId": "file-fixture-01",
+  "durationSeconds": 120,
+  "characters": [
+    {
+      "id": "char-a",
+      "performerId": "performer-a",
+      "label": "Character A",
+      "identityStatus": "identified",
+      "gender": "male"
+    },
+    {
+      "id": "char-b",
+      "performerId": "performer-b",
+      "label": "Character B",
+      "identityStatus": "identified",
+      "gender": "female"
+    },
+    {
+      "id": "char-u",
+      "performerId": null,
+      "label": "Unknown #1",
+      "identityStatus": "unknown",
+      "gender": "unknown"
+    }
+  ],
+  "appearances": [
+    {
+      "id": "app-a1",
+      "characterId": "char-a",
+      "label": "Normal",
+      "intervals": [
+        {
+          "start": 0,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "id": "app-a2",
+      "characterId": "char-a",
+      "label": "Transformation",
+      "intervals": [
+        {
+          "start": 50,
+          "end": 120
+        }
+      ]
+    },
+    {
+      "id": "app-b1",
+      "characterId": "char-b",
+      "label": "Default",
+      "intervals": []
+    },
+    {
+      "id": "app-u1",
+      "characterId": "char-u",
+      "label": "Default",
+      "intervals": []
+    }
+  ],
+  "songUsages": [
+    {
+      "id": "usage-1",
+      "recordingId": "rec-1",
+      "identityStatus": "identified",
+      "intervals": [
+        {
+          "start": 0,
+          "end": 75
+        }
+      ]
+    },
+    {
+      "id": "usage-2",
+      "recordingId": null,
+      "label": "Unknown Song #1",
+      "identityStatus": "unknown",
+      "intervals": [
+        {
+          "start": 70,
+          "end": 120
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "id": "a1",
+      "tagKey": "fixture/glasses",
+      "signatureId": "wearer",
+      "slots": {
+        "wearer": [
+          {
+            "type": "appearance",
+            "id": "app-a1"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a2",
+      "tagKey": "fixture/white-hair",
+      "signatureId": "appearance",
+      "slots": {
+        "target": [
+          {
+            "type": "appearance",
+            "id": "app-a2"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a3",
+      "tagKey": "fixture/black-hair",
+      "signatureId": "appearance",
+      "slots": {
+        "target": [
+          {
+            "type": "appearance",
+            "id": "app-a1"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a4",
+      "tagKey": "fixture/defeat",
+      "signatureId": "directional",
+      "slots": {
+        "victor": [
+          {
+            "type": "character",
+            "id": "char-a"
+          }
+        ],
+        "defeated": [
+          {
+            "type": "character",
+            "id": "char-b"
+          }
+        ]
+      },
+      "intervals": [
+        {
+          "start": 60,
+          "end": 70
+        }
+      ],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a5",
+      "tagKey": "independent/content/fighting.svg",
+      "signatureId": "participants",
+      "slots": {
+        "participants": [
+          {
+            "type": "character",
+            "id": "char-a"
+          },
+          {
+            "type": "character",
+            "id": "char-b"
+          },
+          {
+            "type": "character",
+            "id": "char-u"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a6",
+      "tagKey": "music/electronic-dance/industrial-techno.svg",
+      "signatureId": "scene",
+      "slots": {
+        "target": [
+          {
+            "type": "scene",
+            "id": "scene-fixture-01"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    },
+    {
+      "id": "a7",
+      "tagKey": "independent/modification/slowed.svg",
+      "signatureId": "song_usage",
+      "slots": {
+        "target": [
+          {
+            "type": "song_usage",
+            "id": "usage-2"
+          }
+        ]
+      },
+      "intervals": [],
+      "origin": "manual",
+      "status": "confirmed"
+    }
+  ],
+  "externalNativeTagKeys": [
+    "fixture/glasses"
+  ],
+  "reviewStates": [
+    {
+      "questionId": "eyewear",
+      "entity": {
+        "type": "appearance",
+        "id": "app-b1"
+      },
+      "status": "unreviewed"
+    }
+  ]
+}

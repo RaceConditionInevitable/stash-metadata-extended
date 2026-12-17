@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "note": "Illustrative AST contract; implement and validate in M7/M8, not directly imported into Stash.",
+  "rules": [
+    {
+      "id": "r-glasses",
+      "context": "appearance",
+      "when": {
+        "op": "hasTag",
+        "tagKey": "fixture/glasses",
+        "signatureId": "wearer",
+        "slotId": "wearer",
+        "target": "current"
+      },
+      "actions": [
+        {
+          "type": "showQuestion",
+          "questionId": "eyewear-subtype"
+        }
+      ],
+      "severity": "soft"
+    },
+    {
+      "id": "r-relations",
+      "context": "scene",
+      "when": {
+        "op": "count",
+        "entityType": "character",
+        "comparison": "gte",
+        "value": 2
+      },
+      "actions": [
+        {
+          "type": "showQuestion",
+          "questionId": "relationships"
+        }
+      ],
+      "severity": "soft"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "quick",
+      "label": "Quick Tagging",
+      "questions": [
+        "roster",
+        "eyewear",
+        "scene-music",
+        "scene-review"
+      ]
+    },
+    {
+      "id": "detailed",
+      "label": "Detailed Tagging",
+      "questions": [
+        "roster",
+        "hair-color",
+        "eyewear",
+        "eyewear-subtype",
+        "relationships",
+        "soundtrack",
+        "scene-music",
+        "scene-review"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "roster",
+      "context": "scene",
+      "kind": "roster"
+    },
+    {
+      "id": "hair-color",
+      "context": "appearance",
+      "kind": "tag-selection",
+      "categoryId": "characters/appearance/head/hair-color"
+    },
+    {
+      "id": "eyewear",
+      "context": "appearance",
+      "kind": "tag-selection",
+      "tagKeys": [
+        "fixture/glasses"
+      ]
+    },
+    {
+      "id": "eyewear-subtype",
+      "context": "appearance",
+      "kind": "tag-selection",
+      "tagKeys": [
+        "fixture/round-glasses"
+      ],
+      "defaultVisible": false
+    },
+    {
+      "id": "relationships",
+      "context": "scene",
+      "kind": "relationship-editor",
+      "categoryId": "characters/relationships/conflict",
+      "defaultVisible": false
+    },
+    {
+      "id": "soundtrack",
+      "context": "scene",
+      "kind": "song-usages",
+      "availableFrom": "M11"
+    },
+    {
+      "id": "scene-music",
+      "context": "scene",
+      "kind": "tag-selection",
+      "categoryId": "music/style",
+      "includeDescendants": true
+    },
+    {
+      "id": "scene-review",
+      "context": "scene",
+      "kind": "review"
+    }
+  ]
+}

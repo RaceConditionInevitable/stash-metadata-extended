@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "categories": [
+    {
+      "id": "music",
+      "name": "Music",
+      "kind": "branch",
+      "primaryParentId": null,
+      "secondaryParentIds": [],
+      "description": "Soundtrack characteristics and musical styles.",
+      "image": null
+    },
+    {
+      "id": "music/style",
+      "name": "Style",
+      "kind": "branch",
+      "primaryParentId": "music",
+      "secondaryParentIds": [],
+      "description": "Musical genres and their broad families.",
+      "image": null
+    },
+    {
+      "id": "audiovisual",
+      "name": "Audiovisual",
+      "kind": "branch",
+      "primaryParentId": null,
+      "secondaryParentIds": [],
+      "description": "Overall audiovisual characteristics and editing.",
+      "image": null
+    },
+    {
+      "id": "music/style/electronic-dance",
+      "name": "Electronic / Dance",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Rhythm-driven electronic music primarily designed for dancing, featuring synthesized sounds, programmed percussion and recurring grooves. In this library, harder kick-driven, bass-oriented and retro styles have their own categories.",
+      "image": "icons/music/electronic-dance/category-electronic-dance.svg"
+    },
+    {
+      "id": "music/style/hard-dance",
+      "name": "Hard Dance",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "A family of high-impact electronic dance styles built around powerful kicks, energetic rhythms and often fast tempos or heavy distortion.",
+      "image": "icons/music/hard-dance/category-hard-dance.svg"
+    },
+    {
+      "id": "music/style/bass-breakbeat",
+      "name": "Bass / Breakbeat",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Electronic music emphasizing powerful low frequencies, syncopated percussion, broken rhythms or bass-driven drops rather than a conventional house groove.",
+      "image": "icons/music/bass-breakbeat/category-bass-breakbeat.svg"
+    },
+    {
+      "id": "music/style/phonk",
+      "name": "Phonk",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "A practical umbrella for Memphis-rap-inspired phonk and related edit-music styles, including distorted cowbell-driven tracks and Brazilian funk-associated variants.",
+      "image": "icons/music/phonk/category-phonk.svg"
+    },
+    {
+      "id": "music/style/hip-hop-rap",
+      "name": "Hip-Hop / Rap",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Music centered on hip-hop production, rhythmic vocal delivery, beat-making and related traditions, including both vocal and instrumental tracks.",
+      "image": "icons/music/hip-hop-rap/category-hip-hop-rap.svg"
+    },
+    {
+      "id": "music/style/rock-alternative",
+      "name": "Rock / Alternative",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Guitar-oriented rock music and its alternative, punk and related forms, generally centered on band instrumentation and expressive vocals or riffs.",
+      "image": "icons/music/rock-alternative/category-rock-alternative.svg"
+    },
+    {
+      "id": "music/style/metal",
+      "name": "Metal",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Heavy guitar-driven music distinguished by powerful riffs, distortion, pronounced rhythmic impact and a wide range of vocal styles.",
+      "image": "icons/music/metal/category-metal.svg"
+    },
+    {
+      "id": "music/style/pop",
+      "name": "Pop",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "An umbrella for accessible, hook-oriented music and related styles, generally emphasizing memorable melodies and vocal-centered songwriting.",
+      "image": "icons/music/pop/category-pop.svg"
+    },
+    {
+      "id": "music/style/synth-retro",
+      "name": "Synth / Retro",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Music characterized by prominent synthesizers, retro-futuristic aesthetics or related dark electronic and post-punk-inspired sounds.",
+      "image": "icons/music/synth-retro/category-synth-retro.svg"
+    },
+    {
+      "id": "music/style/chill-ambient",
+      "name": "Chill / Ambient",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Atmospheric or relaxed music emphasizing texture, space, softer rhythmic movement or a generally subdued listening experience.",
+      "image": "icons/music/chill-ambient/category-chill-ambient.svg"
+    },
+    {
+      "id": "music/style/cinematic-classical",
+      "name": "Cinematic / Classical",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Music emphasizing orchestral instrumentation, score-like composition, classical traditions or dramatic musical storytelling.",
+      "image": "icons/music/cinematic-classical/category-cinematic-classical.svg"
+    },
+    {
+      "id": "music/style/other",
+      "name": "Other",
+      "kind": "leaf",
+      "primaryParentId": "music/style",
+      "secondaryParentIds": [],
+      "description": "Music that does not fit the main genre families used in this library, including several less frequently encountered styles and experimental works.",
+      "image": "icons/music/other/category-other.svg"
+    },
+    {
+      "id": "audiovisual/content",
+      "name": "Content",
+      "kind": "leaf",
+      "primaryParentId": "audiovisual",
+      "secondaryParentIds": [],
+      "description": "Browse content tags.",
+      "image": null
+    },
+    {
+      "id": "audiovisual/editing-style",
+      "name": "Editing Style",
+      "kind": "leaf",
+      "primaryParentId": "audiovisual",
+      "secondaryParentIds": [],
+      "description": "Browse editing style tags.",
+      "image": null
+    },
+    {
+      "id": "audiovisual/energy",
+      "name": "Energy",
+      "kind": "leaf",
+      "primaryParentId": "audiovisual",
+      "secondaryParentIds": [],
+      "description": "Browse energy tags.",
+      "image": null
+    },
+    {
+      "id": "audiovisual/flow-progression",
+      "name": "Flow / Progression",
+      "kind": "leaf",
+      "primaryParentId": "audiovisual",
+      "secondaryParentIds": [],
+      "description": "Browse flow / progression tags.",
+      "image": null
+    },
+    {
+      "id": "music/modification",
+      "name": "Modification",
+      "kind": "leaf",
+      "primaryParentId": "music",
+      "secondaryParentIds": [],
+      "description": "Browse modification tags.",
+      "image": null
+    },
+    {
+      "id": "audiovisual/mood",
+      "name": "Mood",
+      "kind": "leaf",
+      "primaryParentId": "audiovisual",
+      "secondaryParentIds": [],
+      "description": "Browse mood tags.",
+      "image": null
+    },
+    {
+      "id": "music/vocals",
+      "name": "Vocals",
+      "kind": "leaf",
+      "primaryParentId": "music",
+      "secondaryParentIds": [],
+      "description": "Browse vocals tags.",
+      "image": null
+    },
+    {
+      "id": "characters",
+      "name": "Characters",
+      "kind": "branch",
+      "primaryParentId": null,
+      "secondaryParentIds": [],
+      "description": "Scene participants and their appearances and relationships.",
+      "image": null
+    },
+    {
+      "id": "characters/appearance",
+      "name": "Appearance",
+      "kind": "branch",
+      "primaryParentId": "characters",
+      "secondaryParentIds": [],
+      "description": "Observed appearance of a character.",
+      "image": null
+    },
+    {
+      "id": "characters/appearance/accessories",
+      "name": "Accessories",
+      "kind": "leaf",
+      "primaryParentId": "characters/appearance",
+      "secondaryParentIds": [],
+      "description": "Worn accessories.",
+      "image": null
+    },
+    {
+      "id": "characters/appearance/head",
+      "name": "Head",
+      "kind": "branch",
+      "primaryParentId": "characters/appearance",
+      "secondaryParentIds": [],
+      "description": "Head and facial features.",
+      "image": null
+    },
+    {
+      "id": "characters/appearance/head/hair-color",
+      "name": "Hair Color",
+      "kind": "leaf",
+      "primaryParentId": "characters/appearance/head",
+      "secondaryParentIds": [],
+      "description": "Observed hair color.",
+      "image": null
+    },
+    {
+      "id": "characters/appearance/head/face",
+      "name": "Face",
+      "kind": "leaf",
+      "primaryParentId": "characters/appearance/head",
+      "secondaryParentIds": [],
+      "description": "Facial accessories and features.",
+      "image": null
+    },
+    {
+      "id": "characters/relationships",
+      "name": "Relationships",
+      "kind": "branch",
+      "primaryParentId": "characters",
+      "secondaryParentIds": [],
+      "description": "Interactions between scene characters.",
+      "image": null
+    },
+    {
+      "id": "characters/relationships/conflict",
+      "name": "Conflict",
+      "kind": "leaf",
+      "primaryParentId": "characters/relationships",
+      "secondaryParentIds": [],
+      "description": "Combat and conflict.",
+      "image": null
+    },
+    {
+      "id": "characters/relationships/cooperation",
+      "name": "Cooperation",
+      "kind": "leaf",
+      "primaryParentId": "characters/relationships",
+      "secondaryParentIds": [],
+      "description": "Cooperative relationships.",
+      "image": null
+    },
+    {
+      "id": "characters/relationships/social",
+      "name": "Social",
+      "kind": "leaf",
+      "primaryParentId": "characters/relationships",
+      "secondaryParentIds": [],
+      "description": "Social relationships.",
+      "image": null
+    },
+    {
+      "id": "characters/identity",
+      "name": "Identity",
+      "kind": "leaf",
+      "primaryParentId": "characters",
+      "secondaryParentIds": [],
+      "description": "Character identity and scene role.",
+      "image": null
+    }
+  ]
+}

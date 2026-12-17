@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Deathcore">
+<title>Deathcore</title>
+<rect width="120" height="120" fill="#36242d"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#f19baf" color="#f19baf" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-43 -30 -19 -25 0 -33 19 -25 43 -30 37 10 0 33-37 10Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M6 8l18 32L42 8M14 8l10 19L34 8M5 39h38"/></g>
+</g></g></svg>

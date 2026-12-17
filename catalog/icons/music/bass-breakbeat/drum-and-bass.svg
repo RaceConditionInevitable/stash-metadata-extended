@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Drum &amp; Bass">
+<title>Drum &amp; Bass</title>
+<rect width="120" height="120" fill="#29223f"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#b89aff" color="#b89aff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-35 -31H35Q45 -31 45 -21V21Q45 31 35 31H-35Q-45 31-45 21V-21Q-45 -31-35 -31Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><circle cx="14" cy="24" r="10"/><circle cx="34" cy="24" r="10"/><path d="M14 14v20m20-20v20M3 9h42M3 39h42"/></g>
+</g></g></svg>

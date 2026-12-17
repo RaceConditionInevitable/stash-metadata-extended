@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "songs": [
+    {
+      "id": "song-1",
+      "title": "Example Track",
+      "artists": [
+        "Fictional Artist"
+      ]
+    }
+  ],
+  "recordings": [
+    {
+      "id": "rec-1",
+      "songId": "song-1",
+      "version": "Original"
+    },
+    {
+      "id": "rec-2",
+      "songId": "song-1",
+      "version": "Remix"
+    }
+  ]
+}

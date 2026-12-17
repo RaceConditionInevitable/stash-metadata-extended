@@ -1,0 +1,29 @@
+# Future smx-dev tooling config, NOT a Stash config.yml.
+[dev]
+root = ".dev"
+host = "127.0.0.1"
+port = 9998
+stash_version = "0.32.1"
+python_version = "3.12"
+allow_production = false
+
+[paths]
+bin = ".dev/bin"
+config = ".dev/config"
+database = ".dev/database"
+plugins = ".dev/plugins"
+media = ".dev/media"
+generated = ".dev/generated"
+blobs = ".dev/blobs"
+logs = ".dev/logs"
+backups = ".dev/backups"
+run = ".dev/run"
+
+[fixtures]
+synthetic_video_target = 20
+seed = 20261217
+
+[frontend]
+framework = "svelte5"
+build_tool = "vite"
+package_manager = "npm"

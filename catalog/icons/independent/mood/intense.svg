@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Intense">
+<title>Intense</title>
+<rect width="120" height="120" fill="#292f3b"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a7b2c7" color="#a7b2c7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-45 0Q-45 -30 0 -30T45 0Q45 30 0 30T-45 0Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M28 5 10 26h13l-3 17 18-23H25Z"/></g>
+</g></g></svg>

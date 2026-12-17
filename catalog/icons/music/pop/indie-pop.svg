@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Indie Pop">
+<title>Indie Pop</title>
+<rect width="120" height="120" fill="#39263c"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#ff9ed6" color="#ff9ed6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-20 -31H20Q46 -31 46 0T20 31H-20Q-46 31-46 0T-20 -31Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M24 40 9 25Q-1 12 11 10q8-2 13 7 5-9 13-7 12 2 2 15Z M8 4l4 3m24 34 4 3"/></g>
+</g></g></svg>

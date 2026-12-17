@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Piano">
+<title>Piano</title>
+<rect width="120" height="120" fill="#372e22"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#f0cd83" color="#f0cd83" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-45 -30H45V30H-45Z M-39 -24v5m0 38v5m78 -48v5m0 38v5" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><rect x="4" y="9" width="40" height="30" rx="2"/><path d="M12 9v30m8-30v30m8-30v30m8-30v30M8 9v18h5V9m8 0v18h5V9m8 0v18h5V9"/></g>
+</g></g></svg>

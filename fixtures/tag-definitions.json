@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "definitions": [
+    {
+      "key": "fixture/glasses",
+      "displayName": "Glasses",
+      "primaryCategoryId": "characters/appearance/accessories",
+      "secondaryCategoryIds": [
+        "characters/appearance/head/face"
+      ],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "wearer",
+          "slots": [
+            {
+              "id": "wearer",
+              "label": "Wearer",
+              "allowedTypes": [
+                "appearance"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/white-hair",
+      "displayName": "White Hair",
+      "primaryCategoryId": "characters/appearance/head/hair-color",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "appearance",
+          "slots": [
+            {
+              "id": "target",
+              "label": "Target",
+              "allowedTypes": [
+                "appearance"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/black-hair",
+      "displayName": "Black Hair",
+      "primaryCategoryId": "characters/appearance/head/hair-color",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "appearance",
+          "slots": [
+            {
+              "id": "target",
+              "label": "Target",
+              "allowedTypes": [
+                "appearance"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/defeat",
+      "displayName": "Defeat",
+      "primaryCategoryId": "characters/relationships/conflict",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "directional",
+          "slots": [
+            {
+              "id": "victor",
+              "label": "Victor",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            },
+            {
+              "id": "defeated",
+              "label": "Defeated",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": true,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {
+            "victor": "Defeats {defeated}",
+            "defeated": "Defeated by {victor}"
+          }
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/duel",
+      "displayName": "Duel",
+      "primaryCategoryId": "characters/relationships/conflict",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "participants",
+          "slots": [
+            {
+              "id": "participants",
+              "label": "Participants",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 2,
+              "max": 2,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": true,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {
+            "participants": "Duels with {other:participants}"
+          }
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/protection",
+      "displayName": "Protection",
+      "primaryCategoryId": "characters/relationships/cooperation",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "directional",
+          "slots": [
+            {
+              "id": "protector",
+              "label": "Protector",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": null,
+              "ordered": false
+            },
+            {
+              "id": "protected",
+              "label": "Protected",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": null,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": true,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {
+            "protector": "Protects {protected}",
+            "protected": "Protected by {protector}"
+          }
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/friendship",
+      "displayName": "Friendship",
+      "primaryCategoryId": "characters/relationships/social",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "participants",
+          "slots": [
+            {
+              "id": "friends",
+              "label": "Friends",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 2,
+              "max": null,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {
+            "friends": "Friends with {other:friends}"
+          }
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/male",
+      "displayName": "Male",
+      "primaryCategoryId": "characters/identity",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "character",
+          "slots": [
+            {
+              "id": "target",
+              "label": "Target",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/female",
+      "displayName": "Female",
+      "primaryCategoryId": "characters/identity",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "character",
+          "slots": [
+            {
+              "id": "target",
+              "label": "Target",
+              "allowedTypes": [
+                "character"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    },
+    {
+      "key": "fixture/round-glasses",
+      "displayName": "Round Glasses",
+      "primaryCategoryId": "characters/appearance/accessories",
+      "secondaryCategoryIds": [],
+      "nativeParentKey": null,
+      "signatures": [
+        {
+          "id": "appearance",
+          "slots": [
+            {
+              "id": "target",
+              "label": "Target",
+              "allowedTypes": [
+                "appearance"
+              ],
+              "min": 1,
+              "max": 1,
+              "ordered": false
+            }
+          ],
+          "allowSameEntityAcrossSlots": false,
+          "repeatable": false,
+          "intervalPolicy": "optional",
+          "perspectiveTemplates": {}
+        }
+      ],
+      "fixtureOnly": true
+    }
+  ]
+}

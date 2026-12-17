@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Mashup">
+<title>Mashup</title>
+<rect width="120" height="120" fill="#292f3b"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a7b2c7" color="#a7b2c7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-44 -30H27L44 -13V30H-27L-44 13Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M5 9h16v13h22v17H27V26H5Z M21 9h22v13M5 26v13h22"/></g>
+</g></g></svg>

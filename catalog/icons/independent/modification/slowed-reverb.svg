@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Slowed + Reverb">
+<title>Slowed + Reverb</title>
+<rect width="120" height="120" fill="#292f3b"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a7b2c7" color="#a7b2c7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-44 -30H27L44 -13V30H-27L-44 13Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M25 8 8 24l17 16M35 13 23 24l12 11M44 17l-8 7 8 7"/></g>
+</g></g></svg>

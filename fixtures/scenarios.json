@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "search-cross-character",
+      "given": "scene-example",
+      "query": "Female character with Glasses, same character",
+      "expected": false
+    },
+    {
+      "id": "search-same-appearance",
+      "given": "scene-example",
+      "query": "White Hair and Glasses on same appearance",
+      "expected": false
+    },
+    {
+      "id": "search-across-variants",
+      "given": "scene-example",
+      "query": "White Hair and Glasses on same character across appearances",
+      "expected": true
+    },
+    {
+      "id": "defeat-forward",
+      "given": "scene-example",
+      "query": "char-a victor, char-b defeated",
+      "expected": true
+    },
+    {
+      "id": "defeat-reverse",
+      "given": "scene-example",
+      "query": "char-b victor, char-a defeated",
+      "expected": false
+    },
+    {
+      "id": "inverse",
+      "given": "scene-example",
+      "action": "render a4 on char-b",
+      "expected": "Defeated by Character A; same assignment a4"
+    },
+    {
+      "id": "unknown-absence",
+      "given": "scene-example",
+      "query": "char-b explicitly without glasses",
+      "expected": false
+    },
+    {
+      "id": "legacy-owner",
+      "given": "scene-example",
+      "action": "delete a1",
+      "expected": "fixture/glasses remains native due to external ownership"
+    },
+    {
+      "id": "two-wearers",
+      "given": "scene-example with no external glasses owner and separate wearer app-b1",
+      "action": "remove a1",
+      "expected": "native glasses remains until last owner removed"
+    },
+    {
+      "id": "minimum-fight",
+      "action": "assign relational Fighting with only one character",
+      "expected": "invalid"
+    },
+    {
+      "id": "duplicate-role",
+      "action": "assign Defeat with char-a as both roles",
+      "expected": "invalid"
+    },
+    {
+      "id": "category-secondary",
+      "action": "browse Face and Accessories",
+      "expected": "Glasses same key, one question per appearance"
+    },
+    {
+      "id": "category-depth",
+      "action": "link populated leaf directly as root",
+      "expected": "invalid"
+    },
+    {
+      "id": "category-cycle",
+      "action": "make characters child of its descendant",
+      "expected": "invalid"
+    },
+    {
+      "id": "category-mixed",
+      "action": "assign tag directly to branch music/style",
+      "expected": "invalid"
+    },
+    {
+      "id": "identify-unknown",
+      "given": "scene-example",
+      "action": "link char-u to performer-c",
+      "expected": "same char-u and app-u1 IDs, a5 retained, native performer added"
+    },
+    {
+      "id": "unknown-song",
+      "given": "scene-example",
+      "action": "link usage-2 to rec-2",
+      "expected": "same usage-2 and a7 retained; overlapping intervals valid"
+    },
+    {
+      "id": "external-edit",
+      "action": "classic Stash adds tag X after draft starts",
+      "expected": "X preserved or conflict surfaced, not silently deleted"
+    },
+    {
+      "id": "hidden-answer",
+      "action": "change rule to hide answered eyewear question",
+      "expected": "answer retained, review diagnostic if applicable"
+    },
+    {
+      "id": "no-characters",
+      "action": "review empty character roster",
+      "expected": "skip per-character and relational questions"
+    },
+    {
+      "id": "timing-unknown",
+      "given": "scene-example",
+      "query": "glasses during defeat",
+      "expected": "unknown or no confirmed match, not true"
+    }
+  ]
+}

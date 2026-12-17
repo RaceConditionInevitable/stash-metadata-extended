@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Mixed Vocals">
+<title>Mixed Vocals</title>
+<rect width="120" height="120" fill="#292f3b"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a7b2c7" color="#a7b2c7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-42 -30H42V30H-42Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><rect x="8" y="7" width="10" height="21" rx="5"/><rect x="30" y="7" width="10" height="21" rx="5"/><path d="M3 21v5q0 10 10 10t10-10v-5m2 0v5q0 10 10 10t10-10v-5M13 36v8m22-8v8"/></g>
+</g></g></svg>
