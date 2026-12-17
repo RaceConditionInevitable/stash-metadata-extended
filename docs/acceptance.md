@@ -4,6 +4,8 @@ Each [roadmap gate](../ROADMAP.md) requires evidence before review. The [route, 
 
 ## Shared test requirements
 
+Apply the [visual acceptance checks](design-system.md#review-for-every-ui-milestone) for M3A and every later UI milestone.
+
 1. Start with offline fixtures and Vitest for pure domain logic, adapter boundaries and failure cases. Keep the independent core type check. Use Svelte Testing Library for reusable controls and view states. Include loading, empty, missing, validation, permission, error, retry and cancellation cases as applicable.
 2. Run each UI milestone's Playwright journeys against the plugin on disposable Stash v0.32.1 with synthetic data. Use mocks for controlled errors and development fixtures. Verify the real request and response path for shipped features. Run enabled, disabled and authenticated shell regressions. Keep browser testing separate from production and personal media.
 3. For each new route, exercise direct entry, refresh, Back/Forward, active navigation, keyboard focus, a narrow viewport and Classic Stash return. Test relative assets under the configured prefix. Distinguish simulated prefix coverage from an actual proxy. Confirm one mount, no duplicated listeners and no CSS leakage. A development-only route must also be absent in release artifacts.

@@ -1,0 +1,58 @@
+# SMX design system — Graphite
+
+Apply these rules alongside [UI journeys](ui.md) and [acceptance](acceptance.md) to M3A and every subsequent UI milestone. The [gallery](dev-environment.md#m3a-component-gallery) shows the implementation with synthetic data. The approved M3A design is documented here.
+
+## Hierarchy and tokens
+
+Give the available width to the media. Align the heading, count, toolbar and images on one left edge. Keep artwork square-cornered and flush with its label. Reserve surface changes and rules for hierarchy, focus and state. Avoid shadows, decorative gradients, pill buttons and containers around individual browsing items. Use line length limits for forms and prose.
+
+Use the scoped variables on `src/ui/shared/Theme.svelte`. Graphite is the default. The light variant overrides the same semantic roles. Use artwork colours only inside images. Future themes can override variables at the theme boundary.
+
+| Role | Variable | Graphite |
+|---|---|---|
+| Page | `--bg` | #151719 |
+| Navigation, panels, fields | `--panel` | #1D2023 |
+| Secondary surfaces | `--raised` | #25292D |
+| Dividers and control edges | `--line`, `--edge` | #363C42, #67727B |
+| Primary and secondary text | `--ink`, `--sub` | #E3E6E8, #969FA8 |
+| Focus, selection and active surface | `--accent`, `--active` | #70B9BD, #223438 |
+| Error, success, warning | `--danger`, `--success`, `--warning` | #D77D79, #80B79D, #D2AE76 |
+
+Use system UI sans-serif at 14px, 13px for compact controls, 12px for supporting metadata and 24px for page headings. Use 4, 8, 12, 16 and 24px spacing. Page inset is 16px, grid gap 12px or 8px on small screens. Desktop controls are 32px high with a 2px radius. Increase targets on touch layouts. Use visible 2px focus rings. Do not rely on colour alone to communicate selection or failure.
+
+## Navigation and contextual workspace
+
+`Shell.svelte` owns the 44px header, explicit Classic Stash link, grouped navigation and main landmark. Keep navigation vertically scrollable independently. Start with a 56px rail, use 184px when expanded and retain names and tooltips in both modes. Only the desktop expansion preference is stored in `smx.nav.expanded`. At 700px and below, open a temporary drawer with Escape and focus return. Preserve the existing fragment routes and plugin lifecycle.
+
+`Toolbar.svelte` groups view search, filter count, sort, continuous or paged navigation, grid or list, size and inspector. Wrap controls without document overflow. Keep applied conditions visible with individual removal and clear-all. Preserve per-view size, list position, search, filters and sort on return from detail.
+
+`Workspace.svelte` has three mutually exclusive states. Start closed. Filters and Inspector replace each other in one 320px panel. Measure available width after left navigation. Dock by default from 1480px of usable width, leaving at least 1160px before gallery insets. Allow manual overlay and return to docking at that width. Below it, overlay without shrinking the grid. On narrow screens constrain the panel to viewport width. Move focus inside on open, wrap keyboard focus in the overlay and restore the trigger on close or Escape.
+
+Store draft conditions, applied conditions, selected IDs and staged edits separately from panel visibility. Applying filters updates the summary. Switching panels, resizing or closing must never commit or discard a draft. Production editors must use the [M3 review and save protocol](synchronization.md). Preserve explicit cancellation, stale-data review and recoverability.
+
+## Media, selection and feedback
+
+Use `MediaGrid.svelte` with the target widths from `src/ui/shared/media.ts` and `Card.svelte` with the appropriate variant. Target widths are starting values. Fill available space with whole columns and allow independent adjustment by view. Use a single 64px thumbnail row in list mode. Keep the image ratio, show a legible missing-image state, and never stretch or round original artwork.
+
+| Variant | Ratio | Target width | Content |
+|---|---|---:|---|
+| Scene | 16:9 | 310px | Duration on image, title, concise metadata |
+| Character and unknown | 2:3 | 250px | Portrait, label, appearances or scene context |
+| Tag | 1:1 | 170px | Original SVG, name, usage and category |
+| Category | 1:1 | 260px | Art, label, count and short description |
+| Song | 1:1 | 180px provisional | Cover, title and recording information |
+
+On phones allow two small square tiles when they fit. In guided selection use smaller labelled tiles with a check, outline and pressed state. Keep opening distinct from toggling selection. Use `TagChip` for compact assigned summaries and `TagSelector` for small labelled option sets. Key tags by original SVG path and resolve instance mappings explicitly. Preserve duplicate names. Category illustrations in the fixture convey hierarchy only.
+
+Use `Breadcrumbs` for return paths and `Field` for labelled text inputs. Align short fields and labels in compact rows, stacking at narrow widths. `Review` shows before and after values. `Confirm` provides modal keyboard containment, Escape, cancellation and focus return. `Notice` announces status or urgent errors. Provide permission, loading, empty, missing, partial, validation, unsaved, conflict, retry and success states as applicable.
+
+## Review for every UI milestone
+
+1. Reuse shared components, strict TypeScript, Svelte runes and scoped CSS. Keep platform access outside the pure core. Keep fixture artwork, development selectors and illustrative interactions out of release builds.
+2. Check both themes, keyboard-only operation, focus return, accessible names, error recovery and preservation of list and draft state. Test panel changes and resize with unsaved edits.
+3. Run Playwright against the guarded Stash plugin at 1920×1080, 1440×900 and a narrow viewport. Verify image decoding, no horizontal overflow, responsive navigation and the Classic Stash exit. Compare actual content density, full rows and columns, text clipping and alignment with the brief.
+4. Record evidence, commands and limitations in [progress](progress.md). Use only synthetic media and remove secrets from captures. Review new screen compositions before advancing.
+
+### Inspector navigation
+
+Opening a scene in the collection grid or list shows its inspector. Keep selection a separate action. Every populated inspector offers **Open details** for the displayed item, including inspectors opened from the toolbar. Returning restores the originating collection, focus, scroll position, filters and staged notes. Category cards retain direct drill-down. Use selection and the toolbar inspector to inspect a category itself. M3A demonstrates these transitions with local fixtures.

@@ -16,6 +16,7 @@ Read README, ROADMAP, the current milestone's docs and docs/progress.md (create 
 - Local-first AMV Analyzer stays optional; no AI/cloud requirement in SMX. Suggestions staged, never silently saved. Deferred features explicitly out of scope (see decisions).
 
 ## Engineering practice
+For every UI milestone, read and apply [docs/design-system.md](docs/design-system.md) alongside docs/ui.md and docs/acceptance.md. Reuse shared Graphite components and verify the actual plugin at both desktop sizes and a narrow viewport.
 Small pure functions, discriminated unions, runtime validation (Zod), deterministic stable ordering and IDs. Use Vitest, Svelte Testing Library and Playwright; offline mocks first, real dev integration next. GraphQL operations typed and version-checked; use variables. Never embed raw HTML from imported metadata, sanitize SVG/images, restrict URLs and avoid arbitrary shell commands. Use accessible UI, keyboard navigation, loading/error/empty states, preserve classic Stash fallback. Use bounded paginated reads and no aggressive server polling. No unrelated cleanup or premature feature implementation.
 
 ## External code

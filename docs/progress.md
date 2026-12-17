@@ -146,3 +146,60 @@ Committed the five reviewed roadmap and UI documentation files as 8f51334. M3 re
 - Keep one editing tab per scene. No CAS, no same-set intent detection. Registry provider integration remains with the owning workflows. The shell does not expose editing yet.
 
 Stop at M3. Suggested next prompt only after review and separate authorization — “Commit the approved M3 changes and implement M3A only according to ROADMAP.md, docs/ui.md and docs/acceptance.md.”
+
+## 2026-12-17 M3A UI foundation review gate
+
+Committed the 14 approved M3 files as 154904f. M3A is uncommitted for review.
+
+- Added Theme, Card, TagChip, TagSelector, Field, Breadcrumbs, Confirm, Review and Notice in src/ui/shared. Updated src/ui/Shell.svelte and src/plugin/routes.ts. The shell shares scoped theme tokens, preserves all ten destinations and loads src/ui/dev/Gallery.svelte only in playground mode. The gallery demonstrates responsive cards, fixtures, stable encoded IDs, missing records, selection, draft review, simulated conflicts and status announcements. Returning from a detail preserves list controls, page, scroll and focus in the mounted gallery. Reload resets fixture state.
+- Updated package.json, vite.config.ts and smx_dev.py for separate build directories, guarded local playground installation and automatic release restoration during browser tests. Added tests/unit/components.test.ts and extended tests/e2e/shell.spec.ts. See [local instructions](dev-environment.md#m3a-component-gallery). No new dependencies, library writes, production access or M4 features.
+- Windows build 26300, Node 24.18.0, Vite 7.3.8, Svelte 5.61.1, Python 3.12 and pinned Stash v0.32.1. npm.cmd test passed 70/70 across five files. npm.cmd run check passed with zero errors and warnings. node_modules/.bin/tsc.cmd --noEmit and node_modules/.bin/tsc.cmd -p tsconfig.core.json passed. .venv/Scripts/ruff check --no-cache smx_dev.py and .venv/Scripts/mypy --cache-dir .dev/tmp/check smx_dev.py passed. .venv/Scripts/python -m unittest -q passed 8/8 and .venv/Scripts/python scripts/validate_handover.py passed all three groups.
+- uv --no-cache run --locked smx-dev test passed seven applicable Edge journeys across four server runs. Two covered the gallery including light/dark, narrow preview, 375 px, list/detail history, keyboard selection, error focus, dialog containment, Escape, cancellation, confirmation, retry, dismissal, reload, no non-GET/HEAD requests during fixture use and a simulated /lab/ prefix. Five covered the release shell including direct gallery URL fallback, ten routes, lifecycle, Classic return, CSS isolation, prefix, disabled plugin and login. Other mode-specific cases skipped by design. No actual proxy or manual screen-reader test.
+- npm.cmd run build and npm.cmd run build:playground reproduced both tested inventories and SHA-256 hashes. The CLI checked gallery route, fixture, control and CSS markers for inclusion and exclusion. The release shell remains installed in .dev. .venv/Scripts/python -m smx_dev status reported Stopped.
+- Initial checks flagged reactive bindings, a duplicate fixture declaration and CLI dispatch typing. Fixed all three. The first Edge run exposed Tab leaving the modal. Added explicit forward and reverse wrapping and verified both. Running Python safeguards during browser profile cleanup produced four filesystem errors. Repeating separately succeeded without relaxing the guards.
+
+Stop for M3A review. Suggested next prompt only after acceptance — “Commit the approved M3A changes and implement M4 only according to ROADMAP.md, docs/ui.md and docs/acceptance.md.”
+
+## 2026-12-17 M3A Graphite revision — awaiting visual approval
+
+Read CODEX-M3A-REVISION.md, the visual brief, reference README and Graphite tokens. Inspected all eleven local mockups. Kept the standard Svelte plugin and ten product destinations. The approved M3 commit remains 154904f. M3A and this revision remain uncommitted. No core, storage, schema, synchronization, catalog or production changes. No M4 implementation.
+
+### Changes
+
+- src/ui/Shell.svelte and src/ui/shared/Theme.svelte provide the compact default Graphite shell, light variant, grouped rail, remembered desktop expansion, mobile drawer and Classic exit. Local storage contains only the navigation preference. Updated shared Card, TagChip, Notice and Confirm. Added MediaGrid, media.ts, Toolbar and Workspace. The 320px workspace docks at 1480px available width and supports manual overlay there. Applied and draft conditions, notes and selection belong to the view.
+- src/ui/dev/Preview.svelte, Collection.svelte, Artwork.svelte, fixtures.ts and the existing Gallery.svelte compose the fixture selector, 36 scenes, 24 portraits per character view, 177 original catalog SVGs via image URLs, nested examples, albums, detail, guided selection, review and staged editor. Development-only vector scenes and portraits are original illustrations. No prototype runtime, production data queries, playback, real rule evaluation, durable edits or library writes. The illustrative filters use local subsets. Their advanced controls only demonstrate layout. Leaving the development gallery or reloading resets fixture state.
+- Extended smx_dev.py bundle checks, tests/e2e/shell.spec.ts and tests/unit/components.test.ts. Linked docs/design-system.md from AGENTS.md, ROADMAP.md, docs/ui.md and docs/acceptance.md. Updated docs/dev-environment.md. No dependency changes.
+
+### Real browser evidence
+
+[Open the local review index](../.dev/run/m3a-review/index.html) for 34 original viewport PNGs in .dev/run/m3a-review. Files are ignored development artifacts. Playwright refreshes the PNGs at the same names. The local index groups them by viewport. The screenshot tests measure complete tiles including the text below each image. Values below are columns × fully visible rows, followed by rounded tile width in CSS pixels. Default rail collapsed, workspace closed, Graphite, continuous grid.
+
+| View | 1920 × 1080 | 1440 × 900 | 375 × 812 |
+|---|---|---|---|
+| Scenes | 5 × 3, 357 | 4 × 3, 329 | 1 × 2, 343 |
+| Characters and unknowns | 7 × 2, 251 | 5 × 1, 261 | — |
+| Tags | 10 × 4, 172 | 7 × 3, 183 | 2 × 2, 168 |
+| Categories | 6 × 2, 295 | 5 × 2, 261 | — |
+| Songs | 9 × 3, 193 | 7 × 3, 183 | — |
+
+The scene, tag and category columns match the wide targets. Seven portraits fit at 251px with the required gutters, as in mockup 02. Restricting the grid to six would enlarge portraits and reduce vertical capacity. At 900px height the second portrait row extends below the viewport. The category toolbar adds a row over the reference. All twelve groups still fit at 1920. The selector and theme controls in the development header distinguish fixture views from real navigation. The narrower overlay retains the underlying grid. Checked the screenshots for toolbar alignment, label readability, contrast, original SVG proportions and edge spacing. Reduced overlay dimming and reserved the rail accent for the current route. At 375px two 168px tag tiles avoid a single stretched icon. Dashes indicate no density measurement for that combination.
+
+### Commands and results
+
+- Windows build 26300, Node 24.18.0, local Python 3.12, Vite 7.3.8, Svelte 5.61.1, installed Edge and guarded Stash v0.32.1 at 127.0.0.1:9998. npm.cmd test passed 76/76 including M3 and separate selection/open actions. npm.cmd run check passed with zero warnings and errors. node_modules/.bin/tsc.cmd --noEmit and node_modules/.bin/tsc.cmd -p tsconfig.core.json passed.
+- .venv/Scripts/ruff check --no-cache smx_dev.py and .venv/Scripts/mypy --cache-dir .dev/tmp/check smx_dev.py passed. .venv/Scripts/python -m unittest -q passed 8/8 while stopped. .venv/Scripts/python scripts/validate_handover.py passed all three groups. git diff --check passed with Windows line ending notices.
+- uv --no-cache run --locked smx-dev test passed 10 applicable Playwright cases across playground (5), normal release (3), disabled (1) and authenticated (1). Verified rail persistence and independent scrolling, drawer, keyboard, history, focus, sizes, grid/list, pagination, draft retention between panels, responsive docking, clear and remove, image decoding, no horizontal overflow in captures, no fixture write requests, Classic fallback, shell lifecycle, login, relative assets and release exclusion. Other mode combinations skipped by design. Prefix was simulated. No actual proxy or manual assistive technology session.
+- npm.cmd run build and npm.cmd run build:playground matched the corresponding tested folders by relative path and SHA-256 using Get-FileHash. .venv/Scripts/python -m smx_dev status reported Stopped. Local release shell restored.
+- Early checks caught a missing matchMedia implementation in jsdom, Svelte binding and CSS warnings, and two desktop tests targeting hidden as well as visible fixture controls. Switched to the bound viewport width, resolved warnings and scoped control lookups to visible roles and the active panel. Reran the full checks after correction.
+
+Stop for M3A visual review. Only after explicit acceptance, suggested next prompt — “Commit the approved M3A revision and implement M4 only according to ROADMAP.md, docs/design-system.md, docs/ui.md and docs/acceptance.md.”
+
+### M3A inspector follow-up
+
+Updated src/ui/dev/Collection.svelte and Preview.svelte to inspect scenes from both grid and list and open the displayed record from every populated inspector. Category drill-down remains available. Toolbar inspection defaults to the first visible item on the current page when nothing is selected. Scene detail uses the existing composition. Other detail previews use local item art and metadata within the originating gallery. No new product routes or API calls. Updated docs/design-system.md and tests/e2e/shell.spec.ts.
+
+On the same Windows and Stash v0.32.1 environment, npm.cmd run check passed without warnings, npm.cmd test passed 76/76, and node_modules/.bin/tsc.cmd --noEmit and -p tsconfig.core.json passed. uv --no-cache run --locked smx-dev test passed all ten applicable browser journeys, including inspector-to-detail navigation for six item types, return focus and retention of filters and draft notes. Added two scene inspector captures to the [local review index](../.dev/run/m3a-review/index.html), now 36 PNGs. npm.cmd run build and npm.cmd run build:playground matched the tested inventories by SHA-256. .venv/Scripts/python -m smx_dev status reported Stopped. Await M3A approval before M4.
+
+### M3A approval
+
+The user approved Graphite and the inspector follow-up. The design system and development gallery supersede the one-off revision prompt, prototype, mockups and duplicate SVGs. Moved the supplied materials to ignored .dev/run/m3a-source before staging. The original catalog remains unchanged. The verification results above cover the approved implementation. M4 has not started.

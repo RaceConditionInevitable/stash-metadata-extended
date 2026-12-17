@@ -233,17 +233,17 @@ def npm(script, **extra):
     )
 
 
-def deploy():
+def deploy(*, playground=False):
     exists = check_plugins()
     if PID.exists():
         status()
         require(exists, "Stop Stash for initial deploy")
     else:
         free()
-    build = D / "run/build"
+    build = D / ("run/playground" if playground else "run/build")
     if build.exists():
         shutil.rmtree(build)
-    npm("build")
+    npm("build:playground" if playground else "build")
     inspect_tree(build)
 
     inventory = plugin_inventory(build)
@@ -318,12 +318,33 @@ def watch():
 
 
 def smoke():
-    import bcrypt
-
     free()
     require(check_plugins(), "Deploy first")
+    try:
+        deploy(playground=True)
+        check_gallery(True)
+        browser_modes(("playground",))
+    finally:
+        deploy()
+    check_gallery(False)
+    browser_modes(("normal", "disabled", "auth"))
+
+
+def check_gallery(expected):
+    assets = D / "plugins/smx/app/assets"
+    bundle = "".join(p.read_text(encoding="utf-8") for p in assets.iterdir())
+    for marker in (
+        "dev/components", "Violet crossing", "Narrow preview", "swatches",
+        "Fixture view", "Electronic / Dance", "Draft note", "Contextual conditions",
+    ):
+        require((marker in bundle) == expected, f"Unexpected gallery bundle: {marker}")
+
+
+def browser_modes(modes):
+    import bcrypt
+
     original = CFG.read_bytes()
-    for mode in ("normal", "disabled", "auth"):
+    for mode in modes:
         secret = secrets.token_urlsafe(24) if mode == "auth" else ""
         hashed = (
             bcrypt.hashpw(secret.encode(), bcrypt.gensalt()).decode() if secret else ""
@@ -678,6 +699,7 @@ def main():
         "seed",
         "backup",
         "deploy",
+        "playground",
         "watch",
         "test",
     ):
@@ -702,6 +724,8 @@ def main():
                 setup()
             elif args.command == "reset":
                 reset(args.confirm, args.restore)
+            elif args.command in ("deploy", "playground"):
+                deploy(playground=args.command == "playground")
             elif args.command == "start":
                 start()
             elif args.command in ("status", "stop") and not PID.exists():
@@ -709,7 +733,6 @@ def main():
                 print("Stopped")
             else:
                 {
-                    "deploy": deploy,
                     "test": smoke,
                     "stop": stop,
                     "status": status,

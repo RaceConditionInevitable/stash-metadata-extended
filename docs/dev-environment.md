@@ -121,3 +121,31 @@ The runner takes the dev lock, checks the plugin inventory and creates a fresh m
 Expected negative checks include HTTP 200 GraphQL errors for map-valued custom fields and invalid helper inputs, plus an unauthenticated HTTP 401. The command should exit successfully after restart, stopped snapshot restoration, authenticated image and ZIP checks, and removal of the temporary lab. It leaves the original development instance stopped. Do not copy the M1 helper into the deployed plugin.
 
 Schema verification runs tests/m1/schema.mjs with the owned server's introspection result on stdin. The optional generate argument is for deliberate regeneration after reviewing schema and document changes. The test runner never refreshes the pinned output automatically. See [the capability matrix](persistence.md#m1-results-on-windows-x64-17-december-2026).
+
+## M3A component gallery
+
+With the guarded M0B environment set up and stopped, install the development build locally and start the disposable server.
+
+```powershell
+uv --no-cache run --locked smx-dev playground
+uv --no-cache run --locked smx-dev start
+```
+
+Open [Component gallery](http://127.0.0.1:9998/plugin/smx/assets/index.html#dev/components). The gallery uses in-memory examples. Save example updates only the current preview. Reload to reset. The preview selector switches the example area between light and dark. Narrow preview constrains that area independently of the browser width.
+
+Stop the server and restore the usual shell with the following commands.
+
+```powershell
+uv --no-cache run --locked smx-dev stop
+uv --no-cache run --locked smx-dev deploy
+```
+
+Regular deploy and watch use the release build. The playground command uses npm.cmd run build:playground and .dev/run/playground. Regular builds use .dev/run/build. Only use the guarded CLI for local installation.
+
+The existing `uv --no-cache run --locked smx-dev test` command now builds and installs the playground, checks bundle markers, tests it in Edge, then rebuilds and installs the release shell and checks marker exclusion before the enabled, disabled and authenticated regressions. It requires the initial local deploy. Run Python safeguard tests separately while Edge and Stash are stopped.
+
+### Graphite review
+
+The playground starts with 36 synthetic scenes. Use the fixture selector in the header to change compositions. The ten real navigation links still address the existing shell. Use Components for the original form, feedback, token samples and history examples. Use the header colour selector for whole-shell light preview on desktop. Widths, query controls, notes and staged changes belong to the current gallery session. Desktop rail expansion is the only preference stored across reloads.
+
+Run `uv --no-cache run --locked smx-dev test` with the guarded Stash stopped to refresh the named PNGs in `.dev/run/m3a-review/`. The folder is ignored by Git. It contains only viewport captures of the development fixtures made before the release and authentication runs. Open a PNG at its natural resolution for visual review. The filename prefix gives viewport width in CSS pixels. Heights are 1080 at 1920, 900 at 1440 and 812 at 375. The local index.html groups the current review set. The test refreshes the same PNG names. Copy evidence you want to retain before resetting the disposable environment.

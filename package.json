@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:playground": "vite build --mode playground && vite build --mode playground-entry",
     "build": "vite build && vite build --mode entry",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",

@@ -1,221 +1,159 @@
 <script lang="ts">
-  import { resolveRoute, routes } from "../plugin/routes";
+  import { resolveRoute, routes, preview } from "../plugin/routes";
+  import Theme from "./shared/Theme.svelte";
+  import { tick } from "svelte";
 
-  let current = $state.raw(resolveRoute(window.location.hash));
+
+  let hash = $state(window.location.hash);
+  let current = $derived(resolveRoute(hash));
+  let heading = $state<HTMLHeadingElement>();
+  let nav: HTMLElement;
+  let toggle: HTMLButtonElement;
+  let example = $state(preview && window.location.hash.startsWith('#'+preview.id+'/')?'Components':'Scenes')
+  let mode = $state<'dark'|'light'>('dark')
+  let width = $state(window.innerWidth)
+  const compact = $derived(width <= 700)
+  const key = 'smx.nav.expanded'
+  function preference() {
+    try { return localStorage.getItem(key)==='1' } catch { return false }
+  }
+  let expanded = $state(preference())
+  let drawer = $state(false)
+  $effect(()=>{if(!compact) drawer=false})
+  const open = $derived(compact ? drawer : expanded)
+  const groups = [
+    {label:'Library', items:routes.slice(0,7)},
+    {label:'Workflow', items:routes.slice(7)},
+    ...(preview ? [{label:'Development',items:[preview]}] : [])
+  ]
+  async function toggleNav() {
+    if (compact) {
+      drawer=!drawer
+      await tick()
+      if (drawer) nav.querySelector('a')?.focus()
+      else toggle.focus()
+    } else {
+      expanded=!expanded
+      try { localStorage.setItem(key,expanded?'1':'0') } catch { /* session only */ }
+    }
+  }
+  async function navigate() {
+    drawer=false
+    hash = window.location.hash;
+    if (preview && hash.startsWith("#"+preview.id+"/")) example="Components"
+    await tick();
+    if (current !== preview) heading?.focus();
+  }
 </script>
 
-<svelte:head>
-  <title>{current.title} · SMX</title>
-</svelte:head>
-<svelte:window
-  onhashchange={() => (current = resolveRoute(window.location.hash))}
-/>
+<svelte:head><title>{current.title} · SMX</title></svelte:head>
+<svelte:window bind:innerWidth={width} onhashchange={navigate} onkeydown={e=>{
+  if (compact && drawer && e.key==='Escape') void toggleNav()
+}} />
 
-<div class="shell">
+<Theme {mode}>
   <header>
-    <strong>SMX</strong>
-    <span>Stash Metadata Extended</span>
-    <a class="classic" href="../../../">
-      Classic Stash <span aria-hidden="true">↗</span>
-    </a>
+    <button class="toggle" bind:this={toggle} aria-label="Toggle navigation" aria-expanded={open}
+      aria-controls="sections" onclick={toggleNav} title="Toggle navigation">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+    </button>
+    <strong>SMX</strong><span>Stash Metadata Extended</span>
+    {#if import.meta.env.MODE==='playground' && current===preview}
+      <small>Fixture<span> data</span></small>
+      <select aria-label="Fixture view" bind:value={example} onchange={()=>{
+        if(hash!=='#'+current.id) location.hash=current.id
+        window.scrollTo(0,0)
+      }}>
+        {#each ['Scenes','Characters','Unknown Characters','All Tags','Categories','Songs','Scene detail','Guided Tagger','Metadata editor','Components'] as name}
+          <option>{name}</option>
+        {/each}
+      </select>
+      <select aria-label="Colour scheme" bind:value={mode}><option value="dark">Graphite</option><option value="light">Light</option></select>
+    {/if}
+    <a class="classic" href="../../../">Classic Stash <span aria-hidden="true">↗</span></a>
   </header>
-  <nav aria-label="SMX">
-    {#each routes as route (route.id)}
-      <a
-        href={"#" + route.id}
-        aria-current={current.id === route.id ? "page" : undefined}
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d={route.icon} />
-        </svg>
-        {route.title}
-      </a>
+  {#if compact && drawer}
+    <button class="backdrop" aria-label="Close navigation" onclick={toggleNav}></button>
+  {/if}
+  <nav aria-label="SMX" id="sections" bind:this={nav} class:open>
+    {#each groups as group}
+      <div role="group" aria-label={group.label}>
+        {#if open}<small>{group.label}</small>{/if}
+        {#each group.items as route (route.id)}
+          <a href={"#" + route.id} title={route.title} aria-label={route.title}
+            onclick={()=>{if (drawer) {drawer=false;toggle.focus()}}}
+            aria-current={current.id === route.id ? "page" : undefined}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d={route.icon}/></svg>
+            <span>{route.title}</span>
+          </a>
+        {/each}
+      </div>
     {/each}
   </nav>
-  <main aria-live="polite" aria-atomic="true">
-    <h1>{current.title}</h1>
-    {#if current.id === "dashboard"}
-      <section>
-        <h2>Explore the SMX preview</h2>
-        <p>
-          Choose a section to explore the layout. Browsing and tagging are not
-          yet available in SMX.
-        </p>
-        <p>
-          Use <b>Classic Stash</b> to open your library or manage your server.
-        </p>
-      </section>
+  <main inert={compact && drawer} class:wide={expanded}>
+    {#if import.meta.env.MODE === "playground" && current === preview}
+      {#await import("./dev/Preview.svelte") then module}
+        <module.default {hash} root={"#" + current.id} bind:example />
+      {/await}
     {:else}
       <section>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d={current.icon} />
-        </svg>
-        <h2>Not yet available</h2>
-        <p>This section is planned for a later release.</p>
+        <h1 bind:this={heading} tabindex="-1">{current.title}</h1>
+        {#if current.id === "dashboard"}
+          <h2>Explore the SMX preview</h2>
+          <p>Choose a section to explore the layout. Browsing and tagging are not yet available in SMX.</p>
+          <p>Use <b>Classic Stash</b> to open your library or manage your server.</p>
+        {:else}
+          <h2>Not yet available</h2>
+          <p>This section is planned for a later release.</p>
+        {/if}
       </section>
     {/if}
   </main>
-</div>
+</Theme>
 
 <style>
-  :global(body) {
-    margin: 0;
+  :global(body) { margin:0 }
+  header,nav { position:fixed; background:var(--panel); z-index:6; color:var(--sub) }
+  header { inset:0 0 auto; display:flex; align-items:center; gap:12px; height:var(--bar);
+    border-bottom:1px solid var(--line); padding-right:12px; font-size:13px; z-index:7 }
+  header .toggle { border:0; width:var(--rail); display:grid; place-items:center; color:var(--sub) }
+  strong { color:var(--accent); font-size:17px; letter-spacing:.04em; margin-left:-8px }
+  small { font-size:11px; text-transform:uppercase; letter-spacing:.06em }
+  header small { margin-left:auto }
+  header .classic { margin-left:auto; padding:5px 10px; color:var(--ink); border:1px solid var(--edge);
+    border-radius:var(--radius); min-height:var(--control); display:flex; align-items:center; gap:6px }
+  header select { max-width:160px }
+  header select + .classic { margin-left:4px }
+  nav { inset:var(--bar) auto 0 0; width:var(--rail); overflow-y:auto; overscroll-behavior:contain;
+    border-right:1px solid var(--line); font-size:13px }
+  nav.open { width:var(--expanded) }
+  nav div { padding:8px 0 }
+  nav div+div { border-top:1px solid var(--line) }
+  nav small { display:block; padding:4px 12px 8px }
+  a { text-decoration:none }
+  nav div a { display:flex; gap:10px; align-items:center; min-height:38px; padding:4px 10px; color:var(--sub);
+    border-left:3px solid transparent }
+  nav:not(.open) a { justify-content:center; padding:0 3px 0 0 }
+  nav:not(.open) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  nav div a:hover,header a:hover { background:var(--raised); color:var(--ink) }
+  nav div a[aria-current] { border-color:currentColor; color:var(--accent); background:var(--active) }
+  nav a:focus-visible { outline-offset:-3px }
+  svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round }
+  main { margin-left:var(--rail); padding-top:var(--bar); min-height:100dvh; overflow-wrap:anywhere }
+  main.wide { margin-left:var(--expanded) }
+  section { padding:var(--margin); max-width:70ch }
+  h2 { margin-top:24px }
+  p { color:var(--sub) }
+  @media(max-width:700px) {
+    header>span,header:has(select) strong,header select+select,nav:not(.open) { display:none }
+    nav div a { min-height:44px }
+    main,main.wide { margin-left:0 }
+    .backdrop { position:fixed; inset:var(--bar) 0 0; width:100%; background:var(--scrim); border:0; z-index:5 }
+    header { gap:8px; padding-right:8px }
+    header small { font-size:10px }
+    header select { flex:1; max-width:180px }
+    header .classic { padding:4px; font-size:12px }
   }
-  .shell {
-    --bg: #101520;
-    --panel: #1c2535;
-    --line: #394559;
-    --ink: #f0f5ff;
-    --sub: #b7c5d9;
-    --accent: #6de3cd;
-    --active: #143937;
-    background: var(--bg);
-    color: var(--ink);
-    min-height: 100dvh;
-    font:
-      1rem/1.6 system-ui,
-      sans-serif;
-    display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-  @media (prefers-color-scheme: light) {
-    .shell {
-      --bg: #f4f7fb;
-      --panel: white;
-      --line: #c5d2df;
-      --ink: #192438;
-      --sub: #475970;
-      --accent: #006956;
-      --active: #dbf5ec;
-    }
-  }
-  header,
-  nav {
-    background: var(--panel);
-  }
-  header {
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.75rem 1.5rem;
-    border-bottom: 1px solid var(--line);
-    color: var(--sub);
-  }
-  strong {
-    color: var(--accent);
-    letter-spacing: 0.12em;
-    font-size: 1.35rem;
-  }
-  .classic {
-    margin-left: auto;
-    border: 1px solid var(--line);
-    color: var(--ink);
-  }
-  nav {
-    padding: 1rem;
-    border-right: 1px solid var(--line);
-  }
-  a {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.65rem 0.8rem;
-    border-radius: 0.5rem;
-    font-weight: 550;
-    color: var(--sub);
-    text-decoration: none;
-  }
-  nav a + a {
-    margin-top: 0.25rem;
-  }
-  a:hover {
-    color: var(--ink);
-    background: var(--bg);
-  }
-  a[aria-current] {
-    background: var(--active);
-    color: var(--accent);
-    box-shadow: inset 3px 0 currentColor;
-  }
-  a:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
-  }
-  svg {
-    width: 1.2rem;
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  main {
-    padding: clamp(1rem, 5vw, 5rem);
-    overflow-wrap: anywhere;
-  }
-  h1 {
-    font-size: clamp(1.8rem, 4vw, 3rem);
-    line-height: 1.15;
-    margin: 0 0 2rem;
-  }
-  section {
-    border: 1px solid var(--line);
-    background: var(--panel);
-    padding: clamp(1.25rem, 4vw, 3rem);
-    border-radius: 1rem;
-    max-width: 42rem;
-  }
-  section svg {
-    color: var(--accent);
-    width: 2rem;
-    margin-bottom: 1rem;
-  }
-  h2 {
-    font-size: 1.35rem;
-    margin: 0;
-  }
-  p {
-    color: var(--sub);
-    max-width: 56ch;
-    margin: 0.6rem 0 0;
-  }
-  @media (max-width: 46rem) {
-    .shell {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto 1fr;
-    }
-    header {
-      padding: 0.6rem 1rem;
-    }
-    header > span {
-      display: none;
-    }
-    nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.25rem;
-      padding: 0.5rem;
-      border: 0;
-      border-bottom: 1px solid var(--line);
-    }
-    nav a {
-      font-size: 0.875rem;
-      padding: 0.45rem;
-      gap: 0.45rem;
-      min-height: 2rem;
-      overflow-wrap: anywhere;
-    }
-    nav a + a {
-      margin: 0;
-    }
-    main {
-      padding-top: 1.5rem;
-    }
-    h1 {
-      margin-bottom: 1rem;
-    }
-  }
+  @media(max-width:850px) { header>span {display:none} }
+  @media(max-width:460px) { header small span { display:none } header .toggle { order:-1; width:40px } }
 </style>

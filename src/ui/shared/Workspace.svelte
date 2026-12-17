@@ -1,0 +1,68 @@
+<script lang="ts">
+  import { tick, type Snippet } from 'svelte'
+  type Panel = 'Filters'|'Inspector'
+  let {children,filters,inspector,visible=true}: {children:Snippet,filters:Snippet,inspector:Snippet,visible?:boolean} = $props()
+  let width = $state(0)
+  let panel = $state<Panel>()
+  $effect(()=>{if(!visible) panel=undefined})
+  let preferOverlay = $state(false)
+  const canDock = $derived(width >= 1480)
+  const overlay = $derived(!canDock || preferOverlay)
+  let opener:HTMLElement|null = null
+  let aside = $state<HTMLElement>()
+  export async function show(next:Panel) {
+    if (!aside?.contains(document.activeElement) && document.activeElement instanceof HTMLElement)
+      opener=document.activeElement
+    panel=next
+    await tick()
+    aside?.focus({preventScroll:true})
+  }
+  export async function close() {
+    panel=undefined
+    await tick()
+    opener?.focus({preventScroll:true})
+  }
+  function keyboard(event:KeyboardEvent) {
+    if (!panel || aside?.closest("[inert]") || !aside?.getClientRects().length || event.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (event.key==='Escape') void close()
+    if (overlay && event.key==='Tab' && aside?.contains(document.activeElement)) {
+      const controls=aside.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,a[href]')
+      const first=controls[0], last=controls[controls.length-1]
+      if (document.activeElement===(event.shiftKey?first:last) || (event.shiftKey && document.activeElement===aside)) {
+        event.preventDefault()
+        const target=event.shiftKey?last:first
+        target.focus()
+      }
+    }
+  }
+</script>
+
+<svelte:window onkeydown={keyboard}/>
+<div bind:clientWidth={width} class:docked={panel && !overlay}>
+  <div inert={!!panel && overlay}>{@render children()}</div>
+  {#if panel}
+    {#if overlay}<button class="scrim" tabindex="-1" aria-label="Dismiss workspace" onclick={close}></button>{/if}
+    <aside aria-label={panel} bind:this={aside} tabindex="-1" data-layout={overlay?'overlay':'docked'}>
+      <header>
+        <h2>{panel}</h2>
+        {#if canDock}<button onclick={()=>preferOverlay=!preferOverlay}>{overlay?'Dock':'Overlay'}</button>{/if}
+        <button aria-label="Close workspace" onclick={close}>✕</button>
+      </header>
+      <button class="switch" onclick={()=>show(panel==='Filters'?'Inspector':'Filters')}>
+        {panel==='Filters'?'Show inspector':'Show filters'} →
+      </button>
+      {#if panel==='Filters'}{@render filters()}{:else}{@render inspector()}{/if}
+    </aside>
+  {/if}
+</div>
+
+<style>
+  .docked { padding-right:var(--context) }
+  aside { position:fixed; inset:var(--bar) 0 0 auto; width:min(100%,var(--context)); z-index:4;
+    background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; overscroll-behavior:contain;
+    font-size:13px; padding:12px; outline-offset:-2px }
+  header { display:flex; gap:8px; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line) }
+  header h2:first-child { margin-right:auto }
+  aside .switch { margin:8px 0 16px; border:none; color:var(--accent); padding-left:0 }
+  button.scrim { position:fixed; inset:var(--bar) 0 0; width:100%; z-index:3; border:none; background:var(--overlay) }
+</style>

@@ -11,6 +11,18 @@ export const routes = [
   { id: 'saved-filters', title: 'Saved Filters', icon: 'M5 3h14v18l-7-5-7 5z' }
 ] as const
 
-export function resolveRoute(hash: string) {
+export const preview = import.meta.env.MODE === 'playground'
+  ? {id:'dev/components',title:'Component gallery',icon:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'}
+  : undefined
+
+export function resolveRoute(hash:string) {
+  if (preview && (hash === '#'+preview.id || hash.startsWith('#'+preview.id+'/'))) return preview
   return routes.find(route => '#' + route.id === hash) ?? routes[0]
+}
+
+export function detailId(hash:string, root:string) {
+  if (hash === root) return undefined
+  const segment = hash.slice(root.length+1)
+  if (!hash.startsWith(root+'/') || !segment || segment.includes('/')) return null
+  try { return decodeURIComponent(segment) } catch { return null }
 }

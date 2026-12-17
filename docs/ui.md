@@ -6,6 +6,8 @@ A user should be able to find a scene, watch it, inspect its characters, tag it,
 
 ## Shared contract
 
+Every UI milestone follows the [design system](design-system.md) for layout, tokens, media geometry, navigation, contextual panels and responsive review.
+
 - Build with Svelte 5 runes, strict TypeScript, Vite and scoped CSS. Use shared light and dark tokens, accessible native controls, responsive layouts and familiar Stash interactions. Keep domain logic in pure TypeScript and platform access in adapters.
 - Routes below are fragments of the existing same-origin `/plugin/smx/assets/index.html` entry relative to the configured base path. Preserve the ten M0B fragments. Future examples use `{id}` for one encoded stable ID segment. Resolve native IDs against the current instance and local IDs against their scene. Never route by display name. Keep secrets, unsaved answers and arbitrary file paths out of URLs.
 - Extend the existing fragment resolver at M3A. Support deep links, refresh, Back/Forward, active navigation, focus restoration and return to list position, search, filters, sort and page. Invalid or missing records offer a safe way back. Keep the existing Dashboard fallback for unknown routes. Mark future sections unavailable until their gates.
@@ -28,6 +30,8 @@ A user should be able to find a scene, watch it, inspect its characters, tag it,
 These are engine gates with no new end-user routes. M3 tests the change plan, conflict diagnostics and explicit commit through the adapter before reusable review controls arrive. M7 tests declarative evaluation offline. Keep the M0B shell intact. M3A demonstrates review states with fixtures and editing views connect them to real change plans as they ship.
 
 ## M3A UI foundation
+
+The [Graphite revision](design-system.md) adds fixture compositions inside the same development route. Exercise the rail and drawer, docked and overlay workspace, filter and inspector drafts, independent sizes and list variants. Capture the full gallery at both desktop sizes and inspect the narrow layout before approval.
 
 **Routes and views** — Existing shell routes plus development-only `#dev/components`. The playground presents token samples, layout and navigation examples, media and entity cards, tag chips and selectors, form fields, dialogs, review diffs and feedback states.
 

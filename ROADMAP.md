@@ -4,6 +4,8 @@ Each milestone ends with actual tests, documented limitations and a review. No p
 
 SMX is the primary interface for daily browsing, playback, tagging and review. It runs as a standard Stash plugin. Classic Stash stays one explicit action away for administration, scanning, file management and fallback. The [UI contract](docs/ui.md) defines the routes, views, actions, persistence and Playwright journeys for each UI gate. The [acceptance checklist](docs/acceptance.md) adds required domain, integration and regression tests. Both are part of the gates below.
 
+Apply the [SMX design system](docs/design-system.md) to M3A and every subsequent UI gate, including browser review and accessibility checks.
+
 ## Completed and approved through M2
 
 | Milestone | Deliverable | Acceptance gate |
