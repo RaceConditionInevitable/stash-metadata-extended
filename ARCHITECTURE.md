@@ -16,6 +16,10 @@ flowchart TD
 
 Same-origin plugin frontend where supported; no new long-running production server. The browser does no ML inference. The alternative UI focuses on media browsing, playback, metadata, questionnaires and filtering, with classic Stash available for scanning/admin. Prefer a dedicated SMX entry/navigation path and isolated mount rather than globally replacing native routes. Investigate StashUI as a reference, but verify exact behavior against installed version. Do not assume hash routing, module scripts or dynamic chunks are accepted until tested.
 
+## Frontend delivery
+
+The approved M0B shell hosts SMX in a separate same-origin plugin document. The [UI contract](docs/ui.md) extends its fragment navigation while preserving the explicit Classic Stash exit. M3A supplies reusable presentation components. M4A owns the scene list and player, M5 extends scene detail, and M9 adds advanced search to the same list. Guided and free-form editors share a staged draft and the same domain validation and save contract. These are delivery responsibilities within the existing boundaries. The [roadmap](ROADMAP.md) defines when they become available.
+
 ## Proposed source layout (create during milestones)
 
 ```

@@ -125,3 +125,11 @@ Implemented the offline TypeScript model in src/core/model.ts, src/core/time.ts,
 The supplied catalog and fixtures remain unchanged. No live Stash operations, native projections, persistence writes, UI features or M3 implementation were added. The M2 gate is offline. The caller must supply scoped records and stable IDs. The engine handles one selected file per scene document. No open M2 test failures. The user approved M2 for commit.
 
 Stop here. Suggested next prompt only after acceptance — “Implement M3 only according to ROADMAP.md, docs/synchronization.md and the approved single-tab scene editing assumption.”
+
+## 2026-12-17 Roadmap refinement after M2
+
+Documentation only. Revised ROADMAP.md, docs/ui.md and docs/acceptance.md and added a delivery cross-reference to ARCHITECTURE.md. Preserved approved M0A–M2 records and existing domain, storage and plugin boundaries. M3 remains next. M3A, M4A, M5A and M12A are sequential review gates.
+
+Planning decisions for review include retaining M3 as the synchronization contract before reusable UI, using validated profiles in M8 before M10 authoring, extending the M4A list in M9 and adding song usage criteria there in M11. M12A covers the daily interface through M12. Migration and Analyzer routes have their own later gates. The M3 regression checklist now follows the approved single-tab assumption while retaining stale snapshot checks. The M1 storage and image limits still apply.
+
+Validation used a read-only Python Markdown check against Git HEAD and src/plugin/routes.ts, plus git diff --check. Passed 20 ordered gates, 16 future regression rows, 15 UI contracts including M0B, 10 existing fragment IDs, 31 local links and anchors across the four planning documents, and preservation of historical entries. No runtime tests were run. No UI, domain or deployment changes. Stop for roadmap review before any implementation.
