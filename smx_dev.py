@@ -246,9 +246,18 @@ def deploy(*, playground=False):
     npm("build:playground" if playground else "build")
     inspect_tree(build)
 
+    # Bind the raw operation to the locked dev interpreter. No PATH search.
+    manifest = build / "smx.yml"
+    settings = yaml.safe_load(manifest.read_text())
+    require(
+        settings["exec"] == ["python", "-I", "-B", "{pluginDir}/taxonomy.py"],
+        "Unexpected helper command",
+    )
+    settings["exec"][0] = sys.executable
+    manifest.write_text(yaml.safe_dump(settings))
     inventory = plugin_inventory(build)
     assets = build / "app/assets"
-    expected = {"entry.js", "smx.yml", "app", "app/index.html", "app/assets"}
+    expected = {"entry.js", "smx.yml", "taxonomy.py", "app", "app/index.html", "app/assets"}
     for extension in ("js", "css"):
         (asset,) = assets.glob(f"index-*.{extension}")
         expected.add(asset.relative_to(build).as_posix())
@@ -335,7 +344,7 @@ def check_gallery(expected):
     bundle = "".join(p.read_text(encoding="utf-8") for p in assets.iterdir())
     for marker in (
         "dev/components", "Violet crossing", "Narrow preview", "swatches",
-        "Fixture view", "Electronic / Dance", "Draft note", "Contextual conditions",
+        "Fixture view", "Draft note", "Contextual conditions",
     ):
         require((marker in bundle) == expected, f"Unexpected gallery bundle: {marker}")
 

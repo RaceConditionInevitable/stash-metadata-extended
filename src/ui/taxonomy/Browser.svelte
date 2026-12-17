@@ -1,0 +1,233 @@
+<script lang="ts">
+  import { tick } from 'svelte'
+  import { newExtension,type Edit,type Snapshot,type indexLibrary } from '../../core/taxonomy'
+  import { detailId } from '../../plugin/routes'
+  import { all,categories,category,manage,unclassified,view,withOrigin } from './routes'
+  import { catalog,image } from './catalog'
+  import Links from './Links.svelte'
+  import Card from '../shared/Card.svelte'
+  import MediaGrid from '../shared/MediaGrid.svelte'
+  import Toolbar from '../shared/Toolbar.svelte'
+  import Workspace from '../shared/Workspace.svelte'
+  import Breadcrumbs from '../shared/Breadcrumbs.svelte'
+  import Notice from '../shared/Notice.svelte'
+
+  let {data,index,route,instance,review,shown}:{
+    data:Snapshot,index:ReturnType<typeof indexLibrary>,route:string,instance:string,
+    review:(edit:Edit)=>void,shown:boolean
+  }=$props()
+  let workspace:Workspace
+  let container:HTMLElement
+  let heading=$state<HTMLHeadingElement>()
+  const categoryId=$derived(detailId(route,categories+'/view'))
+  const node=$derived(categoryId?index.byId.get(categoryId):undefined)
+  const tree=$derived(route===categories || route.startsWith(categories+'/view/'))
+  const folders=$derived(tree && node?.kind!=='leaf')
+  const bulk=$derived(route===unclassified)
+  const title=$derived(node?.label??(tree?'Categories':bulk?'Uncategorized tags':'All Tags'))
+  let primary=$state<string|null>(null)
+  let secondary=$state<string[]>([])
+  let chosen=$state<string[]>([])
+  $effect(()=>{
+    const ids=new Set(data.tags.filter(t=>!t.extension?.primary).map(t=>t.id))
+    if(chosen.some(id=>!ids.has(id))) chosen=chosen.filter(id=>ids.has(id))
+  })
+  type Item={id:string,title:string,description:string,meta:string,href:string,src?:string}
+  function defaults(){
+    return {search:'',sort:'Default',list:false,paged:false,page:1,filter:'',draft:'',selected:'',y:0,focus:''}
+  }
+  let views=$state<Record<string,ReturnType<typeof defaults>>>({})
+  let current=$derived(views[route])
+  let sizes=$state({category:260,tag:170})
+  let kind=$derived(folders?'category' as const:'tag' as const)
+
+  $effect(()=>{
+    const key=route
+    if(!shown) return
+    if(!views[key]) views[key]=defaults()
+    void tick().then(()=>{
+      if(!shown || key!==route) return
+      const state=views[key]
+      const target=Array.from(container.querySelectorAll<HTMLAnchorElement>('article a')).find(a=>a.hash===state.focus)
+      ;(target??heading)?.focus({preventScroll:true})
+      window.scrollTo(0,state.y)
+    })
+  })
+
+  const items=$derived.by(()=>{
+    if(!current) return []
+    const selected=current.filter?index.members.get(current.filter):null
+    const search=current.search.trim().toLowerCase()
+    const rows:Item[]=[]
+    if(folders) {
+      const categories=search && !node ? data.categories :
+        node?index.children.get(node.id)??[]:data.categories.filter(c=>!c.primary)
+      for(const row of [...categories].sort((a,b)=>a.order-b.order || a.label.localeCompare(b.label) || a.id.localeCompare(b.id))) {
+        const secondary=node && node.id!==row.primary
+        rows.push({id:row.id,title:row.label,description:row.description,src:image(row.artwork),
+          meta:row.kind+' · '+index.members.get(row.id)!.size+' tags'+(secondary?' · Secondary':''),
+          href:category(row.id)})
+      }
+    } else {
+      for(const tag of data.tags) {
+        const ext=tag.extension
+        if(bulk && ext?.primary) continue
+        if(node && !index.members.get(node.id)?.has(tag.id)) continue
+        if(selected && !selected.has(tag.id)) continue
+        const secondary=node && node.id!==ext?.primary
+        rows.push({id:tag.id,title:tag.name,description:tag.description??'',src:image(ext?.artwork??ext?.catalogKey),
+          meta:(ext?.primary?index.byId.get(ext.primary)!.label:ext?'Unclassified':'Legacy')+
+            (secondary?' · Secondary':ext?.secondary.length?' · +'+ext.secondary.length:'')+' · ID '+tag.id,
+          href:withOrigin(view(tag.id),route)})
+      }
+    }
+    const result=rows.filter(row=>[row.title,row.description,row.meta].join(' ').toLowerCase().includes(search))
+    if(current.sort!=='Default') result.sort((a,b)=>(current.sort==='A–Z'?1:-1)*a.title.localeCompare(b.title)||a.id.localeCompare(b.id))
+    return result
+  })
+  const pages=$derived(Math.max(1,Math.ceil(items.length/48)))
+  const page=$derived(Math.min(current?.page??1,pages))
+  const visible=$derived(current?.paged?items.slice((page-1)*48,page*48):items)
+  const inspected=$derived(items.find(row=>row.id===current?.selected)??visible[0])
+  function remember(row:Item){
+    current.y=window.scrollY
+    current.focus=row.href
+  }
+  function select(id:string){
+    current.selected=id
+    if(bulk) chosen=chosen.includes(id)?chosen.filter(v=>v!==id):[...chosen,id]
+    else void workspace.show('Inspector')
+  }
+  function classify() {
+    review({type:'tags',values:data.tags.filter(t=>chosen.includes(t.id)).map(t=>({
+      ...t,extension:{...(t.extension??newExtension(instance,t.id)),primary,secondary:[...secondary]}
+    }))})
+  }
+  function apply(key:string) {
+    current.filter=current.draft=key
+    current.page=1
+  }
+</script>
+
+<div bind:this={container}>
+  <Workspace bind:this={workspace} visible={shown}>
+    {#snippet filters()}
+      {#if folders}
+        <p>Browse all tags below a category, including secondary links.</p>
+        <a href={all}>Filter All Tags by subtree →</a>
+      {:else}
+        <label>Category subtree
+          <select bind:value={current.draft}>
+            <option value="">All categories</option>
+            {#each data.categories as c}
+              <option value={c.id}>{index.trail(c.id).map(r=>r.label).join(' / ')} · {c.id.slice(0,8)}</option>
+            {/each}
+          </select>
+        </label>
+        <button data-primary onclick={()=>apply(current.draft)}>Apply</button>
+        <button onclick={()=>apply('')}>Clear</button>
+      {/if}
+    {/snippet}
+    {#snippet inspector()}
+      {#if inspected}
+        {@const row=inspected}
+        {#if row.src}<img src={row.src} alt=""/>{:else}<p>No image</p>{/if}
+        <h2>{row.title}</h2><p>{row.meta}</p><p>{row.description}</p>
+        <a class="action" href={row.href} onclick={()=>remember(row)}>Open details →</a>
+      {:else}<Notice kind="empty" message="No matching items."/>{/if}
+    {/snippet}
+    {#if current}
+      <section>
+        <div class="bar">
+          <h1 tabindex="-1" bind:this={heading}>{title}</h1>
+          <small>{items.length} items</small>
+          <a href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
+          {#if !tree}<a href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
+          <a class="action" href={manage}>Manage categories</a>
+        </div>
+        {#if node}
+          <Breadcrumbs ancestors={[{label:'Categories',href:categories},...index.trail(node.id).slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
+          <p>{node.description} · {index.members.get(node.id)?.size} distinct tags</p>
+          {#if node.secondary.length}<p>Also under
+            {#each node.secondary as id}<a href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
+          </p>{/if}
+        {/if}
+        {#if route===all}
+          <details>
+            <summary>Catalog mappings · {index.mappings.size} of {catalog.length} paths</summary>
+            <p>Instance · {data.registry.instanceId??'Not configured'} · Map each path explicitly in Edit tag.</p>
+            <div class="mapping">
+              {#each catalog as row (row.key)}
+                {@const id=index.mappings.get(row.key)}
+                <div>
+                  <span>{row.displayName} · {row.key}</span>
+                  {#if id}
+                    <a href={withOrigin(view(id),all)}>{data.tags.find(t=>t.id===id)?.name} · ID {id}</a>
+                  {:else}<small>Unmapped</small>{/if}
+                </div>
+              {/each}
+            </div>
+          </details>
+        {/if}
+        <Toolbar label={title} bind:search={current.search} bind:sort={current.sort} bind:paged={current.paged}
+          bind:list={current.list} bind:size={sizes[kind]} count={current.filter?1:0}
+          filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}/>
+        {#if current.filter}
+          <div class="bar">
+            <button onclick={()=>apply('')}>{index.byId.get(current.filter)?.label} ×</button>
+            <button onclick={()=>apply('')}>Clear all</button>
+          </div>
+        {/if}
+        {#if bulk && items.length}
+          <fieldset>
+            <legend>Assign selected tags · {chosen.length} selected</legend>
+            <div class="bar">
+              <button onclick={()=>chosen=visible.map(row=>row.id)}>Select visible</button>
+              <button onclick={()=>chosen=[]}>Clear selection</button>
+            </div>
+            <Links categories={data.categories} bind:primary bind:secondary/>
+            <button data-primary disabled={!chosen.length} onclick={classify}>Review assignment</button>
+          </fieldset>
+        {/if}
+        {#if current.paged}
+          <div class="bar">
+            <button disabled={page===1} onclick={()=>current.page=page-1}>Previous</button>
+            Page {page} of {pages}
+            <button disabled={page===pages} onclick={()=>current.page=page+1}>Next</button>
+          </div>
+        {/if}
+        {#if items.length}
+          <MediaGrid size={sizes[kind]} list={current.list}>
+            {#each visible as row (row.id)}
+              {#snippet art()}<img src={row.src} alt=""/>{/snippet}
+              <Card variant={kind} title={row.title} meta={row.meta} description={row.description}
+                href={row.href} open={()=>remember(row)} list={current.list} select={()=>select(row.id)}
+                selected={bulk?chosen.includes(row.id):current.selected===row.id}
+                art={row.src?art:undefined}/>
+            {/each}
+          </MediaGrid>
+        {:else}
+          <Notice kind="empty" message={current.search||current.filter?'No matching items.':folders?'No categories here. Use Manage categories to add one.':bulk?'No unassigned tags.':'No tags here.'}/>
+        {/if}
+      </section>
+    {/if}
+  </Workspace>
+</div>
+
+<style>
+  section { padding:var(--margin) }
+  .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px }
+  details { margin-bottom:12px }
+  summary { cursor:pointer; color:var(--accent) }
+  .mapping { overflow:auto; max-height:320px }
+  .mapping div { display:flex; flex-wrap:wrap; justify-content:space-between; padding:6px; border-bottom:1px solid var(--line) }
+  .bar h1 { margin-right:4px }
+  .action { display:inline-block; text-decoration:none; padding:6px 10px; border:1px solid var(--edge); border-radius:var(--radius) }
+  .bar .action { margin-left:auto }
+  small,p { color:var(--sub) }
+  img { width:100%; display:block }
+  label,fieldset { display:grid; min-width:0; gap:8px; margin:0 0 12px }
+  fieldset { border:1px solid var(--line); padding:12px; max-width:760px }
+  .bar+fieldset { margin-top:12px }
+  @media(max-width:700px){.bar .action { margin-left:0 }}
+</style>

@@ -3,6 +3,7 @@ import { queries } from './generated.ts'
 import type * as G from './generated.ts'
 
 type Variables = {
+  TaxonomyTags: G.TaxonomyTagsQueryVariables
   Sync: G.SyncQueryVariables
   Links: G.LinksQueryVariables
   Version: G.VersionQueryVariables
@@ -23,6 +24,9 @@ const id = z.object({ id:z.string() })
 const fields = z.record(z.string(),z.unknown())
 const entity = id.extend({custom_fields:fields})
 const result = {
+  TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
+    name:z.string(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
+  }).array()})}),
   Sync:z.object({findScene:entity.extend({
     updated_at:z.string(), title:z.string().nullable(), tags:id.array(), performers:id.array(),
     files:id.extend({duration:z.number()}).array()

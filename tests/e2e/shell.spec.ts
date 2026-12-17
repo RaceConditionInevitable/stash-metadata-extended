@@ -3,6 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
+  test.skip(mode?.startsWith('m4-')??false)
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -24,6 +25,8 @@ test('Stash loader and shell', async ({page}) => {
     await page.waitForURL(url => !url.pathname.includes('login'))
     await page.goto(path)
     await expect(heading).toBeVisible()
+    await page.goto(path+"#categories/manage")
+    await expect(page.getByLabel("Category label")).toBeVisible()
     return
   }
   await page.goto('/')
@@ -61,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(slug === 'dashboard' ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','categories','all-tags'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()
@@ -94,6 +97,8 @@ test('prefixed plugin assets on a simulated subpath', async ({page}) => {
     await route.fulfill({response: await route.fetch({url:url.href,maxRedirects:0})})
   })
   await page.setViewportSize({width:375,height:812})
+  await page.goto('/lab'+path+'#all-tags')
+  await expect(page.getByRole('searchbox',{name:'Search All Tags'})).toBeVisible()
   await page.goto('/lab'+path+'#unknown-characters')
   await expect(page.locator('h1')).toHaveText('Unknown Characters')
   await expect(page.locator('nav')).toBeHidden()

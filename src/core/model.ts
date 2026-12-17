@@ -29,7 +29,7 @@ const slot = z.strictObject({
   exclusiveGroup: id.optional()
 })
 
-const signature = z.strictObject({
+export const signature = z.strictObject({
   id, slots: z.array(slot).min(1),
   allowSameEntityAcrossSlots: z.boolean().default(false),
   distinctBy: z.enum(['entity', 'character']).default('entity'),

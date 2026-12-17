@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveRoute, routes, preview } from "../plugin/routes";
+  import Taxonomy from "./taxonomy/Taxonomy.svelte";
   import Theme from "./shared/Theme.svelte";
   import { tick } from "svelte";
 
@@ -95,6 +96,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
+    {:else if current.id==="categories" || current.id==="all-tags"}
+      <Taxonomy {hash}/>
     {:else}
       <section>
         <h1 bind:this={heading} tabindex="-1">{current.title}</h1>

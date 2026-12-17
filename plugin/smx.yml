@@ -1,6 +1,8 @@
 name: Stash Metadata Extended
 description: Alternate library navigation with a link back to classic Stash
 version: 0.1.0
+interface: raw
+exec: [python, "-I", "-B", "{pluginDir}/taxonomy.py"]
 ui:
   javascript:
     - entry.js

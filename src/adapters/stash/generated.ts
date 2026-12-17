@@ -14,7 +14,8 @@ export const queries = {
   "Import": "mutation Import($input: ImportObjectsInput!) {\n  importObjects(input: $input)\n}",
   "Job": "query Job($input: FindJobInput!) {\n  findJob(input: $input) {\n    id\n    status\n  }\n}",
   "Sync": "query Sync($scene: ID!) {\n  findScene(id: $scene) {\n    id\n    updated_at\n    title\n    custom_fields\n    files {\n      id\n      duration\n    }\n    tags {\n      id\n    }\n    performers {\n      id\n    }\n  }\n}",
-  "Links": "query Links($tags: [ID!]!, $people: [ID!]!) {\n  findTags(ids: $tags, filter: {per_page: 100}) {\n    tags {\n      id\n    }\n  }\n  findPerformers(ids: $people, filter: {per_page: 100}) {\n    performers {\n      id\n    }\n  }\n}"
+  "Links": "query Links($tags: [ID!]!, $people: [ID!]!) {\n  findTags(ids: $tags, filter: {per_page: 100}) {\n    tags {\n      id\n    }\n  }\n  findPerformers(ids: $people, filter: {per_page: 100}) {\n    performers {\n      id\n    }\n  }\n}",
+  "TaxonomyTags": "query TaxonomyTags($page: Int!, $ids: [ID!]) {\n  findTags(\n    ids: $ids\n    filter: {page: $page, per_page: 100, sort: \"id\", direction: ASC}\n  ) {\n    count\n    tags {\n      id\n      name\n      description\n      custom_fields\n      updated_at\n      parents {\n        id\n      }\n    }\n  }\n}"
 } as const
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -2074,3 +2075,11 @@ export type LinksQueryVariables = Exact<{
 
 
 export type LinksQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', tags: Array<{ __typename?: 'Tag', id: string }> }, findPerformers: { __typename?: 'FindPerformersResultType', performers: Array<{ __typename?: 'Performer', id: string }> } };
+
+export type TaxonomyTagsQueryVariables = Exact<{
+  page: Scalars['Int']['input'];
+  ids?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type TaxonomyTagsQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', count: number, tags: Array<{ __typename?: 'Tag', id: string, name: string, description?: string | null, custom_fields: Record<string, unknown>, updated_at: unknown, parents: Array<{ __typename?: 'Tag', id: string }> }> } };

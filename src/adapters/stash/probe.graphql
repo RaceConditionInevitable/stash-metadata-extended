@@ -49,3 +49,9 @@ query Links($tags: [ID!]!, $people: [ID!]!) {
   findTags(ids: $tags, filter: {per_page: 100}) { tags { id } }
   findPerformers(ids: $people, filter: {per_page: 100}) { performers { id } }
 }
+query TaxonomyTags($page: Int!, $ids: [ID!]) {
+  findTags(ids: $ids, filter: {page: $page, per_page: 100, sort: "id", direction: ASC}) {
+    count
+    tags { id name description custom_fields updated_at parents { id } }
+  }
+}

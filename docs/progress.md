@@ -203,3 +203,18 @@ On the same Windows and Stash v0.32.1 environment, npm.cmd run check passed with
 ### M3A approval
 
 The user approved Graphite and the inspector follow-up. The design system and development gallery supersede the one-off revision prompt, prototype, mockups and duplicate SVGs. Moved the supplied materials to ignored .dev/run/m3a-source before staging. The original catalog remains unchanged. The verification results above cover the approved implementation. M4 has not started.
+
+## M4 work in progress — handoff
+
+M4 implementation is present but has not reached its acceptance gate. The work adds a taxonomy registry helper, typed tag queries and writes, category graph validation and planning, category/tag routes and editors, plus isolated synthetic Stash browser journeys. The original 177 catalog entries and SVGs remain guarded by the build check. No production instance or real catalog data was used.
+
+### State and verification
+
+- `npm.cmd run check`, `node_modules/.bin/tsc.cmd --noEmit`, and `node_modules/.bin/tsc.cmd -p tsconfig.core.json` passed earlier in this M4 session. `npm.cmd test` passed 104 tests across eight files earlier.
+- Ruff, mypy, Python unit tests (8), and `scripts/validate_handover.py` passed in the latest completed check. `git diff --check` passed with Windows line-ending notices.
+- Synthetic M4 browser journeys previously passed through restart, backup restore, interrupted batch recovery, category moves/conversions, and preservation of native genre parents and unrelated tag fields. A subsequent run adding direct route, refresh, history, focus, and narrow-screen checks was interrupted by the user before completion. `uv --no-cache run --locked smx-dev test`, final repeat-build inventory comparison, and visual review remain outstanding.
+- Work is uncommitted. The current isolated dev Stash was stopped for testing. Check `uv --no-cache run --locked smx-dev status` before resuming; start the user's playground only after confirming the isolated lab is clean.
+
+### Resume
+
+Review the M4 diff, finish the outstanding browser and build checks against disposable `.dev` data, inspect the saved `.dev/run/m4-review` screenshots, then record results here. Do not start M4A. Stop for M4 acceptance review before proceeding.

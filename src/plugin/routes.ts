@@ -17,7 +17,9 @@ export const preview = import.meta.env.MODE === 'playground'
 
 export function resolveRoute(hash:string) {
   if (preview && (hash === '#'+preview.id || hash.startsWith('#'+preview.id+'/'))) return preview
-  return routes.find(route => '#' + route.id === hash) ?? routes[0]
+  const section=hash.split(/[/?]/)[0]
+  if(section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
+  return routes.find(route => "#" + route.id === hash) ?? routes[0]
 }
 
 export function detailId(hash:string, root:string) {

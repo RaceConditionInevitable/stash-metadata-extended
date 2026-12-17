@@ -25,7 +25,7 @@ SOURCE = dev.ROOT / "tests/m1"
 
 
 @contextmanager
-def sandbox():
+def sandbox(*, probe_helper=True):
     dev.free()
     dev.require(dev.check_plugins(), "Deploy the reviewed shell first")
     dev.verify_tools()
@@ -47,15 +47,16 @@ def sandbox():
             shutil.copytree(base / "bin", lab / "bin", dirs_exist_ok=True)
             plugin = lab / "plugins/smx"
             shutil.copytree(base / "plugins/smx", plugin)
-            shutil.copyfile(SOURCE / "helper.py", plugin / "helper.py")
-            manifest = plugin / "smx.yml"
-            settings = yaml.safe_load(manifest.read_text())
-            settings.update(
-                interface="raw",
-                exec=[sys.executable, "-I", "{pluginDir}/helper.py"],
-                tasks=[{"name": "Ping", "defaultArgs": {"mode": "ping"}}],
-            )
-            manifest.write_text(yaml.safe_dump(settings))
+            if probe_helper:
+                shutil.copyfile(SOURCE / "helper.py", plugin / "helper.py")
+                manifest = plugin / "smx.yml"
+                settings = yaml.safe_load(manifest.read_text())
+                settings.update(
+                    interface="raw",
+                    exec=[sys.executable, "-I", "{pluginDir}/helper.py"],
+                    tasks=[{"name": "Ping", "defaultArgs": {"mode": "ping"}}],
+                )
+                manifest.write_text(yaml.safe_dump(settings))
             (lab / "config/smx-files.json").write_text(
                 json.dumps(dev.plugin_inventory(plugin))
             )
