@@ -142,11 +142,12 @@ def exercise(stage):
     ids = json.loads(dev.MAP.read_text())
     command = [
         "node",
-        str(SOURCE / "live.ts"),
+        str(SOURCE.parent / "m3/live.ts" if stage == "sync" else SOURCE / "live.ts"),
         stage,
         ids["solo"],
         ids["Action"],
         ids["Legacy"],
+        *([ids["Bo"]] if stage == "sync" else []),
     ]
     with subprocess.Popen(
         command,
@@ -166,7 +167,7 @@ def exercise(stage):
                 runner.stdin.flush()
         finally:
             runner.stdin.close()
-        dev.require(runner.wait(10) == 0, "M1 experiment failed")
+        dev.require(runner.wait(10) == 0, f"{stage} experiment failed")
 
 
 def main():

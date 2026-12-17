@@ -3,6 +3,8 @@ import { queries } from './generated.ts'
 import type * as G from './generated.ts'
 
 type Variables = {
+  Sync: G.SyncQueryVariables
+  Links: G.LinksQueryVariables
   Version: G.VersionQueryVariables
   Snapshot: G.SnapshotQueryVariables
   SceneWrite: G.SceneWriteMutationVariables
@@ -21,6 +23,11 @@ const id = z.object({ id:z.string() })
 const fields = z.record(z.string(),z.unknown())
 const entity = id.extend({custom_fields:fields})
 const result = {
+  Sync:z.object({findScene:entity.extend({
+    updated_at:z.string(), title:z.string().nullable(), tags:id.array(), performers:id.array(),
+    files:id.extend({duration:z.number()}).array()
+  })}),
+  Links:z.object({findTags:z.object({tags:id.array()}),findPerformers:z.object({performers:id.array()})}),
   Version:z.object({version:z.object({version:z.literal('v0.32.1'),hash:z.literal('297623e8a')}),
     systemStatus:z.object({appSchema:z.literal(86),databaseSchema:z.literal(86),databasePath:z.string()})}),
   Snapshot:z.object({

@@ -12,7 +12,9 @@ export const queries = {
   "Task": "mutation Task($plugin: ID!, $name: String!) {\n  runPluginTask(plugin_id: $plugin, task_name: $name)\n}",
   "Export": "mutation Export($input: ExportObjectsInput!) {\n  exportObjects(input: $input)\n}",
   "Import": "mutation Import($input: ImportObjectsInput!) {\n  importObjects(input: $input)\n}",
-  "Job": "query Job($input: FindJobInput!) {\n  findJob(input: $input) {\n    id\n    status\n  }\n}"
+  "Job": "query Job($input: FindJobInput!) {\n  findJob(input: $input) {\n    id\n    status\n  }\n}",
+  "Sync": "query Sync($scene: ID!) {\n  findScene(id: $scene) {\n    id\n    updated_at\n    title\n    custom_fields\n    files {\n      id\n      duration\n    }\n    tags {\n      id\n    }\n    performers {\n      id\n    }\n  }\n}",
+  "Links": "query Links($tags: [ID!]!, $people: [ID!]!) {\n  findTags(ids: $tags, filter: {per_page: 100}) {\n    tags {\n      id\n    }\n  }\n  findPerformers(ids: $people, filter: {per_page: 100}) {\n    performers {\n      id\n    }\n  }\n}"
 } as const
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -2057,3 +2059,18 @@ export type JobQueryVariables = Exact<{
 
 
 export type JobQuery = { __typename?: 'Query', findJob?: { __typename?: 'Job', id: string, status: JobStatus } | null };
+
+export type SyncQueryVariables = Exact<{
+  scene: Scalars['ID']['input'];
+}>;
+
+
+export type SyncQuery = { __typename?: 'Query', findScene?: { __typename?: 'Scene', id: string, updated_at: unknown, title?: string | null, custom_fields: Record<string, unknown>, files: Array<{ __typename?: 'VideoFile', id: string, duration: number }>, tags: Array<{ __typename?: 'Tag', id: string }>, performers: Array<{ __typename?: 'Performer', id: string }> } | null };
+
+export type LinksQueryVariables = Exact<{
+  tags: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+  people: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type LinksQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', tags: Array<{ __typename?: 'Tag', id: string }> }, findPerformers: { __typename?: 'FindPerformersResultType', performers: Array<{ __typename?: 'Performer', id: string }> } };

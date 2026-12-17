@@ -40,3 +40,12 @@ mutation Import($input: ImportObjectsInput!) {
 query Job($input: FindJobInput!) {
   findJob(input: $input) { id status }
 }
+query Sync($scene: ID!) {
+  findScene(id: $scene) {
+    id updated_at title custom_fields files { id duration } tags { id } performers { id }
+  }
+}
+query Links($tags: [ID!]!, $people: [ID!]!) {
+  findTags(ids: $tags, filter: {per_page: 100}) { tags { id } }
+  findPerformers(ids: $people, filter: {per_page: 100}) { performers { id } }
+}

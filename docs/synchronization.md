@@ -14,3 +14,15 @@ Maintain direct scene assignments, unclassified/external ownership, contextual a
 Examples: A wears glasses and B wears glasses → native Glasses once. Remove A → still native. Remove B → removable only if clearly plugin-owned, no direct/external/other source. If legacy Glasses existed before SMX, keep it even after all contextual assignments removed. External tag additions survive unrelated saves. Directional Defeat inverse adds no extra tag. Rule re-evaluation removing derived suggestion does not remove manual fact. See fixtures/scenarios.json.
 
 Multiple clients: client-side lock does not coordinate across browsers. M1 must investigate actual compare-and-swap/version support and configure conservative write conflict handling. Do not present no-lost-update guarantee unless proven. Test two sessions changing same scene and unrelated fields. Prefer single editor with explicit conflict detection if backend cannot safely coordinate.
+
+## M3 caller contract
+
+Supply a version-checked Stash transport and a current instance-scoped catalog provider to `synchronizer`. The provider resolves the active scene, selected file, registry, definitions, explicit mappings and relevant performer IDs on each read. A failed lookup blocks the operation. Keep the snapshot returned by `read()` as the original base and edit a separate `openScene(base)` document. A confirmed derived assignment represents rule approval. Scene-only slots represent direct facts. Named external keys and unclassified native IDs remain separate from contextual facts.
+
+Call `preview(base, draft, decisions)` and inspect the plan. It includes native drift since opening, three-way scene field changes, proposed owners, additions, removals, retained links and conflicts. A stale base requires review and a new preview against the current snapshot. Never automatically rebase. Discarding a preview cancels it. Only invoke its `save()` on explicit confirmation.
+
+- `release-external` adopts a currently linked ID with a local owner. Release and last-owner removal require separate reviews.
+- `remove` clears an ambiguous link after its last local owner disappears. Omitting that decision preserves the link as external.
+- `restore` repairs an externally removed local projection. To accept the removal, drop the local owners in the draft and select `accept-removal`.
+
+The scene field contains the intended projection in the same mutation as the links. Treat it as a comparison baseline on load. Only a matching read-back verifies a save. On `inconsistent`, compare expected and observed state. On `unverified`, read again before reconciliation. Never automatically repeat a mutation. A matching read-back after a lost response returns `verified` with `recovered` set. Same-set outside intent and writes between the final read and mutation remain undetectable in general.

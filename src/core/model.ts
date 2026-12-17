@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { timingFields } from './time'
+import { timingFields } from './time.ts'
 
 const id = z.string().regex(/\S/)
 const revision = z.int().nonnegative()
@@ -103,7 +103,14 @@ export const sceneSchema = z.strictObject({
   characters: z.array(character), appearances: z.array(appearance),
   songUsages: z.array(usage), assignments: z.array(assignment),
   externalNativeTagKeys: z.array(id), reviewStates: z.array(review),
-  lastProjection: z.strictObject({ tagIds: z.array(id), performerIds: z.array(id) }).optional()
+  lastProjection: z.strictObject({
+    tagIds: z.array(id), performerIds: z.array(id),
+    owners: z.array(z.strictObject({
+      kind: z.enum(['tag','performer']), nativeId: id,
+      source: z.enum(['direct','context','rule','external','character']),
+      localId: id.optional()
+    })).optional()
+  }).optional()
 })
 
 export const registrySchema = z.strictObject({

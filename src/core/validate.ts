@@ -2,9 +2,9 @@ import { z } from 'zod'
 import {
   contextSchema, sceneSchema, type Assignment, type Context, type EntityRef,
   type EntityType, type Scene, type Signature
-} from './model'
-import { canonicalSlots, factKey, refKey, validTemplate } from './relationships'
-import { timingOf } from './time'
+} from './model.ts'
+import { canonicalSlots, factKey, refKey, validTemplate } from './relationships.ts'
+import { timingOf } from './time.ts'
 
 type Path = (string | number)[]
 export type Diagnostic = { code: string, path: Path, detail: string }
