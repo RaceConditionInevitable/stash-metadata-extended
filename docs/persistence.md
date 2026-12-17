@@ -7,3 +7,79 @@ Registry interface for categories, questionnaire profiles, rules, saved filters,
 Images: category image and character reference screenshot capabilities required, optional per record. Investigate Stash-supported asset serving/upload and frame extraction/capture from actual media player. Store small references/asset IDs and hashes, not base64 blobs in config. Sanitize SVG (no scripts/external refs), validate MIME/size, reject traversal, protect same-origin auth and avoid unauthenticated external URL fetching. If screenshot capture from video fails due to CORS/streaming, allow user upload/known timestamp fallback. Asset registry with ownership and safe orphan cleanup only after explicit review. Never overwrite native scene thumbnail as a side effect. No arbitrary path in browser API.
 
 M1 deliverable: tested capability matrix (supported, unsupported, unresolved) with exact operations, schema version, round-trip results and constraints. Test unrelated custom fields survive, two clients, restart, backup/restore, malformed data, native projection mutation, tag filter behavior, plugin asset/mount lifecycle and registry feasibility. Use throwaway dev data only. Choose adapter based on results, document decision. If core plugin-only persistence is blocked, stop at gate rather than use IndexedDB as sole authority or silently change architecture. Storage versioning/migrations, export and restore tested before production migration; backups include Stash DB and SMX registries/assets, not just one of them.
+
+## M1 results on Windows x64, 17 December 2026
+
+**Decision for review.** Store scene and tag documents as versioned JSON strings under separate namespaced custom field keys. Use partial updates after validation and a fresh read. Preserve unknown versions and malformed values for review. Reserve plugin settings for small, infrequently changed options. The tested candidate for registries and binary assets is an on-demand raw plugin operation using its own transactional store. This is feasible on this Windows development machine. Production helper packaging and cross-platform permissions remain open. No helper is included in the deployed SMX shell.
+
+The tested server was the official v0.32.1 build 297623e8a. Both appSchema and databaseSchema returned 86. SHA-256 of the introspected schema rendered by GraphQL 16.15.0 without descriptions was `a11f38d2ef5f74e22161f6daabd28bbec9df3b50f2885b57a6656ad1b07e5a22`. The [operation document](../src/adapters/stash/probe.graphql) contains all M1 selections and variable types. Each run introspects the owned process, validates the operations and compares code generation output with [generated.ts](../src/adapters/stash/generated.ts) before seeding. The [adapter](../src/adapters/stash/probe.ts) uses generated input types and Zod response checks. Its schema version 1 document is a test envelope only.
+
+### Capability matrix
+
+| Capability | Result | Observed behavior and boundary |
+|---|---|---|
+| Scene and tag fields | Supported | findScene and findTag returned custom_fields maps. sceneUpdate and tagUpdate accepted serialized JSON strings at smx.scene.v1 and smx.tag.v1. Both rejected nested objects with HTTP 200 and GraphQL errors about unsupported map values. |
+| Partial, full and removal | Supported | CustomFieldsInput.partial preserved a sentinel. remove deleted just the selected key. full dropped the omitted sentinel on both entity types. Avoid full for ordinary edits. |
+| Filtering | Supported for exact strings | findScenes and findTags with custom_fields, field, EQUALS and a single value matched the intended ID and zero records of the other kind. The test read at most five matches per type. Nested document predicates and equivalence across JSON encodings are unproven. |
+| Size | Measured lower bound | Each field and configurePlugin accepted and returned ASCII payloads of 1,024, 65,536 and 262,144 bytes. No hard ceiling or safe concurrent throughput established. A 210-item synthetic registry serialized to 30,463 bytes. |
+| Errors and invalid data | Supported | The adapter rejects non-200 responses, GraphQL errors even alongside data, wrong build/schema and missing entities. Malformed JSON and version 2 were kept unchanged on the server and classified read-only. |
+| Native tag projection | Supported as a primitive | Read existing tag IDs, appended one synthetic ID through sceneUpdate.tag_ids, then compared both IDs, title, performers, tag name, description and unrelated fields. No removal or ownership policy was implemented. |
+| Conditional native writes | Unsupported in tested inputs | SceneUpdateInput and TagUpdateInput expose no expected revision. The probe simulated two editors sharing one starting value. A reread saw the first change, yet a deliberately stale second write succeeded and won. Reread, reject visible conflicts and verify after writing. A race remains between read and write. |
+| Plugin config | Supported with replacement semantics | configuration.plugins(include) and configurePlugin round-tripped serialized registry data. Omitting the sentinel removed it. A stale second settings map won. Explicit JSON export and reapplication restored the original map. The launcher now retains plugins.settings.smx across restarts. |
+| Native object ZIP | Supported for the two records | exportObjects returned a download. Inspected both JSON entries in memory, removed both namespaced fields through authenticated mutations, and submitted the same ZIP via multipart importObjects with OVERWRITE and IGNORE for missing references. findJob finished and both field maps matched exactly. These overwrite settings are for disposable tests only. |
+| Queued tasks | Supported as jobs | runPluginTask returned a job ID. findJob reported FINISHED. It does not provide the request-specific registry response used here. |
+| Synchronous helper | Supported in the lab | runPluginOperation passed args and returned the raw plugin output as JSON. The test wrote and removed a fixed permission probe in the plugin directory. One measured ping took 91 ms including startup and transport. Invalid requests returned HTTP 200 with GraphQL errors. |
+| Registry concurrency | Supported inside the helper | Two concurrent requests at revision zero used BEGIN IMMEDIATE on a separate helper-owned SQLite file. Exactly one succeeded and one reported conflict. The registry and image were exported through read, changed, reimported and verified at revision four. This transaction cannot also cover a Stash mutation. |
+| Durable restore | Supported | Reread fields, sentinels, native tags, config, helper registry, PNG and SHA-256 after restart and again after restoring all stopped data directories from a snapshot. The object ZIP alone is insufficient for config and helper state. |
+| Plugin assets and authorization | Supported for reads | The standard plugin served the shell. The protected operation returned HTTP 401 before login. After login the browser decoded a known 1×1 PNG from the operation response. The pinned plugin asset handler exposes GET. No general asset upload route was established. |
+| Image inputs and frame capture | Limited | The helper accepts exactly one known PNG fixture, stores bytes outside config, and rejects SVG and path arguments. In Edge a same-origin HTML video using Scene.paths.stream was positioned at one second and drawn to canvas. PNG output was 320×180 and 1,954 bytes. Capture and fixed-image storage were separate probes. No native thumbnail write. |
+
+### Conditional native writes and lost edits
+
+**Approved scope.** Assume one editing tab per scene. The concurrent-tab example below records a known Stash limitation. It does not require additional concurrency work or a change of storage authority. See [the editing assumption](decisions.md#approved-m1-editing-assumption).
+
+A conditional write asks the server to apply a change only if the stored value still matches the version the editor opened. The server must check and write in one indivisible operation. **Stash v0.32.1 accepted the stale update in our test.** Both writes succeeded from the API’s perspective. The missing safeguard is rejection of the second write when its starting point is out of date.
+
+The [live probe](../tests/m1/live.ts) used two logical editors in a controlled sequence for each of the scene and tag fields. It saved the original value for editor B, wrote A’s edit, then read the field again. The [adapter’s reviewField check](../src/adapters/stash/probe.ts) correctly reported a conflict. The probe deliberately bypassed that warning and sent B’s replacement anyway. Stash returned B’s value on the next read. This demonstrates the overwrite behavior. It does not measure how often two people would encounter it.
+
+Consider two tabs open on the same scene. One adds a character appearance. The other changes a song credit in an older copy of the scene document. Both edits occupy the same JSON string under `smx.scene.v1`. A partial update preserves other custom-field keys, but each write replaces that entire string. The second tab could erase the new appearance even though the user only intended to edit the song. A document’s schema version identifies its format. Even a separate edit counter inside the JSON would need server-side enforcement to prevent that overwrite.
+
+**What a fresh read can and cannot catch**
+
+| Timing | Consequence |
+|---|---|
+| A saves before B’s final read | B can detect the difference, keep its draft and ask the user to reconcile the two versions. |
+| A saves after B’s final read but before B’s write | B can overwrite A. B’s verification read can still match B’s intended result exactly. The lost edit may be invisible to B. |
+| A saves after B’s write but before B’s verification read | B can detect a mismatch. Automatically retrying or rolling back could overwrite A again. |
+
+This also matters when SMX submits a list of native tag IDs. A list built from an old read could omit a recently added external tag. M1 tested an additive update on a stable list. It did not reproduce a concurrent tag removal. Plugin settings have a wider risk because `configurePlugin` replaces the whole settings map for that plugin.
+
+**Recommended behavior for later editing work.** Keep the original snapshot and the user’s draft. Reread the affected document and native associations immediately before saving. On differences or ambiguous ownership, pause and show the changes for review. After saving, verify the result and surface any mismatch or uncertain outcome. Avoid blind retries, automatic rollback and unattended replacement of externally editable data. These steps reduce risk but cannot guarantee zero lost edits. Even one user can encounter the race with two tabs or a background plugin.
+
+The helper demonstrated stronger protection for records it owns. Two simultaneous requests supplied the same expected revision and exactly one committed. That transaction cannot lock out classic Stash or another plugin writing native data. If strict prevention is required, the tested native fields alone cannot meet it. A possible architecture change for review would make the helper authoritative for SMX documents and treat native values as separately reconciled projections. This would add a dependency and a recovery obligation. M1 did **not** adopt that change.
+
+### Image inputs and frame capture
+
+**Both experiments succeeded individually. Saving a captured frame as a durable character reference remains unproven.** The helper and browser used different images.
+
+| Experiment | What succeeded | What remains open |
+|---|---|---|
+| Store and retrieve a fixture | The [helper](../tests/m1/helper.py) accepted one exact 1×1 PNG, persisted its bytes and returned them through an authenticated operation. The hash matched after restart and restore. Edge decoded it. | A different valid PNG would also be refused by this fixture check. Rejecting SVG and a path argument demonstrates the narrow allowlist. It establishes neither general file validation nor SVG sanitization. |
+| Capture a video frame | The [browser probe](../tests/m1/browser.ts) loaded the same-origin synthetic stream into an HTML video element in Edge, requested one second, waited for the seek, drew to canvas and encoded a 320×180 PNG of 1,954 bytes. | The probe measured the blob and discarded it. It did not send those bytes to the helper, link them to an appearance or verify the exact frame against a reference image. |
+
+The browser check limits the returned fixture to 128 base64 characters. That is a test constraint, not a measured Stash limit. The captured PNG alone would require 2,608 base64 characters. The test helper would reject it on content and the test reader would reject it on length. The 256 KiB custom-field and settings measurements do not establish an image upload limit. Serving packaged files through the plugin asset URL also gives no evidence that a browser can write new files there.
+
+**Consequences for the user interface**
+
+- **Category artwork.** Category records should remain usable without images. A general upload needs server-side checks for actual file type, decodability, byte and pixel limits, and safe handling of malformed data. Keep SVG disabled for uploads until a sanitizer is verified. Accept asset IDs rather than browser-supplied paths.
+- **Character references.** A successful seek and preview does not mean the reference was saved. Show a preview for confirmation and report success only after durable storage and association with the intended scene or appearance. Keep the native scene thumbnail unchanged.
+- **Playback differences.** A browser might play a stream yet fail to export pixels because of cross-origin restrictions. Codec support, transcoding, seeking and variable frame timing can also affect the selected image. Only the tested Edge and synthetic stream combination is confirmed. Offer a timestamp or a validated upload when capture fails. A timestamp depends on the underlying media and may no longer identify the same frame after replacement or editing.
+- **Partial saves and backups.** If the helper stores an image and the scene update conflicts, the image may remain unreferenced. Preserve the draft and asset ID for reconciliation. Never automatically delete an image whose ownership or references are uncertain. A native object ZIP can preserve a reference without its binary. Back up and restore the asset store alongside Stash.
+
+A future end-to-end acceptance test should capture a representative frame, validate and store those exact bytes, link the returned ID, then reopen the record after restart and backup restoration. Compare the retrieved hash and decoded dimensions, check unauthenticated access is denied and confirm the native thumbnail is unchanged. Also exercise invalid and oversized inputs, a failed seek and a conflicting reference save. These are proposed checks for later work.
+
+### Boundaries
+
+The test-only manifest uses the absolute path to the local Python 3.12 interpreter with isolated mode and a fixed helper script. Stash invokes it on demand. The helper owns only config/m1-probe.sqlite inside the disposable lab. No direct access to Stash’s database is needed. The test values and image are allowlisted. The script does not implement a general registry, arbitrary file access or production uploads.
+
+The tested Windows account had permission to execute the helper and write its files. Portable runtime distribution, durable writable locations on other installations, plugin upgrades, general image validation and size limits, orphan management, recovery from partial multi-store writes and migration compatibility remain unresolved. Do not rely on browser storage, arbitrary uploads or atomic native writes. No change to production architecture or authorization is implied.

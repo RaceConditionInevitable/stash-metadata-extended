@@ -104,3 +104,20 @@ uv --no-cache run --locked smx-dev stop
 Deploy builds into .dev/run/build and swaps the verified output into .dev/plugins/smx. The file inventory lives in .dev/config/smx-files.json. Unknown plugins, changed files, links and scrapers fail closed. Only the local CLI deploys files. A reset or restoration of a pre-M0B snapshot requires another deploy.
 
 The test command owns each temporary Stash process, runs Edge headlessly with disposable profiles and restores the original config. It tests enabled, disabled and password-protected startup. The generated password goes to the test process via its environment. Traces, screenshots and video are off. The subpath test strips a simulated /lab/ prefix in Playwright. No reverse proxy is required or tested. Stash serves the built plugin alone after development tools exit.
+
+## Running M1
+
+Use the M0A and M0B prerequisites and a normal Windows account. The probes run TypeScript directly with Node 24, use the project Python interpreter and require Edge. Follow the locked npm install in the M0B section after pulling package-lock.json changes. Use a fresh checkout for npm ci. With the SMX development instance stopped and the M0B shell deployed, run the following from the repository root.
+
+```powershell
+uv --no-cache run --locked smx-dev status
+npm.cmd run check
+npm.cmd test
+uv --no-cache run --locked python -m m1_probe
+```
+
+The runner takes the dev lock, checks the plugin inventory and creates a fresh marked directory under .dev/run. It copies the pinned binaries and shell, adds a test-only raw helper to that copy, starts Stash on 127.0.0.1:9998 and checks the live schema before seeding. The Node process sends typed operations over pipes to Python, which verifies that the connected socket belongs to the dev process. The browser test requires a fresh password, lab marker, exact archive location, pinned build and matching database path before the native import. All overwrite and stale-write probes run only on synthetic data in the new lab.
+
+Expected negative checks include HTTP 200 GraphQL errors for map-valued custom fields and invalid helper inputs, plus an unauthenticated HTTP 401. The command should exit successfully after restart, stopped snapshot restoration, authenticated image and ZIP checks, and removal of the temporary lab. It leaves the original development instance stopped. Do not copy the M1 helper into the deployed plugin.
+
+Schema verification runs tests/m1/schema.mjs with the owned server's introspection result on stdin. The optional generate argument is for deliberate regeneration after reviewing schema and document changes. The test runner never refreshes the pinned output automatically. See [the capability matrix](persistence.md#m1-results-on-windows-x64-17-december-2026).

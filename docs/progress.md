@@ -65,3 +65,39 @@ This review supersedes the earlier Library and About navigation description. Rev
 - uv --no-cache run --locked python -m unittest -v passed 8/8 safeguards. uv --no-cache run --locked python scripts/validate_handover.py passed all three groups. uv --no-cache run --locked smx-dev status reported Stopped.
 
 Remaining limits include the simulated prefix instead of a deployed reverse proxy, synthetic pagehide checks for browser cache behavior, and the version-specific classic navbar selector. Refresh after watch builds and restart for manifest changes. Stop here for M0B review.
+
+## 2026-12-17 M1 feasibility review gate
+
+Committed the approved M0B changes as 9ecd3ce before M1. M1 remains uncommitted. [Capability matrix and adapter decision](persistence.md#m1-results-on-windows-x64-17-december-2026) and [reproduction instructions](dev-environment.md#running-m1) cover the measurements and limitations.
+
+### Acceptance checklist
+
+- [x] Introspected the official local Stash v0.32.1 build 297623e8a. Both schema numbers are 86. Validated GraphQL operations and compared regenerated types and the schema fingerprint before synthetic writes.
+- [x] Verified partial, full and remove behavior on scenes and tags. Namespaced JSON strings, exact-match filters, sentinel preservation, malformed and future-version handling and HTTP 200 GraphQL errors were exercised. Map-valued custom fields failed on both types.
+- [x] Appended one native scene tag in the disposable lab and verified existing tags, performers, title and custom fields. Observed last-writer-wins behavior for stale native writes and plugin settings. Tested reread conflict detection.
+- [x] Tested 1,024, 65,536 and 262,144 ASCII bytes in scene and tag fields and plugin config. A 210-item, 30,463-byte registry survived config replacement and explicit reapplication, helper export and reimport, restart and stopped backup restoration.
+- [x] Verified the raw helper's synchronous response, plugin-directory write permission and separate SQLite file. The queued task returned a job ID and finished. Of two simultaneous writes against revision zero, one succeeded and one reported a conflict. The final ping took 91 ms.
+- [x] Verified the known PNG round trip and SHA-256, rejected SVG and traversal arguments, and got HTTP 401 without a session. Edge decoded the helper image after login and captured a 320×180 PNG from the one-second video frame.
+- [x] Checked the contents of the native object ZIP. After explicit removal of both probe fields, authenticated multipart import restored the exact original field maps. The separate stopped snapshot also restored settings, helper registry and image. The temporary lab and its snapshot were removed.
+- [x] Verified the original UI-only shell build and mount/exit behavior. No helper, data integration or runtime changes shipped in the M0B shell. No production, catalog or AMV Analyzer work.
+
+### Files, commands and results
+
+- Added src/adapters/stash/probe.graphql, generated.ts and probe.ts, tests/unit/probe.test.ts, tests/m1/schema.mjs, live.ts, helper.py and browser.ts, and m1_probe.py. Updated smx_dev.py to preserve only the managed SMX plugin settings and share connection verification with the probe. Updated package.json, package-lock.json, tsconfig.json, docs/dev-environment.md, docs/persistence.md and this log.
+- Installed exact versions through npm.cmd install --save-exact --ignore-scripts --no-audit --no-fund --cache .dev/tmp/npm with zod@4 and a separate --save-dev invocation for graphql@16, @graphql-codegen/core@4, @graphql-codegen/typescript@4 and @graphql-codegen/typescript-operations@4. Checked package-lock license metadata. All dependencies declared licenses. The new direct packages use MIT and the expanded dependency set also includes 0BSD. Consulted the official tagged raw plugin example, operation resolver and asset routes for interface behavior. No third-party plugin installed.
+- npm.cmd run check returned zero errors and warnings. npm.cmd test passed 11/11 across two files. npm.cmd run build passed and the output inventory matched the deployed shell. uv --no-cache run --locked python -m unittest -v passed 8/8. uv --no-cache run --locked python scripts/validate_handover.py passed all three groups.
+- .venv/Scripts/ruff check --no-cache m1_probe.py tests/m1/helper.py smx_dev.py test_smx_dev.py and .venv/Scripts/mypy --cache-dir .dev/tmp/check smx_dev.py test_smx_dev.py m1_probe.py tests/m1/helper.py passed.
+- uv --no-cache run --locked python -m m1_probe passed the complete disposable test, including snapshot ee342722ec2c4058. uv --no-cache run --locked smx-dev test passed four applicable Playwright cases across normal, disabled and authenticated modes. The prefix test is skipped by design in two modes. uv --no-cache run --locked smx-dev status reported Stopped.
+
+### Failures and remaining decisions
+
+Initial checking detected an optional stdin line in the Node transport. The first live run exposed an FFmpeg file lock during temporary cleanup. After verifying ownership, path, stopped state and binary digest, removed only that disposable directory. Added bounded Windows cleanup retries and reran successfully. The original CLI also regenerated config without preserving plugin settings, so startup now retains only plugins.settings.smx. The helper is installed in test copies only.
+
+Use versioned string fields for the proven native primitive. The transactional helper is a candidate for registries and assets. Production runtime distribution and permissions are unresolved. The native APIs have no proven atomic conditional write, and a helper transaction cannot cover native Stash updates. Size samples are lower bounds. General image upload and cross-platform behavior remain unverified. These constraints need review before production persistence decisions.
+
+Stopped at M1. No M2 work. Next prompt only after review and explicit authorization — “Implement M2 only according to ROADMAP.md and the approved persistence constraints.”
+
+### M1 documentation clarification
+
+Expanded docs/persistence.md after reviewing the M1 adapter, live, helper and browser probes. Documented lost-update timing, the limits of partial writes, and the difference between fixed-image storage and frame capture. Later safeguards and end-to-end image tests are proposals only. Documentation-only change. No runtime tests rerun. No M2 work.
+User approved M1 for commit with one editing tab per scene. Recorded this scope in docs/decisions.md and docs/persistence.md. No further concurrency or image work requested at this gate.

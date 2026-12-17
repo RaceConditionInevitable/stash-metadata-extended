@@ -1,0 +1,42 @@
+query Version {
+  version { version hash }
+  systemStatus { appSchema databaseSchema databasePath }
+}
+query Snapshot($scene: ID!, $tag: ID!) {
+  findScene(id: $scene) {
+    id title custom_fields tags { id } performers { id } paths { screenshot stream }
+  }
+  findTag(id: $tag) { id name description custom_fields }
+}
+mutation SceneWrite($input: SceneUpdateInput!) {
+  sceneUpdate(input: $input) { id custom_fields }
+}
+mutation TagWrite($input: TagUpdateInput!) {
+  tagUpdate(input: $input) { id custom_fields }
+}
+query Matches($criterion: CustomFieldCriterionInput!) {
+  findTags(filter: {per_page: 5}, tag_filter: {custom_fields: [$criterion]}) { count tags { id } }
+  findScenes(filter: {per_page: 5}, scene_filter: {custom_fields: [$criterion]}) { count scenes { id } }
+}
+query Settings($plugin: ID!) {
+  configuration { plugins(include: [$plugin]) }
+}
+mutation Configure($plugin: ID!, $input: Map!) {
+  configurePlugin(plugin_id: $plugin, input: $input)
+}
+mutation Operation($plugin: ID!, $args: Map!) {
+  runPluginOperation(plugin_id: $plugin, args: $args)
+}
+mutation Task($plugin: ID!, $name: String!) {
+  runPluginTask(plugin_id: $plugin, task_name: $name)
+}
+mutation Export($input: ExportObjectsInput!) {
+  exportObjects(input: $input)
+}
+
+mutation Import($input: ImportObjectsInput!) {
+  importObjects(input: $input)
+}
+query Job($input: FindJobInput!) {
+  findJob(input: $input) { id status }
+}

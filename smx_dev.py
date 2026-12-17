@@ -349,6 +349,14 @@ def start(*, disabled=False, password_hash=""):
     require(
         all(isinstance(settings.get(key), str) for key in SECRETS), "Missing secret"
     )
+    # Stash writes configurePlugin data under plugins.settings. Preserve only
+    # the locally managed plugin, never load other plugin configuration.
+    plugins = settings.get("plugins")
+    require(isinstance(plugins, dict), "Invalid plugin configuration")
+    saved = plugins.pop("settings", {})
+    require(
+        isinstance(saved, dict) and set(saved) <= {"smx"}, "Unexpected plugin settings"
+    )
     require(all(settings.get(k) == v for k, v in config().items()), "Changed config")
     # Stash expands defaults. Only pass known settings back to the executable.
     safe = {
@@ -356,8 +364,10 @@ def start(*, disabled=False, password_hash=""):
         **{k: settings[k] for k in SECRETS},
         "notifications_enabled": False,
     }
+    if saved:
+        safe["plugins"]["settings"] = saved
     if disabled:
-        safe["plugins"] = {"package_sources": [], "disabled": ["smx"]}
+        safe["plugins"]["disabled"] = ["smx"]
     if password_hash:
         safe.update(username="smx-test", password=password_hash)
     CFG.write_text(yaml.safe_dump(safe), encoding="utf8")
@@ -394,7 +404,8 @@ def start(*, disabled=False, password_hash=""):
         raise
 
 
-def gql(query, **variables):
+@contextmanager
+def owned_connection():
     proc = process()
     conn = http.client.HTTPConnection(*ADDRESS, timeout=5)
     try:
@@ -409,17 +420,27 @@ def gql(query, **variables):
             ),
             "Foreign connection",
         )
+        yield conn
+    finally:
+        conn.close()
+
+
+def graphql_response(query, variables):
+    with owned_connection() as conn:
         conn.request(
             "POST",
             "/graphql",
             json.dumps(dict(query=query, variables=variables)),
             {"Content-Type": "application/json"},
         )
-        result = json.load(conn.getresponse())
-        require("errors" not in result, str(result.get("errors")))
-        return result["data"]
-    finally:
-        conn.close()
+        response = conn.getresponse()
+        return response.status, json.load(response)
+
+
+def gql(query, **variables):
+    code, result = graphql_response(query, variables)
+    require(code == 200 and "errors" not in result, str(result.get("errors")))
+    return result["data"]
 
 
 def status():

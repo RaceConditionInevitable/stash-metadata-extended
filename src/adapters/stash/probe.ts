@@ -1,0 +1,76 @@
+import { z } from 'zod'
+import { queries } from './generated.ts'
+import type * as G from './generated.ts'
+
+type Variables = {
+  Version: G.VersionQueryVariables
+  Snapshot: G.SnapshotQueryVariables
+  SceneWrite: G.SceneWriteMutationVariables
+  TagWrite: G.TagWriteMutationVariables
+  Matches: G.MatchesQueryVariables
+  Settings: G.SettingsQueryVariables
+  Configure: G.ConfigureMutationVariables
+  Operation: G.OperationMutationVariables
+  Task: G.TaskMutationVariables
+  Export: G.ExportMutationVariables
+  Import: G.ImportMutationVariables
+  Job: G.JobQueryVariables
+}
+
+const id = z.object({ id:z.string() })
+const fields = z.record(z.string(),z.unknown())
+const entity = id.extend({custom_fields:fields})
+const result = {
+  Version:z.object({version:z.object({version:z.literal('v0.32.1'),hash:z.literal('297623e8a')}),
+    systemStatus:z.object({appSchema:z.literal(86),databaseSchema:z.literal(86),databasePath:z.string()})}),
+  Snapshot:z.object({
+    findScene:entity.extend({title:z.string().nullable(), tags:id.array(), performers:id.array(),
+      paths:z.object({screenshot:z.string().nullable(),stream:z.string().nullable()})}),
+    findTag:entity.extend({name:z.string(),description:z.string().nullable()})
+  }),
+  SceneWrite:z.object({sceneUpdate:entity}),
+  TagWrite:z.object({tagUpdate:entity}),
+  Matches:z.object({findScenes:z.object({count:z.number(),scenes:id.array()}),
+    findTags:z.object({count:z.number(),tags:id.array()})}),
+  Settings:z.object({configuration:z.object({plugins:fields})}),
+  Configure:z.object({configurePlugin:fields}),
+  Operation:z.object({runPluginOperation:z.unknown()}),
+  Task:z.object({runPluginTask:z.string()}),
+  Import:z.object({importObjects:z.string()}),
+  Job:z.object({findJob:id.extend({status:z.string()})}),
+  Export:z.object({exportObjects:z.string().nullable()})
+} satisfies Record<keyof typeof queries,z.ZodType>
+
+export type Request = {query:string, variables:Record<string,unknown>}
+export type Wire = {status:number, body:unknown}
+
+export class ApiError extends Error {}
+
+export function readResponse<K extends keyof Variables>(key:K, wire:Wire): z.output<typeof result[K]> {
+  if (wire.status !== 200) throw new ApiError(key+' HTTP '+wire.status)
+  const envelope = z.object({errors:z.array(z.unknown()).optional(),data:z.unknown()}).parse(wire.body)
+  if (envelope.errors?.length) throw new ApiError(key+' GraphQL errors')
+  return result[key].parse(envelope.data) as z.output<typeof result[K]>
+}
+
+// Transport is supplied by the isolated test runner. No URL or ambient credentials.
+export function adapter(send:(request:Request)=>Promise<Wire>) {
+  return async <K extends keyof Variables>(key:K, variables:Variables[K]) =>
+    readResponse(key,await send({query:queries[key],variables}))
+}
+
+const probeDocument = z.strictObject({version:z.literal(1),value:z.string()})
+export function decodeField(raw:unknown) {
+  if (typeof raw !== 'string') return {kind:'read-only'} as const
+  try {
+    const parsed = probeDocument.safeParse(JSON.parse(raw))
+    if (parsed.success) return {kind:'valid', document:parsed.data} as const
+  } catch { /* Invalid persisted JSON must remain untouched. */ }
+  return {kind:'read-only'} as const
+}
+
+// A reread detects existing drift. Stash offers no atomic conditional field write.
+export function reviewField(original:unknown, latest:unknown) {
+  if (latest !== original) return 'conflict'
+  return decodeField(latest).kind === 'valid' ? 'unchanged' : 'read-only'
+}
