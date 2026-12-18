@@ -5,5 +5,5 @@ export const catalog=seed.definitions.map(({key,displayName})=>({key,displayName
 const images=new Map(catalog.map(({key})=>[key,icons['../../../catalog/icons/'+key]]))
 export const paths=new Set(images.keys())
 export function image(key:string|null|undefined) {
-  return key?images.get(key):undefined
+  return key?.startsWith('png:')?key:key?images.get(key):undefined
 }

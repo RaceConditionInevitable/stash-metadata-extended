@@ -218,3 +218,47 @@ M4 implementation is present but has not reached its acceptance gate. The work a
 ### Resume
 
 Review the M4 diff, finish the outstanding browser and build checks against disposable `.dev` data, inspect the saved `.dev/run/m4-review` screenshots, then record results here. Do not start M4A. Stop for M4 acceptance review before proceeding.
+
+## M4 acceptance review · 18 December 2026
+
+The handoff implementation was already committed as 1bdab64. Reviewed the category graph and edit planner, Stash adapter, plugin helper, Svelte views and test changes. Fixed tests/e2e/taxonomy.spec.ts to scope active navigation to the drawer and assert aria-current explicitly. The initial Svelte check caught an unsupported Playwright current option. Added the separate M4 probe and recovery instructions to docs/dev-environment.md.
+
+Windows x64, Python 3.12, pinned Stash v0.32.1 on 127.0.0.1:9998. Only synthetic data in the guarded dev environment.
+
+- npm.cmd run check passed with zero warnings after the fix. node_modules/.bin/tsc.cmd --noEmit and node_modules/.bin/tsc.cmd -p tsconfig.core.json passed. npm.cmd test passed 104/104 across eight files.
+- .venv/Scripts/ruff check --no-cache and .venv/Scripts/mypy --cache-dir .dev/tmp/check passed on smx_dev.py, m1_probe.py, m4_probe.py and plugin/taxonomy.py. .venv/Scripts/python -m unittest -q passed 8/8. .venv/Scripts/python scripts/validate_handover.py passed all three groups including 177 descriptions and SVGs.
+- uv --no-cache run --locked smx-dev test passed the ten applicable shell and gallery journeys across playground, normal, disabled and authenticated modes. Prefix simulated. Other modes skipped by design.
+- uv --no-cache run --locked python -m m4_probe initially failed listener verification in the sandbox. Approved rerun passed write, restart and restore in separate browser runs, including all seven direct routes, refresh, history, focus, active navigation, narrow layouts, explicit mapping, ambiguous Pop/Rap, two membership paths, migration review, interrupted bulk save recovery, move cancellation, conversion preview, deletion, native parent and unrelated field preservation. The lab was removed. smx-dev status reported Stopped before and after.
+- npm.cmd run build and npm.cmd run build:playground repeated with identical relative paths and SHA-256 hashes for all six files per variant. Initial comparison to the tested folders differed only in smx.yml. Reproducing the dev interpreter binding in memory matched both tested folders byte for byte. Vite warned about chunk size and removed Zod annotations.
+- Reviewed [seven local screenshots](../.dev/run/m4-review/index.html) at 1920×1080, 1440×900 and 375×812. Square artwork and missing states align, forms remain bounded and the narrow editor stacks with wrapped IDs. Small synthetic collection, Graphite captures only. Light theme checked in the gallery. No real proxy, production deployment or manual screen-reader session. Single-tab editing and separate registry backup constraints remain.
+
+Stop for M4 review. Suggested next prompt after acceptance — “Commit the approved M4 follow-up and implement M4A only according to ROADMAP.md, docs/design-system.md, docs/ui.md and docs/acceptance.md.”
+
+### M4 follow-up · separate Add and Edit actions
+
+Updated docs/ui.md and src/ui/taxonomy/{Browser,Manager,TagEditor,Taxonomy,ReviewChanges}.svelte and routes.ts. The category overview and All Tags now offer their respective Add actions. Inspectors and detail views edit the specific record. Removed the category picker. The existing manage URL opens Add category. A branch preselects the parent for a new child and a leaf preselects membership for a new tag.
+
+Added creation validation in src/core/taxonomy.ts and typed native creation in src/adapters/stash/{probe.graphql,generated.ts,probe.ts,taxonomy.ts}. Regenerated with node tests/m1/schema.mjs generate against the guarded v0.32.1 introspection. Stash allocates the ID before SMX can attach the extension. An interruption before journaling can leave an unclassified native tag. Check All Tags and edit that record. After journaling, resume through pending review. No automatic retry or rollback.
+
+Same Windows lab. Updated tests/unit/taxonomy-store.test.ts and tests/e2e/taxonomy.spec.ts. Initial checks found an out-of-order derived declaration and a browser assertion matching a hidden card as well as the detail description. Reordered declarations and scoped the assertion to the paragraph. npm.cmd run check and both tsc commands above passed, npm.cmd test passed 105/105 including interrupted creation. uv --no-cache run --locked smx-dev test passed the ten applicable shell journeys. uv --no-cache run --locked python -m m4_probe passed write, restart and restore including both inspector actions, parent and leaf defaults, duplicate detection, cancellation, native creation and narrow direct navigation. Other modes skipped by design. Repeated npm.cmd run build and npm.cmd run build:playground matched all six files per tested variant after dev interpreter binding. Reviewed updated Graphite action layouts in the local screenshot index. Stop for M4 review. Next prompt remains as above.
+
+### M4 follow-up · artwork and catalog page
+
+Updated docs/ui.md and docs/dev-environment.md. In src/ui/taxonomy, Artwork, Picture, upload.ts and catalog.ts provide previews and file selection for Manager and TagEditor. Browser, Catalog, Taxonomy, ReviewChanges and routes.ts separate the 177 searchable path mappings from tag creation and editing. Explicit artwork selection updates Classic Stash. Mapping alone leaves native artwork unchanged. No backfill on load. Existing SMX-only built-in artwork can be applied explicitly in the tag editor.
+
+Updated plugin/taxonomy.py, src/core/taxonomy.ts and src/adapters/stash/{artwork,taxonomy,probe,generated}.ts and probe.graphql. Regenerated the image_path query using tests/m1/schema.mjs generate against the verified v0.32.1 disposable lab. Store normalized PNGs by SHA-256 in a separate table of the helper database after confirmation. The native write journal references the stored bytes, and saves verify the native response and image hash. No automatic orphan deletion. Mapping swaps can resume even if only one of two writes completed. Added test_taxonomy_artwork.py, tests/unit/artwork.test.ts and coverage in tests/unit/taxonomy-store.test.ts and tests/e2e/taxonomy.spec.ts.
+
+Checks on the same Windows environment, 18 December 2026
+
+- The initial read-only inspection found no remaining process marker, so all API probes ran in marked temporary labs. Native tagUpdate returned identical PNG bytes. Replacing or clearing a freshly written image twice encountered a Windows blob rename lock, including without fetching it. The same replacement after restart succeeded. Surface an unverified save and retain the operation for explicit review. No bypass of Stash storage. Imported images become still PNGs up to 1024 px, with additional downscaling to fit the helper limit. Static SVG accepts a limited set of geometry and attributes.
+- npm.cmd run check passed without warnings, node_modules/.bin/tsc.cmd --noEmit and -p tsconfig.core.json passed, npm.cmd test passed 109/109. .venv/Scripts/python -m unittest -q passed 10/10 and scripts/validate_handover.py passed all groups. Ruff check --no-cache passed on the helper and new test. Mypy initially resolved the helper twice via its namespace package. .venv/Scripts/mypy --explicit-package-bases --cache-dir .dev/tmp/check plugin/taxonomy.py test_taxonomy_artwork.py passed.
+- uv --no-cache run --locked smx-dev test passed ten applicable shell journeys. uv --no-cache run --locked python -m m4_probe passed write, restart and restore after scoping a hidden-link assertion to the tag form and requesting eager decoding for offscreen catalog icons during capture. Other modes skipped by design. Verified JPEG category persistence, invalid input rejection, PNG tag upload, built-in icon on creation, mapping search, ambiguous display names, narrow navigation, SVG replacement and removal on restored records, and image dimensions on the actual Classic Stash detail page. GIF and WebP were not separately exercised. Lab removed and smx-dev status reported Stopped.
+- npm.cmd run build and npm.cmd run build:playground matched all six files in each tested variant after dev interpreter binding. Reviewed Graphite captures at both desktop sizes and 375 px. [Local review index](../.dev/run/m4-review/index.html) now contains nine screenshots. Prefix remains simulated.
+
+Stop for M4 review. Next prompt after approval — “Commit the approved M4 changes and implement M4A only according to ROADMAP.md, docs/design-system.md, docs/ui.md and docs/acceptance.md.”
+
+### M4 approval
+
+The user approved M4 for commit. Moved M3, M3A and M4 into the completed table in ROADMAP.md and updated the sequence summaries. Compared all 20 milestone rows against git show HEAD:ROADMAP.md before staging. Their text and order matched exactly. The preceding test results cover the approved implementation. Only documentation changed during approval. M4A remains unstarted.
+
+Next prompt — “Implement M4A only according to ROADMAP.md, docs/design-system.md, docs/ui.md and docs/acceptance.md.”

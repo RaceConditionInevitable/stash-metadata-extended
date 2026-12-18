@@ -1,36 +1,28 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import type {Category,Edit} from '../../core/taxonomy'
+  import type {Upload} from '../../adapters/stash/artwork'
+  let upload=$state.raw<Upload>()
+  let working=$state(false)
   import Links from './Links.svelte'
   import Artwork from './Artwork.svelte'
   import Field from '../shared/Field.svelte'
-  let {categories,review}:{categories:Category[],review:(edit:Edit)=>void}=$props()
+  let {categories,review,original,parent=null}:{original?:Category,parent?:string|null,categories:Category[],review:(edit:Edit,upload?:Upload)=>void}=$props()
   function blank():Category {
-    return {id:crypto.randomUUID(),label:'',description:'',artwork:null,kind:'branch',order:0,primary:null,secondary:[]}
+    return {id:crypto.randomUUID(),label:'',description:'',artwork:null,kind:'branch',order:0,primary:parent,secondary:[]}
   }
-  let draft=$state(blank())
+  let draft=$state(untrack(()=>structuredClone(original??blank())))
   let relocate=$state<string|null>(null)
-  let original=$derived(categories.find(c=>c.id===draft.id))
   const options=$derived(categories.filter(c=>c.id!==draft.id))
-  function choose(id='') {
-    draft=structuredClone(untrack(()=>categories.find(c=>c.id===id))??blank())
-    relocate=null
-  }
   function preview(remove=false) {
-    review({type:'category',value:$state.snapshot(draft),remove,relocate})
+    if(!working) review({type:'category',value:$state.snapshot(draft),remove,relocate},remove?undefined:upload)
   }
 </script>
 
 <form onsubmit={event=>{event.preventDefault();preview()}}>
-  <label>Category to edit
-    <select value={original?.id??''} onchange={event=>choose(event.currentTarget.value)}>
-      <option value="">New category</option>
-      {#each categories as c (c.id)}<option value={c.id}>{c.label} · {c.id.slice(0,8)}</option>{/each}
-    </select>
-  </label>
   <div><Field label="Category label" bind:value={draft.label} required/></div>
   <label>Description<textarea rows="3" bind:value={draft.description}></textarea></label>
-  <Artwork bind:value={draft.artwork}/>
+  <Artwork bind:upload bind:working bind:value={draft.artwork}/>
   <div class="bar">
     <label>Kind<select bind:value={draft.kind}>
       <option value="branch">Branch · categories</option><option value="leaf">Leaf · tags</option>
@@ -49,9 +41,9 @@
     </label>
   {/if}
   <div class="bar">
-    <button type="button" onclick={()=>choose(original?.id)}>Discard</button>
+    <button type="button" disabled={working} onclick={()=>{upload=undefined;draft=structuredClone(original??blank());relocate=null}}>Discard</button>
     {#if original}<button type="button" onclick={()=>preview(true)}>Review deletion</button>{/if}
-    <button data-primary>Review changes</button>
+    <button data-primary disabled={working}>Review changes</button>
   </div>
 </form>
 <style>

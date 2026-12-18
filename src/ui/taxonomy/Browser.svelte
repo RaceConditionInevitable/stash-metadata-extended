@@ -2,8 +2,10 @@
   import { tick } from 'svelte'
   import { newExtension,type Edit,type Snapshot,type indexLibrary } from '../../core/taxonomy'
   import { detailId } from '../../plugin/routes'
-  import { all,categories,category,manage,unclassified,view,withOrigin } from './routes'
-  import { catalog,image } from './catalog'
+  import { all,categories,category,manage,mappings,addTag,edit,editCategory,unclassified,view,withOrigin } from './routes'
+  import { image } from './catalog'
+  import Picture from './Picture.svelte'
+  import {nativeImage} from '../../adapters/stash/artwork'
   import Links from './Links.svelte'
   import Card from '../shared/Card.svelte'
   import MediaGrid from '../shared/MediaGrid.svelte'
@@ -75,7 +77,7 @@
         if(node && !index.members.get(node.id)?.has(tag.id)) continue
         if(selected && !selected.has(tag.id)) continue
         const secondary=node && node.id!==ext?.primary
-        rows.push({id:tag.id,title:tag.name,description:tag.description??'',src:image(ext?.artwork??ext?.catalogKey),
+        rows.push({id:tag.id,title:tag.name,description:tag.description??'',src:nativeImage(tag)??image(ext?.artwork),
           meta:(ext?.primary?index.byId.get(ext.primary)!.label:ext?'Unclassified':'Legacy')+
             (secondary?' · Secondary':ext?.secondary.length?' · +'+ext.secondary.length:'')+' · ID '+tag.id,
           href:withOrigin(view(tag.id),route)})
@@ -131,8 +133,9 @@
     {#snippet inspector()}
       {#if inspected}
         {@const row=inspected}
-        {#if row.src}<img src={row.src} alt=""/>{:else}<p>No image</p>{/if}
+        {#if row.src}<Picture src={row.src}/>{:else}<p>No image</p>{/if}
         <h2>{row.title}</h2><p>{row.meta}</p><p>{row.description}</p>
+        <a class="action" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
         <a class="action" href={row.href} onclick={()=>remember(row)}>Open details →</a>
       {:else}<Notice kind="empty" message="No matching items."/>{/if}
     {/snippet}
@@ -143,7 +146,15 @@
           <small>{items.length} items</small>
           <a href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
           {#if !tree}<a href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
-          <a class="action" href={manage}>Manage categories</a>
+          {#if route===all}<a href={mappings}>Catalog mappings</a>{/if}
+          <div class="actions">
+            {#if node}<a class="action" href={withOrigin(editCategory(node.id),route)}>Edit category</a>{/if}
+            {#if folders}
+              <a class="action add" href={withOrigin(manage,route)}><span aria-hidden="true">+ </span>Add category</a>
+            {:else}
+              <a class="action add" href={withOrigin(addTag,route)}><span aria-hidden="true">+ </span>Add tag</a>
+            {/if}
+          </div>
         </div>
         {#if node}
           <Breadcrumbs ancestors={[{label:'Categories',href:categories},...index.trail(node.id).slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
@@ -151,23 +162,6 @@
           {#if node.secondary.length}<p>Also under
             {#each node.secondary as id}<a href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
           </p>{/if}
-        {/if}
-        {#if route===all}
-          <details>
-            <summary>Catalog mappings · {index.mappings.size} of {catalog.length} paths</summary>
-            <p>Instance · {data.registry.instanceId??'Not configured'} · Map each path explicitly in Edit tag.</p>
-            <div class="mapping">
-              {#each catalog as row (row.key)}
-                {@const id=index.mappings.get(row.key)}
-                <div>
-                  <span>{row.displayName} · {row.key}</span>
-                  {#if id}
-                    <a href={withOrigin(view(id),all)}>{data.tags.find(t=>t.id===id)?.name} · ID {id}</a>
-                  {:else}<small>Unmapped</small>{/if}
-                </div>
-              {/each}
-            </div>
-          </details>
         {/if}
         <Toolbar label={title} bind:search={current.search} bind:sort={current.sort} bind:paged={current.paged}
           bind:list={current.list} bind:size={sizes[kind]} count={current.filter?1:0}
@@ -199,7 +193,7 @@
         {#if items.length}
           <MediaGrid size={sizes[kind]} list={current.list}>
             {#each visible as row (row.id)}
-              {#snippet art()}<img src={row.src} alt=""/>{/snippet}
+              {#snippet art()}{#if row.src}<Picture src={row.src}/>{/if}{/snippet}
               <Card variant={kind} title={row.title} meta={row.meta} description={row.description}
                 href={row.href} open={()=>remember(row)} list={current.list} select={()=>select(row.id)}
                 selected={bulk?chosen.includes(row.id):current.selected===row.id}
@@ -207,7 +201,7 @@
             {/each}
           </MediaGrid>
         {:else}
-          <Notice kind="empty" message={current.search||current.filter?'No matching items.':folders?'No categories here. Use Manage categories to add one.':bulk?'No unassigned tags.':'No tags here.'}/>
+          <Notice kind="empty" message={current.search||current.filter?'No matching items.':folders?'No categories here. Use Add category to add one.':bulk?'No unassigned tags.':'No tags here.'}/>
         {/if}
       </section>
     {/if}
@@ -217,17 +211,13 @@
 <style>
   section { padding:var(--margin) }
   .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px }
-  details { margin-bottom:12px }
-  summary { cursor:pointer; color:var(--accent) }
-  .mapping { overflow:auto; max-height:320px }
-  .mapping div { display:flex; flex-wrap:wrap; justify-content:space-between; padding:6px; border-bottom:1px solid var(--line) }
   .bar h1 { margin-right:4px }
   .action { display:inline-block; text-decoration:none; padding:6px 10px; border:1px solid var(--edge); border-radius:var(--radius) }
-  .bar .action { margin-left:auto }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto }
+  .add { background:var(--active); border-color:var(--accent) }
   small,p { color:var(--sub) }
-  img { width:100%; display:block }
   label,fieldset { display:grid; min-width:0; gap:8px; margin:0 0 12px }
   fieldset { border:1px solid var(--line); padding:12px; max-width:760px }
   .bar+fieldset { margin-top:12px }
-  @media(max-width:700px){.bar .action { margin-left:0 }}
+  @media(max-width:700px){.actions { margin-left:0 }}
 </style>

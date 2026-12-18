@@ -16,7 +16,7 @@ export const extensionSchema = z.strictObject({
 })
 export type Extension = z.infer<typeof extensionSchema>
 export const tagSchema = z.strictObject({
-  id, name:id, description:z.string().nullable(), parents:z.array(id), stamp:id,
+  id, nativeImage:z.boolean().optional(), name:id, description:z.string().nullable(), parents:z.array(id), stamp:id,
   extension:extensionSchema.nullable()
 })
 export type Tag = z.infer<typeof tagSchema>
@@ -72,7 +72,7 @@ export function indexLibrary(data:Library,instance:string|null,paths:ReadonlySet
   const incoming=new Map<string,number>()
   const queue:Category[]=[]
   function check(row:Category|Extension) {
-    if(row.artwork && !paths.has(row.artwork)) throw Error('Unknown artwork reference')
+    if(row.artwork && !paths.has(row.artwork) && !/^png:[a-f0-9]{64}$/.test(row.artwork)) throw Error('Unknown artwork reference')
     requireUnique(links(row),'membership or parent link')
     if(!row.primary && row.secondary.length) throw Error('Choose a primary before adding secondary links')
   }
@@ -130,8 +130,19 @@ export function indexLibrary(data:Library,instance:string|null,paths:ReadonlySet
   return {byId,children,members,mappings,trail}
 }
 
+// A partially written swap may temporarily show the same path on two native tags.
+// Only recovery is available then. Validate the original paths until the final check.
+export function indexSnapshot(data:Snapshot,paths:ReadonlySet<string>) {
+  const {pending,instanceId}=data.registry
+  if(!pending) return indexLibrary(data,instanceId,paths)
+  const prior=new Map(pending.writes.map(w=>[w.before.id,w.before.extension?.catalogKey??null]))
+  const tags=data.tags.map(t=>t.extension && prior.has(t.id)?
+    {...t,extension:{...t.extension,catalogKey:prior.get(t.id)!}}:t)
+  return indexLibrary({categories:data.categories,tags},instanceId,paths)
+}
+
 export type CategoryEdit = {type:'category',value:Category,remove:boolean,relocate:string|null}
-export type Edit = CategoryEdit | {type:'tags',values:Tag[]}
+export type Edit = {type:'create',value:Tag} | CategoryEdit | {type:'tags',values:Tag[]}
 
 function relocate<T extends Pick<Category,'primary'|'secondary'>>(row:T,from:string,to:string|null):T {
   if(!links(row).includes(from)) return row
@@ -144,6 +155,15 @@ function relocate<T extends Pick<Category,'primary'|'secondary'>>(row:T,from:str
 export function plan(base:Library, edit:Edit, instance:string, paths:ReadonlySet<string>) {
   let categories=base.categories.slice()
   let tags=base.tags.slice()
+  if(edit.type==='create') {
+    const tag=tagSchema.parse({...edit.value,name:edit.value.name.trim()})
+    if(!tag.extension || tag.parents.length) throw Error('Invalid new tag')
+    if(tags.some(t=>t.name.trim().toLowerCase()===tag.name.toLowerCase()))
+      throw Error('This tag name already exists. Edit the existing tag or choose another name.')
+    indexLibrary({categories,tags:[...tags,tag]},instance,paths)
+    return {categories,tags,writes:[] as Journal['writes'],changes:[] as Category[],
+      removed:[] as Category[],migrations:[] as string[],create:tag}
+  }
   if(edit.type==='category') {
     const {value,remove,relocate:target}=edit
     const old=categories.find(c=>c.id===value.id)
@@ -177,7 +197,8 @@ export function plan(base:Library, edit:Edit, instance:string, paths:ReadonlySet
       throw Error('Stale definition revision for '+tag.name)
     const changed=old && !equal(old.signatures,next.signatures)
     if(changed || (old?.catalogKey && old.catalogKey!==next.catalogKey)) migrations.push(tag.name)
-    const after=tagSchema.parse({...tag,extension:{...next,revision:(old?.revision??0)+1,
+    const artworkChanged=(old?.artwork??null)!==next.artwork
+    const after=tagSchema.parse({...tag,...(artworkChanged && {nativeImage:!!next.artwork}),extension:{...next,revision:(old?.revision??0)+1,
       definitionRevision:old?old.definitionRevision+(changed?1:0):1}})
     writes.push({before,after})
     return after
@@ -187,5 +208,5 @@ export function plan(base:Library, edit:Edit, instance:string, paths:ReadonlySet
   const changes=categories.filter(c=>!equal(c,oldRows.get(c.id)))
   const removed=base.categories.filter(c=>!index.byId.has(c.id))
   if(!changes.length && !removed.length && !writes.length) throw Error('No changes to save')
-  return {categories,tags,writes,changes,removed,migrations}
+  return {categories,tags,writes,changes,removed,migrations,create:null}
 }

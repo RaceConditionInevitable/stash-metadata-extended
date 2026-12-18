@@ -4,6 +4,7 @@ export const queries = {
   "Version": "query Version {\n  version {\n    version\n    hash\n  }\n  systemStatus {\n    appSchema\n    databaseSchema\n    databasePath\n  }\n}",
   "Snapshot": "query Snapshot($scene: ID!, $tag: ID!) {\n  findScene(id: $scene) {\n    id\n    title\n    custom_fields\n    tags {\n      id\n    }\n    performers {\n      id\n    }\n    paths {\n      screenshot\n      stream\n    }\n  }\n  findTag(id: $tag) {\n    id\n    name\n    description\n    custom_fields\n  }\n}",
   "SceneWrite": "mutation SceneWrite($input: SceneUpdateInput!) {\n  sceneUpdate(input: $input) {\n    id\n    custom_fields\n  }\n}",
+  "TagCreate": "mutation TagCreate($input: TagCreateInput!) {\n  tagCreate(input: $input) {\n    id\n  }\n}",
   "TagWrite": "mutation TagWrite($input: TagUpdateInput!) {\n  tagUpdate(input: $input) {\n    id\n    custom_fields\n  }\n}",
   "Matches": "query Matches($criterion: CustomFieldCriterionInput!) {\n  findTags(filter: {per_page: 5}, tag_filter: {custom_fields: [$criterion]}) {\n    count\n    tags {\n      id\n    }\n  }\n  findScenes(filter: {per_page: 5}, scene_filter: {custom_fields: [$criterion]}) {\n    count\n    scenes {\n      id\n    }\n  }\n}",
   "Settings": "query Settings($plugin: ID!) {\n  configuration {\n    plugins(include: [$plugin])\n  }\n}",
@@ -15,7 +16,7 @@ export const queries = {
   "Job": "query Job($input: FindJobInput!) {\n  findJob(input: $input) {\n    id\n    status\n  }\n}",
   "Sync": "query Sync($scene: ID!) {\n  findScene(id: $scene) {\n    id\n    updated_at\n    title\n    custom_fields\n    files {\n      id\n      duration\n    }\n    tags {\n      id\n    }\n    performers {\n      id\n    }\n  }\n}",
   "Links": "query Links($tags: [ID!]!, $people: [ID!]!) {\n  findTags(ids: $tags, filter: {per_page: 100}) {\n    tags {\n      id\n    }\n  }\n  findPerformers(ids: $people, filter: {per_page: 100}) {\n    performers {\n      id\n    }\n  }\n}",
-  "TaxonomyTags": "query TaxonomyTags($page: Int!, $ids: [ID!]) {\n  findTags(\n    ids: $ids\n    filter: {page: $page, per_page: 100, sort: \"id\", direction: ASC}\n  ) {\n    count\n    tags {\n      id\n      name\n      description\n      custom_fields\n      updated_at\n      parents {\n        id\n      }\n    }\n  }\n}"
+  "TaxonomyTags": "query TaxonomyTags($page: Int!, $ids: [ID!]) {\n  findTags(\n    ids: $ids\n    filter: {page: $page, per_page: 100, sort: \"id\", direction: ASC}\n  ) {\n    count\n    tags {\n      id\n      name\n      description\n      image_path\n      custom_fields\n      updated_at\n      parents {\n        id\n      }\n    }\n  }\n}"
 } as const
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -1995,6 +1996,13 @@ export type SceneWriteMutationVariables = Exact<{
 
 export type SceneWriteMutation = { __typename?: 'Mutation', sceneUpdate?: { __typename?: 'Scene', id: string, custom_fields: Record<string, unknown> } | null };
 
+export type TagCreateMutationVariables = Exact<{
+  input: TagCreateInput;
+}>;
+
+
+export type TagCreateMutation = { __typename?: 'Mutation', tagCreate?: { __typename?: 'Tag', id: string } | null };
+
 export type TagWriteMutationVariables = Exact<{
   input: TagUpdateInput;
 }>;
@@ -2082,4 +2090,4 @@ export type TaxonomyTagsQueryVariables = Exact<{
 }>;
 
 
-export type TaxonomyTagsQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', count: number, tags: Array<{ __typename?: 'Tag', id: string, name: string, description?: string | null, custom_fields: Record<string, unknown>, updated_at: unknown, parents: Array<{ __typename?: 'Tag', id: string }> }> } };
+export type TaxonomyTagsQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', count: number, tags: Array<{ __typename?: 'Tag', id: string, name: string, description?: string | null, image_path?: string | null, custom_fields: Record<string, unknown>, updated_at: unknown, parents: Array<{ __typename?: 'Tag', id: string }> }> } };

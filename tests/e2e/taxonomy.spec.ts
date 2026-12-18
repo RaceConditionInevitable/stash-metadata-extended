@@ -28,11 +28,32 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await button('Save changes').click()
     await expect(main.getByText('Changes saved and verified.')).toBeVisible({timeout:15000})
   }
+  async function upload(type='png'){
+    const data=await page.evaluate(type=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=84
+      canvas.height=56
+      const ctx=canvas.getContext('2d')!
+      ctx.fillStyle='#236e78'
+      ctx.fillRect(0,0,84,56)
+      ctx.fillStyle='white'
+      ctx.fillRect(30,16,24,24)
+      return canvas.toDataURL('image/'+type).split(',')[1]
+    },type)
+    await main.getByLabel('Choose image').setInputFiles({name:'sample.'+type,mimeType:'image/'+type,buffer:Buffer.from(data,'base64')})
+    await expect(main.getByAltText('Artwork preview')).toHaveJSProperty('naturalWidth',84)
+  }
   async function create(label:string,parent?:string,leaf=false,art=false){
+    await link('Add category').click()
+    await expect(main.getByLabel('Category label')).toHaveValue('')
     await main.getByLabel('Category label').fill(label)
     if(parent) await select('Primary parent',parent)
     if(leaf) await select('Kind','Leaf')
-    if(art) await select('Artwork','music/electronic-dance/house.svg')
+    if(label==='Music') await upload('jpeg')
+    else if(art) {
+      await main.getByText('Built-in icons').click()
+      await select('Choose icon','music/electronic-dance/house.svg')
+    }
     await main.getByLabel('Description').fill('About '+label)
     await button('Review changes').click()
     await save()
@@ -42,6 +63,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await page.mouse.move(1,1)
     await page.evaluate(async()=>{
       await document.fonts.ready
+      for(const img of document.images) img.loading='eager'
       await Promise.all(Array.from(document.images,img=>img.decode()))
     })
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
@@ -49,22 +71,33 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
   }
   await page.setViewportSize({width:1920,height:1080})
   if(mode==='m4-write'){
-    await page.goto(path+'#categories/manage')
+    await page.goto(path+'#categories')
+    await expect(link('Edit category')).toHaveCount(0)
     await create('Music',undefined,false,true)
     await create('Style','Music',true)
     await create('Mood','Music',true,true)
     await create('Shallow',undefined,true)
     await create('Child','Music')
-    await select('Category to edit','Music')
+    await button('Select Music').click()
+    await link('Edit category').click()
+    await expect(main.getByLabel('Category label')).toHaveValue('Music')
+    await expect(main.getByLabel('Category to edit')).toHaveCount(0)
     await select('Primary parent','Child')
     await button('Review changes').click()
     await expect(main.getByRole('alert')).toContainText('cycle')
     await button('Discard').click()
-    await select('Category to edit','Style')
+    await button('Dismiss').click()
+    await link('← Categories').click()
+    await link('Music').click()
+    await link('Style').click()
+    await link('Add tag').click()
+    await expect(main.getByLabel('Primary category').locator('option:checked')).toContainText('Style')
+    await link('Cancel').click()
+    await link('Edit category').click()
     await select('Primary parent','Child')
     await button('Review changes').click()
     await button('Cancel').click()
-    await link('← Categories').click()
+    await link('← Style').click()
     await link('All Tags').click()
     await link('Uncategorized tags').click()
     await button('Select visible').click()
@@ -95,7 +128,13 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await link('Edit tag').click()
     await main.getByLabel('Description').fill('Curated action')
     await main.getByRole('checkbox',{name:/Mood/}).check()
-    await select('Catalog mapping','independent/content/action.svg')
+    await expect(main.locator('form').getByText(/Catalog mapping/i)).toHaveCount(0)
+    await main.getByLabel('Choose image').setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('<svg/>')})
+    await expect(main.getByRole('alert')).toContainText('Choose a PNG')
+    await main.getByLabel('Choose image').setInputFiles({name:'invalid.svg',mimeType:'image/svg+xml',
+      buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')})
+    await expect(main.getByRole('alert')).toContainText('simple static SVG')
+    await upload()
     await button('Add signature').click()
     await main.getByLabel('Signature ID').last().fill('appearance')
     await main.getByLabel('Slot ID').last().fill('wearer')
@@ -113,8 +152,17 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await save()
     await expect(main.getByRole('paragraph').filter({hasText:'Revised action'})).toBeVisible()
     await link('← Back to All Tags').click()
-    await link('Manage categories').click()
-    await select('Category to edit','Mood')
+    await link('Catalog mappings').click()
+    await main.getByLabel('Filter catalog').fill('independent/content/action.svg')
+    await main.getByLabel('Search tags for independent/content/action.svg').fill('Action')
+    await main.getByRole('button',{name:/SMX Action · ID/}).click()
+    await button('Review changes (1)').click()
+    await save()
+    await link('← All Tags').click()
+    await link('Categories').click()
+    await link('Music').click()
+    await link('Mood').click()
+    await link('Edit category').click()
     await select('Kind','Branch')
     await button('Review changes').click()
     await expect(main.getByRole('alert')).toContainText('relocation')
@@ -123,20 +171,27 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await expect(main.getByRole('dialog')).toContainText('SMX Action')
     await button('Cancel').click()
     await button('Discard').click()
-    await select('Category to edit','Shallow')
+    await link('← Mood').click()
+    await link('Categories').click()
+    await link('Shallow').click()
+    await link('Edit category').click()
     await capture('manage')
     await button('Review deletion').click()
     await save()
   }
   await page.goto(path+'#categories')
   await expect(link('Music')).toBeVisible()
-  await expect(link('Music').locator('img')).toHaveJSProperty('complete',true)
+  await expect(link('Music').locator('img')).toHaveJSProperty('naturalWidth',84)
   await expect(page.locator('article:visible')).toContainText(['4 tags'])
   await capture('categories')
   await link('Music').press('Enter')
   await expect(link('Mood')).toBeVisible()
   const branch=page.url()
   await capture('branch')
+  const categoryEditor=await link('Edit category').getAttribute('href')
+  await link('Add category').click()
+  await expect(main.getByLabel('Primary parent').locator('option:checked')).toContainText('Music')
+  await link('← Music').click()
   for(const name of ['Style','Mood']){
     await link(name).click()
     await expect(main.getByRole('navigation',{name:'Breadcrumb'})).toContainText('Music')
@@ -148,16 +203,51 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await main.getByRole('navigation',{name:'Breadcrumb'}).getByRole('link',{name:'Music'}).click()
   }
   await link('All Tags').click()
-  await expect(page.locator('article:visible')).toHaveCount(4)
+  if(mode==='m4-write'){
+    await link('Add tag').click()
+    await main.getByLabel('Tag name').fill('SMX Action')
+    await button('Review changes').click()
+    await expect(main.getByRole('alert')).toContainText('already exists')
+    await button('Dismiss').click()
+    await main.getByLabel('Tag name').fill('New native tag')
+    await expect(main.locator('form').getByText(/Catalog mapping/i)).toHaveCount(0)
+    await main.getByText('Built-in icons').click()
+    await select('Choose icon','music/electronic-dance/house.svg')
+    await expect(main.getByAltText('Artwork preview')).toBeVisible()
+    await main.getByLabel('Description').fill('Created in SMX')
+    await capture('add-tag')
+    await button('Review changes').click()
+    await expect(main.getByRole('dialog')).toContainText('Create native tag')
+    await button('Cancel').click()
+    await button('Review changes').click()
+    await save()
+    await expect(main.getByRole('heading',{name:'New native tag'})).toBeVisible()
+    await link('← Back to All Tags').click()
+  }
+  await expect(page.locator('article:visible')).toHaveCount(5)
+  await expect(link('New native tag').locator('img')).toHaveAttribute('src',/\/tag\/\d+\/image/)
+  await expect(link('SMX Action').locator('img')).toHaveJSProperty('naturalWidth',84)
+  await link('New native tag').click()
+  await expect(main.getByRole('paragraph').filter({hasText:'Created in SMX'})).toBeVisible()
+  await expect(main.getByRole('heading',{name:'Definition 1'})).toBeVisible()
+  await link('← Back to All Tags').click()
   await page.setViewportSize({width:1440,height:900})
   await capture('tags')
-  await main.getByText('Catalog mappings · 1 of 177 paths').click()
+  await button('Select New native tag').click()
+  await link('Edit tag').click()
+  await expect(main.getByLabel('Tag name')).toHaveValue('New native tag')
+  await link('Cancel').click()
+  await link('← Back to All Tags').click()
+  await link('Catalog mappings').click()
+  await expect(main.getByText(/1 of 177 paths mapped/)).toBeVisible()
+  await expect(main.locator('.mapping')).toHaveCount(177)
+  await capture('catalog')
   for(const name of ['Pop','Rap']) {
-    const matches=main.locator('.mapping div').filter({hasText:new RegExp('^'+name+' · ')})
+    const matches=main.locator('.mapping').filter({has:page.getByText(name,{exact:true})})
     await expect(matches).toHaveCount(2)
     await expect(matches).toContainText(['Unmapped','Unmapped'])
   }
-  await main.getByText('Catalog mappings · 1 of 177 paths').click()
+  await link('← All Tags').click()
   await button('Filters (0)').click()
   await select('Category subtree','Mood')
   await button('Apply').click()
@@ -166,7 +256,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
   await button('Clear all').click()
   for(const name of ['Pop','Rap']){
     await link(name).click()
-    await expect(main.getByText('Catalog path · Unmapped')).toBeVisible()
+    await expect(main.getByRole('heading',{name,exact:true})).toBeVisible()
     await page.goBack()
   }
   await link('SMX Action').click()
@@ -182,7 +272,9 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
   if(mode==='m4-restart'){
     const detailUrl=page.url()
     const direct=[
-      [path+'#categories','Categories'],[branch,'Music'],[path+'#categories/manage','Manage categories'],
+      [path+'#categories','Categories'],[branch,'Music'],[path+'#categories/manage','Add category'],
+      [path+categoryEditor,'Edit Music'],[path+'#all-tags/add','Add tag'],
+      [path+'#all-tags/catalog','Catalog mappings'],
       [path+'#all-tags','All Tags'],[path+'#all-tags/uncategorized','Uncategorized tags'],
       [detailUrl,'SMX Action'],[editUrl,'Edit SMX Action']
     ]
@@ -195,7 +287,9 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
       await page.getByRole('button',{name:'Toggle navigation'}).click()
       const section=url.includes('#categories')?'Categories':'All Tags'
-      await expect(page.getByRole('link',{current:'page',name:section})).toBeVisible()
+      const active=page.locator('#sections').getByRole('link',{name:section,exact:true})
+      await expect(active).toBeVisible()
+      await expect(active).toHaveAttribute('aria-current','page')
       await page.keyboard.press('Escape')
       await page.goBack()
       await expect(main.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible()
@@ -203,7 +297,26 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
       await expect(heading).toBeVisible()
     }
   }
+  if(mode==='m4-restore'){
+    // Replace and remove on two previously saved tags in the restored, disposable copy.
+    await link('Edit tag').click()
+    await main.getByLabel('Choose image').setInputFiles({name:'square.svg',mimeType:'image/svg+xml',
+      buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#227788"/></svg>')})
+    await expect(main.getByAltText('Artwork preview')).toHaveJSProperty('naturalWidth',128)
+    await button('Review changes').click()
+    await save()
+    await link('← Back to All Tags').click()
+    await link('New native tag').click()
+    await link('Edit tag').click()
+    await button('Remove artwork').click()
+    await button('Review changes').click()
+    await save()
+    await expect(main.locator('.detail').getByText('No image')).toBeVisible()
+  }
   await page.getByRole('link',{name:'Classic Stash'}).click()
   await expect(page).toHaveURL('/')
+  const actionId=editUrl.split('/edit/')[1].split('?')[0]
+  await page.goto('/tags/'+actionId)
+  await expect(page.locator('img[src*="/tag/'+actionId+'/image"]').first()).toHaveJSProperty('naturalWidth',mode==='m4-restore'?128:84)
   expect(errors).toEqual([])
 })

@@ -11,6 +11,9 @@ query Snapshot($scene: ID!, $tag: ID!) {
 mutation SceneWrite($input: SceneUpdateInput!) {
   sceneUpdate(input: $input) { id custom_fields }
 }
+mutation TagCreate($input: TagCreateInput!) {
+  tagCreate(input: $input) { id }
+}
 mutation TagWrite($input: TagUpdateInput!) {
   tagUpdate(input: $input) { id custom_fields }
 }
@@ -52,6 +55,6 @@ query Links($tags: [ID!]!, $people: [ID!]!) {
 query TaxonomyTags($page: Int!, $ids: [ID!]) {
   findTags(ids: $ids, filter: {page: $page, per_page: 100, sort: "id", direction: ASC}) {
     count
-    tags { id name description custom_fields updated_at parents { id } }
+    tags { id name description image_path custom_fields updated_at parents { id } }
   }
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Category, Journal,Snapshot,plan } from '../../core/taxonomy'
   import { equal,links } from '../../core/taxonomy'
-  import { indexLibrary } from '../../core/taxonomy'
+  import { indexSnapshot } from '../../core/taxonomy'
   import { paths } from './catalog'
   import Review from '../shared/Review.svelte'
   let {base,proposal}:{base:Snapshot,proposal:Journal|ReturnType<typeof plan>}=$props()
@@ -21,7 +21,7 @@
   })
   const affected=$derived.by(()=>{
     if(!changes.length) return []
-    const {members}=indexLibrary(base,base.registry.instanceId,paths)
+    const {members}=indexSnapshot(base,paths)
     const keys=new Set(proposal.categories.map(c=>c.id))
     const old=new Map(base.categories.map(c=>[c.id,c]))
     const affected=new Set<string>()
@@ -32,6 +32,16 @@
     return base.tags.filter(t=>affected.has(t.id))
   })
 </script>
+{#if 'create' in proposal && proposal.create}
+  {@const tag=proposal.create}
+  {@const ext=tag.extension!}
+  <h3>Create native tag · {tag.name}</h3>
+  <p>{tag.description||'No description'}</p>
+  <p>Memberships · {membership(ext)}</p>
+  {#if ext.artwork}<p>Set artwork in SMX and Classic Stash.</p>{/if}
+  <details><summary>Signatures</summary>{JSON.stringify(ext.signatures)}</details>
+  <p>Stash assigns the ID first. If setup is interrupted, check All Tags before trying again.</p>
+{:else}
 <p>{changes.length} category changes · {proposal.writes.length} native tag updates</p>
 <Review {changes}/>
 {#if affected.length}
@@ -44,6 +54,9 @@
   {@const a=write.before}
   {@const b=write.after}
   <h3>{a.name} · ID {a.id}</h3>
+  {#if (a.extension?.artwork??null)!==b.extension?.artwork}
+    <p>{b.extension?.artwork?'Set':'Remove'} artwork in SMX and Classic Stash.</p>
+  {/if}
   <Review changes={[
     {label:'Native name',before:a.name,after:b.name},
     {label:'Native description',before:a.description??'—',after:b.description??'—'},
@@ -55,3 +68,4 @@
   ].filter(change=>change.before!==change.after)}/>
 {/each}
 <p>Native parents and scene links stay unchanged. No native tags will be created or deleted.</p>
+{/if}

@@ -10,6 +10,7 @@ type Variables = {
   Snapshot: G.SnapshotQueryVariables
   SceneWrite: G.SceneWriteMutationVariables
   TagWrite: G.TagWriteMutationVariables
+  TagCreate: G.TagCreateMutationVariables
   Matches: G.MatchesQueryVariables
   Settings: G.SettingsQueryVariables
   Configure: G.ConfigureMutationVariables
@@ -25,7 +26,7 @@ const fields = z.record(z.string(),z.unknown())
 const entity = id.extend({custom_fields:fields})
 const result = {
   TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
-    name:z.string(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
+    name:z.string(),image_path:z.string().nullable().optional(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
   }).array()})}),
   Sync:z.object({findScene:entity.extend({
     updated_at:z.string(), title:z.string().nullable(), tags:id.array(), performers:id.array(),
@@ -41,6 +42,7 @@ const result = {
   }),
   SceneWrite:z.object({sceneUpdate:entity}),
   TagWrite:z.object({tagUpdate:entity}),
+  TagCreate:z.object({tagCreate:id}),
   Matches:z.object({findScenes:z.object({count:z.number(),scenes:id.array()}),
     findTags:z.object({count:z.number(),tags:id.array()})}),
   Settings:z.object({configuration:z.object({plugins:fields})}),

@@ -1,8 +1,13 @@
 """Stash raw operation. Only the SMX taxonomy and its pending change set live here."""
 
+import base64
+import hashlib
 import json
+import re
+import struct
 import sqlite3
 import sys
+import zlib
 from pathlib import Path
 from uuid import UUID
 from typing import Any
@@ -61,7 +66,88 @@ def validate(value):
         raise ValueError()
 
 
+def check_png(data: bytes) -> None:
+    if not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+        raise ValueError()
+    width, height, depth, color, compression, filtering, interlace = struct.unpack(
+        ">IIBBBBB", data[16:29]
+    )
+    if (
+        not (0 < width <= 1024 and 0 < height <= 1024)
+        or depth != 8
+        or color not in (2, 6)
+        or compression
+        or filtering
+        or interlace
+    ):
+        raise ValueError()
+    compressed = bytearray()
+    offset = 8
+    while offset < len(data):
+        length, kind = struct.unpack(">I4s", data[offset : offset + 8])
+        end = offset + 8 + length
+        checksum = struct.unpack(">I", data[end : end + 4])[0]
+        if zlib.crc32(data[offset + 4 : end]) != checksum:
+            raise ValueError()
+        if kind == b"IDAT":
+            compressed.extend(data[offset + 8 : end])
+        elif kind == b"IEND":
+            if length or end + 4 != len(data):
+                raise ValueError()
+            break
+        elif offset != 8 and kind[:1].isupper():
+            raise ValueError()
+        offset = end + 4
+    else:
+        raise ValueError()
+    stride = 1 + width * (4 if color == 6 else 3)
+    decoder = zlib.decompressobj()
+    pixels = decoder.decompress(compressed, height * stride + 1)
+    if (
+        not decoder.eof
+        or decoder.unused_data
+        or len(pixels) != height * stride
+        or any(method > 4 for method in pixels[::stride])
+    ):
+        raise ValueError()
+
+
+def artwork(args):
+    key = args["key"]
+    if not re.fullmatch(r"png:[0-9a-f]{64}", key):
+        raise ValueError()
+    path = registry_path()
+    write = args["mode"] == "artwork.put"
+    if write:
+        if set(args) != {"mode", "key", "data"} or len(args["data"]) > 1_500_000:
+            raise ValueError()
+        data = base64.b64decode(args["data"], validate=True)
+        check_png(data)
+        if hashlib.sha256(data).hexdigest() != key[4:]:
+            raise ValueError()
+    elif set(args) != {"mode", "key"} or not path.exists():
+        raise ValueError()
+    with sqlite3.connect(path, timeout=3) as db:
+        if write:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS artwork (key TEXT PRIMARY KEY, data BLOB)"
+            )
+            db.execute("INSERT OR IGNORE INTO artwork VALUES (?, ?)", (key, data))
+        stored = db.execute("SELECT data FROM artwork WHERE key=?", (key,)).fetchone()[
+            0
+        ]
+        if hashlib.sha256(stored).hexdigest() != key[4:]:
+            raise ValueError()
+        return {"key": key} if write else {"data": base64.b64encode(stored).decode()}
+
+
 def operation(args):
+    if args.get("mode") in ("artwork.put", "artwork.get"):
+        return artwork(args)
     read = args == {"mode": "taxonomy.read"}
     if not read and (
         set(args) != {"mode", "document"}

@@ -1,5 +1,6 @@
+import { assets,digest,nativeImage,type Upload } from './artwork'
 import { adapter, type Request, type Wire } from './probe'
-import { equal, extensionSchema, indexLibrary, plan, registrySchema, tagSchema,
+import { equal, extensionSchema, indexLibrary, indexSnapshot, plan, registrySchema, tagSchema,
   type Journal, type Registry, type Snapshot, type Tag } from '../../core/taxonomy'
 
 const field='smx.tag.v1'
@@ -20,6 +21,7 @@ function matches(actual:Tag,expected:Tag) {
 
 export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:ReadonlySet<string>) {
   const api=adapter(send)
+  const artwork=assets(send)
   async function registry(value?:Registry) {
     const args=value?{mode:'taxonomy.commit',document:JSON.stringify(value)}:{mode:'taxonomy.read'}
     const response=(await api('Operation',{plugin:'smx',args})).runPluginOperation
@@ -36,6 +38,7 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
       try {
         if(raw!==undefined && typeof raw!=='string') throw Error()
         const tag=tagSchema.parse({id:row.id,name:row.name,description:row.description,
+          nativeImage:!!row.image_path && !new URL(row.image_path,'http://localhost').searchParams.has('default'),
           stamp:row.updated_at,parents:row.parents.map(p=>p.id).sort(),
           extension:raw===undefined?null:extensionSchema.parse(JSON.parse(raw))})
         return {tag,other:Object.entries(other).sort(([a],[b])=>a.localeCompare(b))}
@@ -60,7 +63,7 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
       if(tags.length>count) throw Error('Tag list changed during loading')
     }
     const snapshot={registry:state,categories:state.categories,tags}
-    indexLibrary(snapshot,state.instanceId,paths)
+    indexSnapshot(snapshot,paths)
     return snapshot
   }
 
@@ -80,16 +83,27 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
     const pending=state.pending!
     for(const {before,after} of pending.writes) {
       const fresh=await single(before.id)
-      if(matches(fresh.tag,after)) continue
+      const key=after.extension!.artwork
+      const changed=(before.extension?.artwork??null)!==key
+      if(matches(fresh.tag,after)) {
+        if(changed && key) await verifyImage(fresh.tag,key)
+        continue
+      }
       if(!equal(fresh.tag,before) || !equal(await registry(),state))
         throw Error('Conflict on '+before.name+'. No further tags written.')
+      const image=changed && key?await artwork.get(key):undefined
       await api('TagWrite',{input:{
         id:before.id,
+        ...(changed && {image:image??''}),
         ...(before.name!==after.name && {name:after.name}),
         ...(before.description!==after.description && {description:after.description??''}),
         custom_fields:{partial:{[field]:JSON.stringify(after.extension)}}
-      }})
+      }}).catch(error=>{
+        if(changed) throw Error('Stash did not confirm the image update. Check the tag before resuming. On Windows, a recently written image can stay locked until Stash restarts.')
+        throw error
+      })
       const verified=await single(before.id)
+      if(changed && key) await verifyImage(verified.tag,key)
       if(!matches(verified.tag,after) || !equal(verified.other,fresh.other))
         throw Error('Partial write detected on '+before.name+'. Review the pending operation.')
     }
@@ -101,6 +115,14 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
     return finish(state,pending.categories)
   }
 
+  async function verifyImage(tag:Tag,key:string) {
+    const url=nativeImage(tag)
+    if(!url) throw Error('Missing native image')
+    const response=await fetch(url,{mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store'})
+    if(!response.ok || await digest(await response.arrayBuffer())!==key)
+      throw Error('Classic Stash image verification failed')
+  }
+
   async function finish(state:Registry,categories:Registry['categories']) {
     const saved=await registry({...state,categories,pending:null,revision:state.revision+1})
     const verified=await read()
@@ -108,11 +130,27 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
     return verified
   }
 
-  async function save(base:Snapshot,proposal:ReturnType<typeof plan>,instanceId:string) {
+  async function save(base:Snapshot,proposal:ReturnType<typeof plan>,instanceId:string,upload?:Upload):Promise<Snapshot> {
     if(base.registry.pending || (base.registry.instanceId && base.registry.instanceId!==instanceId))
       throw Error('Unresolved operation or instance mismatch')
     indexLibrary(proposal,instanceId,paths)
     await reread(base)
+    if(upload) await artwork.put(upload)
+    if(proposal.create) {
+      const draft=proposal.create
+      plan(base,{type:'create',value:draft},instanceId,paths)
+      // Only Stash can allocate the native ID required by the versioned extension.
+      const {id}=(await api('TagCreate',{input:{name:draft.name,description:draft.description}})).tagCreate
+      const fresh=await read()
+      const native=fresh.tags.find(t=>t.id===id)
+      if(!native || native.name!==draft.name || (native.description??'')!==(draft.description??'') ||
+        native.extension || native.parents.length ||
+        !equal({...fresh,tags:fresh.tags.filter(t=>t.id!==id)},base))
+        throw Error('Library changed during tag creation.')
+      const value={...native,extension:{...draft.extension!,tagId:id}}
+      const update=plan(fresh,{type:'tags',values:[value]},instanceId,paths)
+      return save(fresh,update,instanceId)
+    }
     const state={...base.registry,instanceId}
     if(!proposal.writes.length) return finish(state,proposal.categories)
     const pending:Journal={id:crypto.randomUUID(),categories:proposal.categories,writes:proposal.writes}
@@ -125,7 +163,10 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
     const pending=state.pending
     if(!pending) throw Error('No pending operation')
     await reread(base)
-    if(action==='abandon') return finish(state,state.categories)
+    if(action==='abandon') {
+      indexLibrary(base,state.instanceId,paths)
+      return finish(state,state.categories)
+    }
     const planned=new Map(pending.writes.map(w=>[w.before.id,w.after]))
     if(planned.size!==pending.writes.length || pending.writes.some(w=>w.before.id!==w.after.id ||
       !equal(w.before.parents,w.after.parents) || w.after.extension?.revision!==(w.before.extension?.revision??0)+1))

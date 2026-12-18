@@ -2,10 +2,13 @@
   import { onMount,tick } from 'svelte'
   import { ZodError } from 'zod'
   import { detailId } from '../../plugin/routes'
-  import { indexLibrary,links,plan,type Edit,type Snapshot } from '../../core/taxonomy'
+  import { indexSnapshot,links,plan,type Edit,type Snapshot } from '../../core/taxonomy'
   import { stashTransport,taxonomyRepository } from '../../adapters/stash/taxonomy'
-  import { all,categories,category,edit,manage,split,unclassified,view,withOrigin } from './routes'
+  import { all,categories,category,edit,manage,mappings,addTag,split,unclassified,view,withOrigin } from './routes'
   import { image,paths } from './catalog'
+  import {nativeImage,type Upload} from '../../adapters/stash/artwork'
+  import Picture from './Picture.svelte'
+  import Catalog from './Catalog.svelte'
   import Browser from './Browser.svelte'
   import Manager from './Manager.svelte'
   import TagEditor from './TagEditor.svelte'
@@ -19,9 +22,12 @@
   let origin=$derived(address.origin)
   const viewing=$derived(detailId(route,all+'/view'))
   const editing=$derived(detailId(route,all+'/edit'))
+  const categoryEdit=$derived(detailId(route,categories+'/edit'))
   const folder=$derived(detailId(route,categories+'/view'))
   let data=$state.raw<Snapshot>()
-  let index=$derived(data?indexLibrary(data,data.registry.instanceId,paths):undefined)
+  let index=$derived(data?indexSnapshot(data,paths):undefined)
+  const original=$derived(categoryEdit?index?.byId.get(categoryEdit):undefined)
+  const source=$derived(index?.byId.get(detailId(origin,categories+'/view')??''))
   const tag=$derived(data?.tags.find(t=>t.id===(editing??viewing)))
   const browse=$derived(route===all || route===categories || route===unclassified || (!!folder && index?.byId.has(folder)))
   const firstInstance=crypto.randomUUID()
@@ -31,6 +37,7 @@
   let saved=$state('')
   let busy=$state(false)
   let stale=$state(false)
+  let upload:Upload|undefined
   let proposal=$state.raw<ReturnType<typeof plan>>()
   let confirm=$state<Confirm>()
   let recovery=$state<'resume'|'abandon'>('resume')
@@ -74,7 +81,7 @@
     })
   })
 
-  async function review(change:Edit) {
+  async function review(change:Edit,file?:Upload) {
     if(!data || busy) return
     if(stale) {
       window.scrollTo(0,0)
@@ -83,6 +90,7 @@
     approved=false
     saved=failure=''
     try {
+      upload=file
       proposal=plan(data,change,instance,paths)
       await tick()
       confirm?.show()
@@ -101,19 +109,30 @@
     if(!data || busy) return
     const base=data
     const start=hash
+    const returnSource=source
     busy=true
     saved=failure=''
     try {
-      const next=base.registry.pending?await repo.recover(base,recovery):await repo.save(base,proposal!,instance)
+      const next=base.registry.pending?await repo.recover(base,recovery):await repo.save(base,proposal!,instance,upload)
       if(disposed) return
       data=next
+      upload=undefined
       proposal=undefined
       stale=false
       saved=base.registry.pending && recovery==='abandon'?'Pending operation closed. Verified updates retained.':'Changes saved and verified.'
+      if(hash===start && route===addTag) {
+        const ids=new Set(base.tags.map(t=>t.id))
+        const created=next.tags.filter(t=>!ids.has(t.id))
+        location.hash=created.length===1?withOrigin(view(created[0].id),origin):all
+      }
+      if(hash===start && (route===manage || categoryEdit))
+        location.hash=categoryEdit && next.categories.some(c=>c.id===categoryEdit)?category(categoryEdit):
+          returnSource && next.categories.some(c=>c.id===returnSource.id)?origin:categories
       if(editing && hash===start) location.hash=withOrigin(view(editing),origin)
       window.scrollTo(0,0)
     } catch(error) {
       failure=message(error)+' Save not verified. Check the latest server state before trying again.'
+      if(proposal?.create) failure+=' A native tag may already exist. Check All Tags before retrying.'
       stale=true
       window.scrollTo(0,0)
     } finally {busy=false}
@@ -156,21 +175,29 @@
         </div>
         {#if !browse}
           <section class="page">
-            {#if route===manage}
-              <h1 tabindex="-1">Manage categories</h1>
-              <a href={categories}>← Categories</a>
-              {#key data.registry.revision}<Manager categories={data.categories} {review}/>{/key}
+            {#if route===mappings}
+              <h1 tabindex="-1">Catalog mappings</h1>
+              <a href={all}>← All Tags</a>
+              {#key data.registry.revision}<Catalog {data} {index} {instance} {review}/>{/key}
+            {:else if route===manage || original}
+              <h1 tabindex="-1">{original?'Edit '+original.label:'Add category'}</h1>
+              <a href={source?origin:categories}>← {source?.label??'Categories'}</a>
+              {#key hash}<Manager categories={data.categories} {original} parent={!original && source?.kind==='branch'?source.id:null} {review}/>{/key}
+            {:else if route===addTag}
+              <h1 tabindex="-1">Add tag</h1>
+              {#key hash}<TagEditor {instance} categories={data.categories} {review} cancel={origin}
+                primary={source?.kind==='leaf'?source.id:null}/>{/key}
             {:else if tag && editing}
               <h1 tabindex="-1">Edit {tag.name}</h1>
               {#key tag}<TagEditor {tag} {instance} categories={data.categories} {review}
                 cancel={withOrigin(view(tag.id),origin)}/>{/key}
             {:else if tag && viewing}
               {@const ext=tag.extension}
-              {@const src=image(ext?.artwork??ext?.catalogKey)}
+              {@const src=nativeImage(tag)??image(ext?.artwork)}
               <a href={origin}>← Back to {index.byId.get(detailId(origin,categories+'/view')??'')?.label??
                 (origin===unclassified?'Uncategorized tags':'All Tags')}</a>
               <div class="detail">
-                {#if src}<img alt={tag.name} {src}/>{:else}<div class="missing">No image</div>{/if}
+                {#if src}<Picture alt={tag.name} {src}/>{:else}<div class="missing">No image</div>{/if}
                 <div>
                   <h1 tabindex="-1">{tag.name}</h1>
                   <p>{tag.description||'No description'}</p>
@@ -185,7 +212,6 @@
                   {:else}<p>{ext?'Unclassified':'Legacy · not yet classified'}</p>{/each}
                   <h2>Native tag {tag.id}</h2>
                   <p>Genre parents · {tag.parents.map(id=>data?.tags.find(t=>t.id===id)?.name??id).join(', ')||'None'}</p>
-                  <p>Catalog path · {ext?.catalogKey??'Unmapped'}</p>
                   <p>Instance · {data.registry.instanceId??'No registry yet'}</p>
                   {#if ext}
                     <h2>Definition {ext.definitionRevision}</h2>
@@ -227,7 +253,7 @@
   .page { padding:var(--margin); display:grid; gap:12px; grid-template-columns:minmax(0,1fr); justify-items:start }
   .page :global(form) { width:100% }
   .detail { display:grid; grid-template-columns:min(35%,300px) minmax(0,1fr); width:100%; gap:16px }
-  img,.missing { width:100%; aspect-ratio:1 }
+  .missing { width:100%; aspect-ratio:1 }
   .missing { display:grid; place-items:center; background:var(--raised); color:var(--sub) }
   .action { display:inline-block; padding:6px 12px; border:1px solid var(--edge); text-decoration:none }
   .detail h2 { margin-top:16px }
