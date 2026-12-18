@@ -262,3 +262,7 @@ Stop for M4 review. Next prompt after approval — “Commit the approved M4 cha
 The user approved M4 for commit. Moved M3, M3A and M4 into the completed table in ROADMAP.md and updated the sequence summaries. Compared all 20 milestone rows against git show HEAD:ROADMAP.md before staging. Their text and order matched exactly. The preceding test results cover the approved implementation. Only documentation changed during approval. M4A remains unstarted.
 
 Next prompt — “Implement M4A only according to ROADMAP.md, docs/design-system.md, docs/ui.md and docs/acceptance.md.”
+
+### Public README after M4
+
+Replaced the archive setup and handover instructions in README.md with a public project overview, M4 status, isolated Windows setup, sample workflow, storage notes and test commands. Verified all ten local Markdown links with Test-Path, checked .venv/Scripts/python -m smx_dev --help against the documented commands and ran git diff --check successfully. Documentation only. No runtime tests repeated. M4A remains next.

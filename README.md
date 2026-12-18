@@ -1,34 +1,71 @@
 # SMX — Stash Metadata Extended
 
-Development handover, revision 1 · 17 December 2026
+SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-A standalone, lightweight AMV metadata and browsing frontend delivered as a standard Stash plugin. Stash remains the media server and source of native scenes, performers and tags. SMX extends it with typed contextual assignments, unidentified characters, multiple appearances, a layered visual category browser, configurable guided questionnaires, same-entity search, relationships with inverse presentation and a reusable soundtrack catalog.
+**Development preview · M4 complete.** Categories and tags are ready to try with synthetic data on Windows x64 using Stash v0.32.1. Scene browsing and playback in SMX are next. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
 
-M0A includes the Windows x64 development CLI. See [setup and verification](docs/dev-environment.md#running-m0a-on-windows-x64). M0B adds the [SMX navigation shell](docs/dev-environment.md#running-m0b). The SMX preview keeps all ten sections inside the plugin. Classic Stash is a separate exit. The user already has Codex CLI and is developing the independent AMV Analyzer in a separate repository.
+> Use the isolated development instance only. SMX writes native tag data and images. Installation against a personal or production library has not been validated.
 
-## Start
+## What you can do today
 
-1. Extract this archive into a new directory, e.g. `stash-metadata-extended`. Do not extract into AMV Analyzer or a live Stash plugins directory.
-2. In that directory: `git init`, `git add .`, `git commit -m "Initial SMX handover"`.
-3. Optional offline check: `python scripts/validate_handover.py` (stdlib only; Python 3.10+).
-4. Follow the Windows setup instructions in `docs/dev-environment.md` before running the browser tests.
-5. Review and commit each completed milestone; do not jump ahead.
+- **Organize tags visually.** Create branches for related categories and leaves for tags. A tag can appear in several leaves while keeping one primary home. Counts include each tag only once per subtree.
+- **Manage native Stash tags.** Search and filter All Tags, create or edit individual tags, and classify uncategorized tags in bulk. Reorganizing categories preserves native genre parents.
+- **Choose artwork.** Upload a local image or pick a built-in icon. Saving tag artwork updates Classic Stash too. Category artwork stays in SMX.
+- **Map the optional catalog.** Match any of the [177 catalog entries](catalog/) to an existing tag by name or ID. You choose each match explicitly, including entries that share a name.
+- **Review changes before saving.** Inspect affected records, cancel edits, and review interrupted operations before resuming them.
 
-The initial dev target is Stash **v0.32.1**, loopback `127.0.0.1:9998`, Python 3.12 with uv, Svelte 5 + strict TypeScript + Vite. Stash is an official native Go binary launched by the uv-managed tooling, not a Python package. Node and Vite are development dependencies only. No Docker or separate always-running production service is planned.
+## Run locally
 
-## Reading order
+The tested setup uses Windows x64, PowerShell, [uv](https://docs.astral.sh/uv/), Python 3.12, Node.js 24 with npm, and standalone `ffmpeg.exe` and `ffprobe.exe` on your PATH. Browser tests also require Microsoft Edge.
 
-- `AGENTS.md` — persistent instructions, non-negotiable safety and architecture.
-- `START_HERE.md` — first and subsequent Codex prompts.
-- `ROADMAP.md` — sequential milestones and acceptance gates.
-- `ARCHITECTURE.md` — system boundaries and module layout.
-- `docs/dev-environment.md` — isolated Stash and uv CLI contract.
-- `docs/data-model.md`, `docs/categories.md`, `docs/synchronization.md` — core semantics.
-- `docs/rules-and-questionnaires.md`, `docs/search.md`, `docs/soundtrack.md`, `docs/ui.md` — user-facing contracts.
-- `docs/persistence.md`, `docs/migration-and-analyzer.md` — compatibility, storage feasibility and integrations.
-- `docs/acceptance.md`, `docs/decisions.md`, `docs/references.md` — test plan, settled choices, remaining decisions, upstream links.
-- `catalog/` — byte-preserved CSV, descriptions and 177 SVGs; proposed SMX seed taxonomy and definition mapping.
-- `fixtures/` — deterministic synthetic examples and expected outcomes; not production imports.
-- `dev.example.toml` — illustrative settings only.
+Use a fresh checkout on a trusted local machine with port `9998` free. Run these commands from the repository root.
 
-No production credentials or personal media are included. Never point development scripts at the real server. See docs/progress.md for verified commands and limitations.
+```powershell
+uv --no-cache sync --locked
+uv --no-cache run --locked smx-dev setup
+npm.cmd ci --ignore-scripts --no-audit --no-fund --cache .dev/tmp/npm
+uv --no-cache run --locked smx-dev deploy
+uv --no-cache run --locked smx-dev start
+uv --no-cache run --locked smx-dev status
+uv --no-cache run --locked smx-dev seed
+```
+
+Setup downloads and verifies the pinned Stash executable. The CLI keeps the development server and its data under `.dev/`. The server listens only on `127.0.0.1:9998` and has no login by default. Other users on the same machine can access it.
+
+### Try it with the sample tags
+
+1. Open [SMX Categories](http://127.0.0.1:9998/plugin/smx/assets/index.html#categories) or choose **SMX** in the [Classic Stash](http://127.0.0.1:9998/) navigation bar.
+2. Choose **Add category**, name it **Visuals**, leave its kind as **Branch**, then review and save.
+3. Open **Visuals** and add a **Leaf** named **Motion**. The parent is preselected.
+4. Go to **All Tags**, open the seeded **SMX Action** tag and choose **Edit tag**. Set **Motion** as its primary category, choose an image, then review and save.
+5. Browse **Visuals → Motion** to find the tag. Open **Classic Stash** to see the same tag artwork.
+
+When finished, stop the development instance.
+
+```powershell
+uv --no-cache run --locked smx-dev stop
+```
+
+## How SMX stores data
+
+SMX uses Stash's GraphQL API for native metadata and stores versioned tag extensions in custom fields. An on-demand Python helper stores categories, artwork and pending changes in a separate SQLite file. The plugin requires no Stash fork or additional background server.
+
+Keep the Stash database, blobs and SMX registry together when backing up. On Windows, Stash can temporarily lock a recently saved image. If replacement fails, check the tag and review the pending operation after restarting the development instance. See the [development guide](docs/dev-environment.md) for backup, recovery and local development commands.
+
+## Development and testing
+
+The UI uses Svelte 5, strict TypeScript and Vite. The [domain logic](src/core/) runs independently of the UI. [Stash adapters](src/adapters/stash/) handle API access.
+
+After the first local deployment, stop the development server and run the checks from the repository root.
+
+```powershell
+npm.cmd run check
+npm.cmd test
+uv --no-cache run --locked python -m unittest -q
+uv --no-cache run --locked smx-dev test
+uv --no-cache run --locked python -m m4_probe
+```
+
+The browser suite checks the plugin shell and component gallery. The separate M4 probe exercises tag and category writes, restart and backup restoration in a temporary instance with synthetic data.
+
+For more detail, see the [architecture](ARCHITECTURE.md), [category model](docs/categories.md), [UI design system](docs/design-system.md), [acceptance criteria](docs/acceptance.md) and [verification history](docs/progress.md).
