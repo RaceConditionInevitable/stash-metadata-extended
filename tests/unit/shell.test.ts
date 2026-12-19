@@ -27,6 +27,7 @@ test('entry survives navbar replacement and disposes its observer', async () => 
 })
 
 test('one hash listener persists across routes and is removed on unmount', async () => {
+  vi.stubGlobal('ResizeObserver',class { observe(){} unobserve(){} disconnect(){} })
   const add = vi.spyOn(window, 'addEventListener')
   const remove = vi.spyOn(window, 'removeEventListener')
   try {
@@ -48,5 +49,6 @@ test('one hash listener persists across routes and is removed on unmount', async
   } finally {
     history.replaceState(null, '', '/')
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   }
 })

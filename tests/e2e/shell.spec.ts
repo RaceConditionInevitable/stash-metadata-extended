@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(mode?.startsWith('m4-')??false)
+  test.skip(mode?.startsWith('m4')??false)
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -64,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','categories','all-tags'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','categories','all-tags'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()
@@ -97,6 +97,10 @@ test('prefixed plugin assets on a simulated subpath', async ({page}) => {
     await route.fulfill({response: await route.fetch({url:url.href,maxRedirects:0})})
   })
   await page.setViewportSize({width:375,height:812})
+  await page.goto('/lab'+path+'#scenes')
+  await expect(page.getByText(/^\d+ results?$/)).toBeVisible()
+  await page.goto('/lab'+path+'#scenes/999999999')
+  await expect(page.getByText('Scene not found.')).toBeVisible()
   await page.goto('/lab'+path+'#all-tags')
   await expect(page.getByRole('searchbox',{name:'Search All Tags'})).toBeVisible()
   await page.goto('/lab'+path+'#unknown-characters')
@@ -424,3 +428,12 @@ for (const [width,height] of [[1920,1080],[1440,900],[375,812]]) {
     expect(errors).toEqual([])
   })
 }
+
+test('scene browser inherits light scheme',async({page})=>{
+  test.skip(mode!=='playground')
+  await page.goto(path+'#dev/components')
+  await page.getByLabel('Colour scheme').selectOption('light')
+  await page.getByRole('navigation',{name:'SMX'}).getByRole('link',{name:'Scenes',exact:true}).click()
+  await expect(page.getByRole('searchbox',{name:'Search Scenes'})).toHaveCSS('color-scheme','light')
+  await expect(page.getByText(/^\d+ results?$/)).toBeVisible()
+})

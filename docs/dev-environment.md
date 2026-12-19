@@ -181,3 +181,17 @@ Choose a local file or expand Built-in icons while adding or editing a category 
 Only explicit save sends the image. Keep the helper SQLite file and Stash blobs with the stopped data backup. The helper stores immutable PNGs separately from the registry document. Unused images remain until explicit cleanup. When a tag image changes, SMX submits it through tagUpdate and verifies the native bytes. On Windows, Stash v0.32.1 can lock a recently saved blob. If replacement fails, check the tag and pending changes. After restarting the isolated instance, review and resume the operation. Do not recreate the tag.
 
 Open **All Tags → Catalog mappings** to filter by icon name or original path. Search any row by tag name or ID, choose a result, and review the changes. Clear an earlier choice to move it. Paths with identical display names remain distinct. These mappings leave the native image unchanged.
+
+## M4A scene browser and playback
+
+With the development instance running and seeded, open [Scenes](http://127.0.0.1:9998/plugin/smx/assets/index.html#scenes). Under **Filters**, choose **SMX Action** and **SMX Ada**, then apply. Four seeded scenes match. Click a card or press Enter to open details with the native player and file selector. Enable **Inspect on click** beside **Inspector** to open the metadata panel instead. From there, choose **Open details** to play the scene. Use **Return to results** or Back to restore the page and focused card.
+
+The usual seed may lack generated covers. SMX never starts a generation job. The player uses browser-supported direct streams and the current same-origin session. The pinned server streams the primary file only. Selecting a secondary file shows its metadata and removes the player. Changing the primary file in Stash would modify the library and is outside this read-only workflow.
+
+With the release deployed and the instance stopped, run the signed-in journey using the same browser environment as the other checks.
+
+```bash
+uv --no-cache run --locked python -m m4a_probe
+```
+
+The runner verifies the schema, seeds a new temporary lab and merges two synthetic scenes there. It generates native covers, checks stream bytes, restarts with a temporary password and runs the browser tests. The lab is removed after the run. Review the synthetic screenshots in `.dev/run/m4a-review/` and the initial request counts, transfer sizes and timings in the terminal.

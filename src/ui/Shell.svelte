@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveRoute, routes, preview } from "../plugin/routes";
+  import Scenes from "./scenes/Scenes.svelte";
   import Taxonomy from "./taxonomy/Taxonomy.svelte";
   import Theme from "./shared/Theme.svelte";
   import { tick } from "svelte";
@@ -96,6 +97,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
+    {:else if current.id==="scenes"}
+      {#key hash}<Scenes {hash}/>{/key}
     {:else if current.id==="categories" || current.id==="all-tags"}
       <Taxonomy {hash}/>
     {:else}
@@ -103,7 +106,7 @@
         <h1 bind:this={heading} tabindex="-1">{current.title}</h1>
         {#if current.id === "dashboard"}
           <h2>Explore the SMX preview</h2>
-          <p>Choose a section to explore the layout. Browsing and tagging are not yet available in SMX.</p>
+          <p>Choose a section to explore the layout. Browse scenes, categories and tags. Guided tagging is planned.</p>
           <p>Use <b>Classic Stash</b> to open your library or manage your server.</p>
         {:else}
           <h2>Not yet available</h2>

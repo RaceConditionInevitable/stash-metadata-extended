@@ -3,6 +3,10 @@ import { queries } from './generated.ts'
 import type * as G from './generated.ts'
 
 type Variables = {
+  ScenePage: G.ScenePageQueryVariables
+  SceneDetail: G.SceneDetailQueryVariables
+  SceneTags: G.SceneTagsQueryVariables
+  ScenePerformers: G.ScenePerformersQueryVariables
   TaxonomyTags: G.TaxonomyTagsQueryVariables
   Sync: G.SyncQueryVariables
   Links: G.LinksQueryVariables
@@ -24,7 +28,24 @@ type Variables = {
 const id = z.object({ id:z.string() })
 const fields = z.record(z.string(),z.unknown())
 const entity = id.extend({custom_fields:fields})
+const native = z.object({id:z.string().regex(/^[1-9]\d*$/)})
+const named = native.extend({name:z.string()})
+const count = z.int().nonnegative()
+const paths = z.object({screenshot:z.string().nullish()})
+const scene = native.extend({
+  title:z.string().nullish(), date:z.string().nullish(), paths,
+  tags:named.array(), performers:named.array(),
+  files:native.extend({basename:z.string(),duration:z.number().nonnegative(),width:count,height:count}).array()
+})
+const sceneDetail = scene.extend({paths:paths.extend({stream:z.string().nullish()})})
+export type Scene = z.infer<typeof scene>
+export type SceneDetail = z.infer<typeof sceneDetail>
+export type Named = z.infer<typeof named>
 const result = {
+  ScenePage:z.object({findScenes:z.object({count,scenes:scene.array()})}),
+  SceneDetail:z.object({findScene:sceneDetail.nullable()}),
+  SceneTags:z.object({findTags:z.object({count,tags:named.array()})}),
+  ScenePerformers:z.object({findPerformers:z.object({count,performers:named.array()})}),
   TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
     name:z.string(),image_path:z.string().nullable().optional(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
   }).array()})}),

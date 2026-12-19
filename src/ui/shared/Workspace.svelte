@@ -64,5 +64,5 @@
   header { display:flex; gap:8px; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line) }
   header h2:first-child { margin-right:auto }
   aside .switch { margin:8px 0 16px; border:none; color:var(--accent); padding-left:0 }
-  button.scrim { position:fixed; inset:var(--bar) 0 0; width:100%; z-index:3; border:none; background:var(--overlay) }
+  div > button.scrim { position:fixed; inset:var(--bar) 0 0; width:100%; z-index:3; border:none; background:var(--overlay) }
 </style>

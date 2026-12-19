@@ -53,13 +53,13 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 ## M4A Basic scene browser and playback
 
-**Routes and views** — `#scenes` and `#scenes/{sceneId}`. Provide a paginated native scene list with media cards, thumbnails, previews, basic metadata and a detail page with file selection and playback.
+**Routes and views** — `#scenes` and `#scenes/{sceneId}`. Provide a paginated native scene list with media cards, thumbnails, basic metadata and a detail page with file selection and playback.
 
-**Actions** — Search text, filter by native tags and performers, combine or clear filters, sort, change page, preview, open, play, pause, seek and return to results. Use supported pinned API options. Clearly distinguish native flat tags from contextual evidence.
+**Actions** — Search text, filter by native tags and performers, combine or clear filters, sort, change page, open details directly or enable **Inspect on click** for metadata, play, pause, seek and return to results. Use supported pinned API options. Clearly distinguish native flat tags from contextual evidence.
 
 **Persistence** — Read native scene metadata and streams. Keep list state in navigation history. No SMX metadata write or saved-search registry at this gate.
 
-**Playwright** — Combine filters, sort and page across synthetic data. Activate a preview by keyboard, open a result, play and seek, refresh detail and return to the same list. Exercise empty results, missing previews and unavailable streams. Verify browsing alone does not download full videos.
+**Playwright** — Combine filters, sort and page across synthetic data. Verify direct keyboard navigation and optional metadata inspection, open a result, play and seek, refresh detail and return to the same list. Exercise empty results, missing thumbnails and unavailable streams. Verify browsing alone does not download full videos.
 
 ## M5 Scene detail and characters
 
