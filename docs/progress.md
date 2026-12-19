@@ -266,3 +266,14 @@ Next prompt — “Implement M4A only according to ROADMAP.md, docs/design-syste
 ### Public README after M4
 
 Replaced the archive setup and handover instructions in README.md with a public project overview, M4 status, isolated Windows setup, sample workflow, storage notes and test commands. Verified all ten local Markdown links with Test-Path, checked .venv/Scripts/python -m smx_dev --help against the documented commands and ran git diff --check successfully. Documentation only. No runtime tests repeated. M4A remains next.
+
+### 2026-12-19 · Linux x64 compatibility through M4
+
+CachyOS x86_64, uv Python 3.12, local Node 24.18.0 and npm 11.16.0, system FFmpeg and ffprobe n9.1. No global installation. The official https://github.com/stashapp/stash/releases/download/v0.32.1/stash-linux matched the GitHub release SHA-256 `56d5ed536c31e1cebf64c0f1350d80f50bd82a9393b0a63d7d28dcf8630f0842` and reported v0.32.1 (297623e8a).
+
+- Updated smx_dev.py and test_smx_dev.py for native tools, executable permissions, process sessions, loopback binding, temporary directories, lock contention and symlink protection. Updated m1_probe.py, playwright.config.ts and tests/m1/browser.ts for Linux labs and Chromium. Added Linux instructions in README.md and docs/dev-environment.md.
+- Sandbox DNS and socket access failed. Ran downloads and guarded integration with approval. Playwright used its Ubuntu fallback headless shell on CachyOS. Initial mypy errors on Windows attributes were resolved with platform guards. All three live probes initially failed with EAGAIN on synchronous stdin. Changed tests/m1/schema.mjs to consume the JSON stream asynchronously. The pinned schema matched unchanged.
+- Ran `uv --no-cache sync --locked`, `smx-dev setup`, locked `npm ci --ignore-scripts --no-audit --no-fund --cache .dev/tmp/npm` and `node_modules/.bin/playwright install chromium --only-shell`. Local tools on this laptop use `export PATH="$PWD/.dev/node/bin:$PATH" PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"` from the repository root.
+- Passed `npm run check`, `npm test` (109), local `tsc --noEmit` and `tsc -p tsconfig.core.json`, `python -m unittest -q` (11), `python scripts/validate_handover.py`, Ruff check and mypy on the three changed Python files.
+- Passed `smx-dev deploy`, start, status, seed twice with identical mapping hashes, stop and test. Both builds and all four browser modes ran on 127.0.0.1:9998. `python -m m4_probe` passed writes, restart and restore with synthetic data. `python -m m3_probe` passed synchronization and failure recovery.
+- `python -m m1_probe` passed persistence, helper, authentication, image and native ZIP checks. Final `smx-dev status` reported stopped. Windows was not rerun. Next step is review of Linux compatibility only.

@@ -39,7 +39,7 @@ def sandbox(*, probe_helper=True):
         D=lab,
         PID=lab / "run/process.json",
         CFG=lab / "config/config.yml",
-        EXE=lab / "bin/stash-win.exe",
+        EXE=lab / "bin" / dev.EXE.name,
         MAP=lab / "database/fixtures.json",
     ):
         try:
@@ -205,6 +205,7 @@ def main():
                 ],
                 env={
                     **os.environ,
+                    "TMPDIR": temp,
                     "TEMP": temp,
                     "TMP": temp,
                     "SMX_TEST_SECRET": secret,

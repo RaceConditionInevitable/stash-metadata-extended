@@ -30,6 +30,24 @@ Generate small deterministic videos using FFmpeg test patterns or solid colors, 
 
 ## M0B build and E2E
 Vite/Svelte build outputs standard Stash plugin manifest, JS/CSS/assets. Verify exact manifest fields and loader format (single bundle if needed); no external CDN. Test base-path and auth, mounting/unmounting, back navigation, classic Stash remains usable, no duplicated listeners, CSS isolation, asset reload and plugin disable. Playwright browser install requires approval if sandbox demands. Use local screenshots/logs, never screenshots of production. Future compatibility matrix tests each Stash version in separate dev directory or explicitly reset/snapshot with migration plan; never upgrade the only DB irreversibly.
+## Linux x64
+
+Use a fresh Linux checkout on a trusted local filesystem with execution enabled. Keep the Windows and Linux environments separate. Install uv, Node.js 24 with npm, FFmpeg and ffprobe on PATH. The CLI uses Python 3.12 and verifies the official [Stash v0.32.1 Linux x64 binary](https://github.com/stashapp/stash/releases/download/v0.32.1/stash-linux) against the release SHA-256 pinned in `smx_dev.py`. Keep port 9998 free. Run from the repository root.
+
+```bash
+uv --no-cache sync --locked
+uv --no-cache run --locked smx-dev setup
+npm ci --ignore-scripts --no-audit --no-fund --cache .dev/tmp/npm
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+node_modules/.bin/playwright install chromium --only-shell
+uv --no-cache run --locked smx-dev deploy
+uv --no-cache run --locked smx-dev start
+uv --no-cache run --locked smx-dev status
+uv --no-cache run --locked smx-dev seed
+```
+
+Open [SMX Categories](http://127.0.0.1:9998/plugin/smx/assets/index.html#categories). Stop with `uv --no-cache run --locked smx-dev stop` before testing or taking a backup. Use the same CLI and probe commands as on Windows, substituting `npm` for `npm.cmd`. Repeat the export in new shells before browser tests. Linux uses Playwright Chromium. On CachyOS Playwright downloads its Ubuntu fallback build. The CLI requires access to local socket and process information for ownership checks.
+
 ## Running M0A on Windows x64
 
 Use a normal Windows account with a loaded profile, uv, CPython 3.12 and standalone FFmpeg and ffprobe executables on PATH. Use a trusted checkout on a local disk without junctions. Keep .dev private and under exclusive control. Do not copy personal files, plugins or scraper code there. Run from the repository root in PowerShell.

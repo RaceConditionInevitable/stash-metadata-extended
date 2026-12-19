@@ -1,4 +1,4 @@
-"""Disposable Windows Stash lab. No configurable remote endpoint."""
+"""Disposable local Stash lab. No configurable remote endpoint."""
 
 import argparse
 from contextlib import contextmanager
@@ -22,12 +22,24 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 D = ROOT / ".dev"
-EXE = D / "bin/stash-win.exe"
+WINDOWS = sys.platform == "win32"
+EXE = D / "bin" / ("stash-win.exe" if WINDOWS else "stash-linux")
+FFMPEG, FFPROBE = ("ffmpeg.exe", "ffprobe.exe") if WINDOWS else ("ffmpeg", "ffprobe")
+if sys.platform == "win32":
+    CREATE_FLAGS = subprocess.CREATE_NO_WINDOW
+    BIND_OPTION = socket.SO_EXCLUSIVEADDRUSE
+else:
+    CREATE_FLAGS = 0
+    BIND_OPTION = socket.SO_REUSEADDR
 CFG = D / "config/config.yml"
 PID = D / "run/process.json"
 ADDRESS = ("127.0.0.1", 9998)
-URL = "https://github.com/stashapp/stash/releases/download/v0.32.1/stash-win.exe"
-SHA = "18f8d0dfc3a216b857bf79d9da2d37d32ca674784f4012073fc2c6420f4a82f0"
+URL = f"https://github.com/stashapp/stash/releases/download/v0.32.1/{EXE.name}"
+SHA = (
+    "18f8d0dfc3a216b857bf79d9da2d37d32ca674784f4012073fc2c6420f4a82f0"
+    if WINDOWS
+    else "56d5ed536c31e1cebf64c0f1350d80f50bd82a9393b0a63d7d28dcf8630f0842"
+)
 DATA = "config database plugins media generated blobs logs cache metadata scrapers home tmp".split()
 SECRETS = ("jwt_secret_key", "session_store_key")
 
@@ -43,13 +55,16 @@ def inspect_tree(path):
         f"Unsafe path {path}",
     )
     info = path.lstat()
-    require(
-        not info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT, "Reparse point"
-    )
+    if sys.platform == "win32":
+        require(
+            not info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+            "Reparse point",
+        )
     if path.is_dir():
         for child in path.iterdir():
             inspect_tree(child)
     else:
+        require(stat.S_ISREG(info.st_mode), "Expected regular file")
         require(info.st_nlink == 1, "Hard link")
 
 
@@ -64,7 +79,11 @@ def digest(path):
 
 
 def environment():
-    env = {"SystemRoot": os.environ["SystemRoot"], "PATH": str(EXE.parent)}
+    env = {"PATH": str(EXE.parent)}
+    if WINDOWS:
+        env["SystemRoot"] = os.environ["SystemRoot"]
+    else:
+        env["TMPDIR"] = str(D / "tmp")
     for key in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"):
         env[key] = str(D / ("tmp" if key in ("TEMP", "TMP") else "home"))
     env.update(HTTPS_PROXY="http://127.0.0.1:0", HTTP_PROXY="http://127.0.0.1:0")
@@ -76,7 +95,7 @@ def run(*args):
         args,
         cwd=D,
         env=environment(),
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=CREATE_FLAGS,
         text=True,
     )
 
@@ -91,8 +110,8 @@ def config():
         plugins_path="plugins",
         scrapers_path="scrapers",
         backup_directory_path="database",
-        ffmpeg_path="bin/ffmpeg.exe",
-        ffprobe_path="bin/ffprobe.exe",
+        ffmpeg_path=f"bin/{FFMPEG}",
+        ffprobe_path=f"bin/{FFPROBE}",
     )
     return {
         **{k: str(D / v) for k, v in paths.items()},
@@ -129,8 +148,10 @@ def setup():
         require(digest(temp) == SHA, "Bad download")
         temp.replace(EXE)
     require(digest(EXE) == SHA, "Wrong Stash digest")
+    if not WINDOWS:
+        EXE.chmod(0o700)
     print(run(EXE, "--version"))
-    for name in ("ffmpeg.exe", "ffprobe.exe"):
+    for name in (FFMPEG, FFPROBE):
         target = EXE.parent / name
         if not target.exists():
             source = shutil.which(name)
@@ -142,12 +163,14 @@ def setup():
             source and digest(Path(source)) == digest(target),
             "FFmpeg installation changed",
         )
+        if not WINDOWS:
+            target.chmod(0o700)
         print(run(target, "-version").splitlines()[0])
     (D / "bin/tools.json").write_text(json.dumps(tool_hashes()))
 
 
 def tool_hashes():
-    return {name: digest(EXE.parent / name) for name in ("ffmpeg.exe", "ffprobe.exe")}
+    return {name: digest(EXE.parent / name) for name in (FFMPEG, FFPROBE)}
 
 
 def verify_tools():
@@ -171,7 +194,7 @@ def free():
         if (proc.info["name"] or "").lower() == EXE.name:
             require(Path(proc.exe()) != EXE, "Untracked dev executable")
     with socket.socket() as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        sock.setsockopt(socket.SOL_SOCKET, BIND_OPTION, 1)
         sock.bind(ADDRESS)
 
 
@@ -215,9 +238,9 @@ def check_plugins():
 
 
 def npm(script, **extra):
-    executable = shutil.which("npm.cmd")
+    executable = shutil.which("npm.cmd" if WINDOWS else "npm")
     if not executable:
-        raise RuntimeError("npm.cmd missing")
+        raise RuntimeError("npm missing")
     temp = str(D / "tmp")
     subprocess.run(
         [executable, "run", script],
@@ -225,6 +248,7 @@ def npm(script, **extra):
         check=True,
         env={
             **{k: v for k, v in os.environ.items() if not k.startswith("STASH_")},
+            "TMPDIR": temp,
             "TEMP": temp,
             "TMP": temp,
             "npm_config_cache": str(D / "tmp/npm"),
@@ -293,12 +317,17 @@ def sources():
 
 @contextmanager
 def locked():
-    import msvcrt
-
     owned()
     with (D / "lock").open("a+b") as lock:
-        lock.seek(0)
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        if sys.platform == "win32":
+            import msvcrt
+
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
 
 
@@ -409,7 +438,8 @@ def start(*, disabled=False, password_hash=""):
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=out,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=CREATE_FLAGS,
+            start_new_session=not WINDOWS,
         )
     try:
         PID.write_text(
@@ -526,7 +556,7 @@ def videos():
         if not target.exists() or not MAP.exists():
             temp = D / "tmp" / target.name
             run(
-                EXE.parent / "ffmpeg.exe",
+                EXE.parent / FFMPEG,
                 "-nostdin",
                 "-loglevel",
                 "error",
@@ -719,11 +749,12 @@ def main():
     args = parser.parse_args()
     try:
         require(
-            sys.platform == "win32" and platform.machine() == "AMD64",
-            "Windows x64 only",
+            (WINDOWS and platform.machine() == "AMD64")
+            or (sys.platform == "linux" and platform.machine() == "x86_64"),
+            "Windows or Linux x64 only",
         )
         if args.command == "setup" and not D.exists():
-            D.mkdir()
+            D.mkdir(mode=0o700)
             (D / "owner").write_text(str(ROOT))
         if args.command == "watch":
             return watch()

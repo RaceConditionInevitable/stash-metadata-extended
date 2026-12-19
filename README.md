@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M4 complete.** Categories and tags are ready to try with synthetic data on Windows x64 using Stash v0.32.1. Scene browsing and playback in SMX are next. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
+**Development preview · M4 complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. Scene browsing and playback in SMX are next. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
 
 > Use the isolated development instance only. SMX writes native tag data and images. Installation against a personal or production library has not been validated.
 
@@ -16,7 +16,9 @@ SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV co
 
 ## Run locally
 
-The tested setup uses Windows x64, PowerShell, [uv](https://docs.astral.sh/uv/), Python 3.12, Node.js 24 with npm, and standalone `ffmpeg.exe` and `ffprobe.exe` on your PATH. Browser tests also require Microsoft Edge.
+For Linux x64, follow the [Linux setup](docs/dev-environment.md#linux-x64) and use `npm` wherever the Windows commands below use `npm.cmd`.
+
+On Windows x64, the tested setup uses PowerShell, [uv](https://docs.astral.sh/uv/), Python 3.12, Node.js 24 with npm, and standalone `ffmpeg.exe` and `ffprobe.exe` on your PATH. Browser tests also require Microsoft Edge.
 
 Use a fresh checkout on a trusted local machine with port `9998` free. Run these commands from the repository root.
 

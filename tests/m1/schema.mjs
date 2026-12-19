@@ -1,3 +1,4 @@
+import { json } from 'node:stream/consumers'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { buildClientSchema, getIntrospectionQuery, parse, print, printSchema, validate } from 'graphql'
@@ -10,7 +11,7 @@ if (process.argv[2] === 'query') {
   process.exit()
 }
 const dir = 'src/adapters/stash/'
-const schema = buildClientSchema(JSON.parse(readFileSync(0,'utf8')))
+const schema = buildClientSchema(await json(process.stdin))
 const fingerprint = createHash('sha256').update(printSchema(schema)).digest('hex')
 const document = parse(readFileSync(dir+'probe.graphql', 'utf8'))
 const errors = validate(schema, document)

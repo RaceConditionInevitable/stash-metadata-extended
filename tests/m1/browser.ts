@@ -17,7 +17,7 @@ assert.equal((await readFile(join(lab,'m1-only'))).length,0)
 const secret = process.env.SMX_TEST_SECRET
 assert(secret)
 delete process.env.SMX_TEST_SECRET
-const browser = await chromium.launch({channel:'msedge',args:['--disable-background-networking','--no-proxy-server']})
+const browser = await chromium.launch({channel: process.platform === 'win32' ? 'msedge' : undefined,args:['--disable-background-networking','--no-proxy-server']})
 try {
   const page = await browser.newPage({serviceWorkers:'block'})
   page.setDefaultTimeout(10000)

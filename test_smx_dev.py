@@ -1,9 +1,9 @@
 """Run after setup with the dev instance stopped."""
 
-import _winapi
 import json
 import os
 import socket
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -82,12 +82,24 @@ class Guards(unittest.TestCase):
 
     def test_junction(self):
         link = self.dev / "media"
-        _winapi.CreateJunction(str(self.root), str(link))
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(self.root), str(link))
+        else:
+            link.symlink_to(self.root, target_is_directory=True)
         try:
             with self.assertRaises(RuntimeError):
                 lab.reset("RESET-SMX")
         finally:
-            link.rmdir()
+            if sys.platform == "win32":
+                link.rmdir()
+            else:
+                link.unlink()
+
+    def test_lock_contention(self):
+        with lab.locked(), self.assertRaises(OSError), lab.locked():
+            self.fail("Second lock acquired")
 
     def test_traversal(self):
         with self.assertRaises(RuntimeError):
