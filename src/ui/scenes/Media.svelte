@@ -1,6 +1,6 @@
 <script lang="ts">
   import Notice from '../shared/Notice.svelte'
-  let {src,poster}:{src?:string,poster?:string}=$props()
+  let {src,poster,video=$bindable()}:{video?:HTMLVideoElement,src?:string,poster?:string}=$props()
   let failed=$state(false)
   function release(node:HTMLVideoElement) {
     return {destroy(){
@@ -15,7 +15,7 @@
     retry={src?()=>failed=false:undefined}/>
 {:else}
     <!-- svelte-ignore a11y_media_has_caption (Native library files may have no caption track.) -->
-    <video use:release {src} {poster} aria-label="Scene player" controls playsinline
+    <video bind:this={video} use:release {src} {poster} aria-label="Scene player" controls playsinline
       preload="none" onerror={()=>failed=true}></video>
 {/if}
 <style>

@@ -2,13 +2,14 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M4 complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. M4A scene browsing and primary-file playback are available for review. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
+**Development preview · M4A complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. M5 scene editing and local characters are available for review. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
 
-> Use the isolated development instance only. SMX writes native tag data and images. Installation against a personal or production library has not been validated.
+> Use the isolated development instance only. SMX writes native scene and tag data, performer links and images. Installation against a personal or production library has not been validated.
 
 ## What you can do today
 
 - **Browse scenes.** Search native metadata, combine tags and performers, and open a result directly in the player. Enable **Inspect on click** to review metadata first. Stash v0.32.1 streams only the primary file. [See the playback limits](docs/dev-environment.md#m4a-scene-browser-and-playback).
+- **Edit a scene.** Choose **Edit scene** to update native details or add local characters, appearances and frame references. Identify a character by linking an existing performer. Review all changes before saving. Keep one editing tab per scene.
 - **Organize tags visually.** Create branches for related categories and leaves for tags. A tag can appear in several leaves while keeping one primary home. Counts include each tag only once per subtree.
 - **Manage native Stash tags.** Search and filter All Tags, create or edit individual tags, and classify uncategorized tags in bulk. Reorganizing categories preserves native genre parents.
 - **Choose artwork.** Upload a local image or pick a built-in icon. Saving tag artwork updates Classic Stash too. Category artwork stays in SMX.
@@ -68,6 +69,7 @@ uv --no-cache run --locked python -m unittest -q
 uv --no-cache run --locked smx-dev test
 uv --no-cache run --locked python -m m4_probe
 uv --no-cache run --locked python -m m4a_probe
+uv --no-cache run --locked python -m m5_probe
 ```
 
 The browser suite checks the plugin shell and component gallery. The separate M4 probe exercises tag and category writes, restart and backup restoration in a temporary instance with synthetic data.

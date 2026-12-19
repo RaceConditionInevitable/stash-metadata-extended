@@ -1,3 +1,4 @@
+import type {Metadata} from './sceneEdit.ts'
 import { z } from 'zod'
 import { contextSchema, type Scene } from './model.ts'
 import { validateDomain } from './validate.ts'
@@ -9,7 +10,7 @@ export const catalogSchema = z.strictObject({
 })
 export type Catalog = z.infer<typeof catalogSchema>
 export type Snapshot = Catalog & {
-  tags:string[], performers:string[], field:unknown, stamp:string, unrelated:string
+  native?:Metadata, tags:string[], performers:string[], field:unknown, stamp:string, unrelated:string
 }
 type Owner = NonNullable<NonNullable<Scene['lastProjection']>['owners']>[number]
 type Link = Pick<Owner,'kind'|'nativeId'>
@@ -18,14 +19,16 @@ export const sorted = (ids:string[]) => [...new Set(ids)].sort()
 export const same = (a:unknown,b:unknown) => JSON.stringify(a) === JSON.stringify(b)
 const matches = (a:Link,b:Link) => a.kind === b.kind && a.nativeId === b.nativeId
 
-export function openScene(state:Snapshot):Scene {
+export function openScene(state:Snapshot,historicalPerformers:string[]=[]):Scene {
   const {sceneId,fileId,instanceId} = state.context
   if (state.field !== undefined && typeof state.field !== 'string') throw Error('Invalid scene field')
   const raw = state.field === undefined ? {
     schema_version:1, revision:0, instanceId, sceneId, fileId, characters:[], appearances:[],
     assignments:[], songUsages:[], externalNativeTagKeys:[], reviewStates:[]
   } : JSON.parse(state.field)
-  const result = validateDomain(raw,state.context)
+  // A removed performer can occur in the before-image only. Drafts must pass the live context.
+  const result = validateDomain(raw,{...state.context,
+    performerIds:sorted([...state.context.performerIds,...historicalPerformers])})
   if (!result.ok) throw Error(JSON.stringify(result.issues))
   return result.scene
 }
@@ -134,10 +137,11 @@ export function planSave(base:Snapshot, current:Snapshot, draft:Scene, decisions
     ambiguous:undefined,edits:undefined
   })
   try {
-    const previous = openScene(current)
+    const historical=decisions.filter(d=>d.kind==='performer' && d.action==='accept-removal').map(d=>d.nativeId)
+    const previous = openScene(current,historical)
     const result = validateDomain(draft,current.context)
     if (!result.ok) return blocked(result.issues.map(i => JSON.stringify(i)))
-    const edits = compareEdits(openScene(base),previous,result.scene)
+    const edits = compareEdits(openScene(base,historical),previous,result.scene)
     const {projection,ambiguous,conflicts} = reconcile(current,previous,result.scene,decisions)
     if (!same(base,current)) conflicts.push('Stale snapshot')
     if (draft.revision !== previous.revision || !same(draft.lastProjection,previous.lastProjection))

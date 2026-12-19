@@ -45,7 +45,7 @@ query Job($input: FindJobInput!) {
 }
 query Sync($scene: ID!) {
   findScene(id: $scene) {
-    id updated_at title custom_fields files { id duration } tags { id } performers { id }
+    id updated_at title date details director code rating100 organized custom_fields files { id duration } tags { id } performers { id }
   }
 }
 query Links($tags: [ID!]!, $people: [ID!]!) {
@@ -70,8 +70,9 @@ query ScenePage($filter: FindFilterType!, $criteria: SceneFilterType!) {
 }
 query SceneDetail($id: ID!) {
   findScene(id: $id) {
-    id title date files { id basename duration width height }
-    tags { id name } performers { id name }
+    id updated_at title date details director code rating100 organized custom_fields
+    files { id basename duration width height }
+    tags { id name } performers { id name image_path }
     paths { screenshot stream }
   }
 }
@@ -79,5 +80,8 @@ query SceneTags($filter: FindFilterType!) {
   findTags(filter: $filter) { count tags { id name } }
 }
 query ScenePerformers($filter: FindFilterType!) {
-  findPerformers(filter: $filter) { count performers { id name } }
+  findPerformers(filter: $filter) { count performers { id name image_path } }
+}
+query ScenePerformer($id: ID!) {
+  findPerformer(id: $id) { id name image_path }
 }

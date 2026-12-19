@@ -6,6 +6,8 @@
   import { tick } from "svelte";
 
 
+  let editingScene=false
+  let sceneEntry:unknown
   let hash = $state(window.location.hash);
   let current = $derived(resolveRoute(hash));
   let heading = $state<HTMLHeadingElement>();
@@ -40,6 +42,13 @@
     }
   }
   async function navigate() {
+    if(editingScene && window.location.hash!==hash) {
+      if(!window.confirm('Discard unsaved scene edits?')) {
+        history.pushState(sceneEntry,'',hash)
+        return
+      }
+      editingScene=false
+    }
     drawer=false
     hash = window.location.hash;
     if (preview && hash.startsWith("#"+preview.id+"/")) example="Components"
@@ -49,7 +58,7 @@
 </script>
 
 <svelte:head><title>{current.title} · SMX</title></svelte:head>
-<svelte:window bind:innerWidth={width} onhashchange={navigate} onkeydown={e=>{
+<svelte:window bind:innerWidth={width} onbeforeunload={e=>{if(editingScene) e.preventDefault()}} onhashchange={navigate} onkeydown={e=>{
   if (compact && drawer && e.key==='Escape') void toggleNav()
 }} />
 
@@ -98,7 +107,7 @@
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
     {:else if current.id==="scenes"}
-      {#key hash}<Scenes {hash}/>{/key}
+      {#key hash}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="categories" || current.id==="all-tags"}
       <Taxonomy {hash}/>
     {:else}

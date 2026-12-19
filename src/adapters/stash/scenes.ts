@@ -29,6 +29,12 @@ export function sceneReader(signal:AbortSignal) {
       if(findScene && findScene.id!==id) throw Error('Unexpected scene')
       return findScene
     },
+    async performer(id:string) {
+      await ready
+      const {findPerformer}=await read('ScenePerformer',{id})
+      if(findPerformer && findPerformer.id!==id) throw Error('Unexpected performer')
+      return findPerformer
+    },
     async choices(kind:keyof Filters,q:string,page:number) {
       await ready
       const filter={q:q.trim()||undefined,sort:'name',page,per_page:12}

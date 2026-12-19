@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(mode?.startsWith('m4')??false)
+  test.skip(mode?.startsWith('m4') || mode?.startsWith('m5-') || false)
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -436,4 +436,10 @@ test('scene browser inherits light scheme',async({page})=>{
   await page.getByRole('navigation',{name:'SMX'}).getByRole('link',{name:'Scenes',exact:true}).click()
   await expect(page.getByRole('searchbox',{name:'Search Scenes'})).toHaveCSS('color-scheme','light')
   await expect(page.getByText(/^\d+ results?$/)).toBeVisible()
+  const card=page.getByRole('main').locator('article button.item').first()
+  if(await card.count()) {
+    await card.press('Enter')
+    await expect(page.getByRole('button',{name:'Edit scene'})).toHaveCSS('color-scheme','light')
+    await expect(page.getByRole('button',{name:'Relationships'})).toBeDisabled()
+  }
 })

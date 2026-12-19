@@ -5,10 +5,11 @@
   import Breadcrumbs from '../shared/Breadcrumbs.svelte'
   import Notice from '../shared/Notice.svelte'
   import Media from './Media.svelte'
-  import Metadata from './Metadata.svelte'
-  let {id}:{id:string|null}=$props()
+  import Editor from './Editor.svelte'
+  let {id,guard}:{id:string|null,guard:(value:boolean)=>void}=$props()
   let row=$state<SceneDetail|null>(), error=$state(''), retry=$state(0), selected=$state('')
   const fromResults=$derived(!!id && history.state?.smxDetail===id)
+  let video=$state<HTMLVideoElement>(),editing=$state(false)
   let heading:HTMLHeadingElement
   onMount(()=>{heading.focus(); window.scrollTo(0,0)})
   $effect(()=>{
@@ -44,20 +45,19 @@
         {:else if file.id!==row.files[0].id}
           <Notice kind="missing" message="Stash v0.32.1 only streams the primary file. Select it to play this scene."/>
         {:else}
-          <Media src={media(row.id,'stream',row.paths.stream)} poster={media(row.id,'screenshot',row.paths.screenshot)}/>
+          <Media bind:video src={media(row.id,'stream',row.paths.stream)} poster={media(row.id,'screenshot',row.paths.screenshot)}/>
         {/if}
-      </div>
-      <div>
         {#if file}
           <label>Video file
-            <select bind:value={selected}>
+            <select disabled={editing} bind:value={selected}>
               {#each row.files as f,i}<option value={f.id}>{f.basename} {i===0?'(primary)':''}</option>{/each}
             </select>
           </label>
           <small>{file.width} × {file.height} · {file.duration.toFixed(1)} seconds</small>
         {/if}
-        <Metadata {row}/>
       </div>
+      <Editor {row} primary={!!file && file.id===row.files[0]?.id} {video}
+        update={value=>row=value} guard={value=>{editing=value;guard(value)}}/>
     </div>
   {/if}
   {#if fromResults}
@@ -66,9 +66,11 @@
 </section>
 <style>
   section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:start}
-  .detail {width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,22%);gap:16px}
+  .detail {width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,34%);gap:16px}
+  .detail>div {min-width:0;position:sticky;top:calc(var(--bar) + 8px);align-self:start}
+  label {display:block;margin-top:8px}
   select {width:100%;margin:4px 0;display:block}
   small {color:var(--sub)}
   a {color:var(--accent)}
-  @media(max-width:900px){.detail {grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:900px){.detail>div{position:static}.detail {grid-template-columns:minmax(0,1fr)}}
 </style>

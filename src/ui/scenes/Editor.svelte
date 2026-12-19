@@ -1,0 +1,235 @@
+<script lang="ts">
+  import {onDestroy,tick} from 'svelte'
+  import type {SceneDetail,Named} from '../../adapters/stash/probe'
+  import {beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
+  import {sceneReader} from '../../adapters/stash/scenes'
+  import type {Upload} from '../../adapters/stash/artwork'
+  import {metadataSchema} from '../../core/sceneEdit'
+  import {paths} from '../taxonomy/catalog'
+  import Notice from '../shared/Notice.svelte'
+  import Field from '../shared/Field.svelte'
+  import Review from '../shared/Review.svelte'
+  import Confirm from '../shared/Confirm.svelte'
+  import Metadata from './Metadata.svelte'
+  import Card from '../shared/Card.svelte'
+  import Characters from './Characters.svelte'
+
+  let {row,video,primary,update,guard}:{row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
+    update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
+  let session=$state<EditSession>(),proposal=$state<SceneReview>()
+  let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
+  let characters=$state<Characters>()
+  let restore=$state<string[]>([]),deleted=$state<string[]>([])
+  let panel=$state<'Overview'|'Characters'>('Overview')
+  let busy=$state(false),error=$state(''),success=$state(false)
+  let cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
+  const controller=new AbortController()
+  onDestroy(()=>controller.abort())
+  const stored=$derived.by(()=>{
+    try {return sceneDocument(row)} catch {return undefined}
+  })
+  const document=$derived(session?.draft??stored)
+  const missing=$derived(stored?.characters.filter(c=>c.performerId &&
+    !row.performers.some(p=>p.id===c.performerId) && !restore.includes(c.performerId) &&
+    document?.characters.some(d=>d.id===c.id && d.performerId===c.performerId))??[])
+  const statusSummary=$derived(['answered','reviewed-unknown','not-applicable','unreviewed'].map(status=>{
+    const n=document?.reviewStates.filter(r=>r.status===status).length??0
+    return n?n+' '+status.replaceAll('-',' '):''
+  }).filter(Boolean).join(' · '))
+  const counts=$derived(document?.characters.length??0)
+  function reset(){
+    session=undefined
+    proposal=undefined
+    error=''
+    uploads=[]
+    people=[]
+    restore=[]
+    deleted=[]
+    guard(false)
+  }
+  async function run(action:()=>Promise<void>){
+    busy=true
+    error=''
+    success=false
+    try {await action()}
+    catch(e) {
+      error=e instanceof Error && e.name!=='ZodError'?e.message:'Invalid data. Check your fields and the scene version.'
+    } finally {busy=false}
+  }
+  async function startEdit(){
+    if(session) return
+    const next=await beginEdit(row,paths,controller.signal)
+    if(controller.signal.aborted) return
+    people=$state.snapshot(row.performers)
+    session=next
+    guard(true)
+  }
+  function characterAction(action:(view:Characters)=>void){
+    return run(async()=>{
+      await startEdit()
+      panel='Characters'
+      await tick()
+      if(characters) action(characters)
+    })
+  }
+  function relink(id:string){
+    return run(async()=>{
+      const person=await sceneReader(controller.signal).performer(id)
+      if(!person) {
+        deleted.push(id)
+        return
+      }
+      await startEdit()
+      if(!people.some(p=>p.id===id)) people.push(person)
+      restore.push(id)
+    })
+  }
+  function review(){
+    return run(async()=>{
+      if(!session) return
+      const valid=metadataSchema.safeParse(session.metadata)
+      if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
+      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore))
+      await tick()
+      reviewHeading?.focus()
+    })
+  }
+  function save(){
+    return run(async()=>{
+      const reviewed=proposal
+      proposal=undefined
+      if(!reviewed) return
+      await reviewed.save()
+      const current=await sceneReader(controller.signal).detail(row.id).catch(()=>null)
+      if(!current) throw Error('Scene saved but no longer available. Reload before editing.')
+      reset()
+      update(current)
+      success=true
+    })
+  }
+</script>
+
+<div class="editor">
+  {#if error}<Notice kind="error" message={error}/>{/if}
+  {#if success}<Notice kind="success" message="Scene saved and verified."/>{/if}
+  {#if busy}<Notice kind="loading" message="Working…"/>{/if}
+  <fieldset disabled={busy}>
+    {#if proposal}
+      <h2 tabindex="-1" bind:this={reviewHeading}>Review scene changes</h2>
+      <Review changes={proposal.changes}/>
+      <p>Native tags retained · {proposal.tags.retain.map(id=>row.tags.find(t=>t.id===id)?.name??id).join(', ')||'None'}</p>
+      <p>Performers retained · {proposal.performers.retain.map(id=>row.performers.find(p=>p.id===id)?.name??id).join(', ')||'None'}</p>
+      {#each proposal.performers.add as id}
+        <p>Link performer · {people.find(p=>p.id===id)?.name} (#{id})</p>
+      {/each}
+      {#if proposal.initialize}<p>Initialize the SMX instance registry for this library.</p>{/if}
+      {#if proposal.frames}<p>Store {proposal.frames} new frame references. The scene thumbnail stays unchanged.</p>{/if}
+      <p>Keep this scene open in only one editing tab. Stash cannot lock out concurrent edits.</p>
+      <div class="actions">
+        <button onclick={()=>proposal=undefined}>Back to editing</button>
+        <button data-primary onclick={save}>Save changes</button>
+      </div>
+    {:else}
+      <div class="actions">
+        <button aria-pressed={panel==='Overview'} onclick={()=>panel='Overview'}>Overview</button>
+        <button aria-pressed={panel==='Characters'} onclick={()=>panel='Characters'}>Characters ({counts})</button>
+        {#if !session}
+          <button data-primary disabled={!primary || stored===undefined} onclick={()=>run(startEdit)}>Edit scene</button>
+        {/if}
+      </div>
+      {#if stored===undefined}
+        <Notice kind="error" message="Unsupported scene document or file mismatch. Editing is disabled."/>
+      {/if}
+      {#each missing as character (character.id)}
+        {@const id=character.performerId!}
+        <section class="repair" aria-label={'Repair '+character.label}>
+          <Notice kind="missing" message={deleted.includes(id)?
+            'Performer #'+id+' for '+character.label+' no longer exists. Choose another performer or remove the character.':
+            'Missing performer link for '+character.label+' (#'+id+').'}/>
+          <div class="actions">
+            {#if !deleted.includes(id)}
+              <button disabled={!primary} onclick={()=>relink(id)}>Re-link performer</button>
+            {/if}
+            <button disabled={!primary} onclick={()=>characterAction(view=>view.identify(character.id))}>Choose replacement</button>
+            <button disabled={!primary} onclick={()=>characterAction(view=>view.ask('character',character.id))}>Remove character</button>
+          </div>
+        </section>
+      {/each}
+      {#each restore as id}
+        {#if document?.characters.some(c=>c.performerId===id)}
+          <p>Re-link staged · {people.find(p=>p.id===id)?.name} (#{id})</p>
+        {/if}
+      {/each}
+      <small>Revision {document?.revision??0} · {statusSummary||'Not reviewed'}</small>
+      {#if session}
+        <div class="actions">
+          <button onclick={()=>cancel.show()}>Cancel edits</button>
+          <button data-primary onclick={review}>Review changes</button>
+          <small>Unsaved draft</small>
+        </div>
+      {/if}
+      {#if panel==='Overview'}
+        {#if session}
+          <Field label="Title" bind:value={session.metadata.title}/>
+          <div class="pair">
+            <label>Date<input type="date" value={session.metadata.date??''}
+              oninput={e=>session!.metadata.date=e.currentTarget.value||null}/></label>
+            <label>Rating (1–100)<input type="number" min="1" max="100" value={session.metadata.rating100??''}
+              oninput={e=>session!.metadata.rating100=e.currentTarget.value?e.currentTarget.valueAsNumber:null}/></label>
+            <div><Field label="Director" bind:value={session.metadata.director}/></div>
+            <div><Field label="Code" bind:value={session.metadata.code}/></div>
+          </div>
+          <label>Description<textarea rows="4" bind:value={session.metadata.details}></textarea></label>
+          <label><input type="checkbox" bind:checked={session.metadata.organized}/> Organized</label>
+        {:else}
+          <p>{row.organized?'Organized':'Not organized'} · {row.rating100===null?'Unrated':row.rating100+'/100'}</p>
+          {#if row.director}<p>Director · {row.director}</p>{/if}
+          {#if row.code}<p>Code · {row.code}</p>{/if}
+          {#if row.details}<p>{row.details}</p>{/if}
+        {/if}
+        <Metadata {row}>
+          {#snippet performers()}
+            {#each row.performers as person (person.id)}
+              {@const linked=document?.characters.filter(c=>c.performerId===person.id)??[]}
+              <div class="performer">
+                <Card variant="character" list title={person.name} image={portrait(person)}
+                  meta={'#'+person.id+' · '+(linked.map(c=>c.label).join(', ')||'No local character')}/>
+                {#if !linked.length && stored!==undefined}
+                  <button disabled={!primary} aria-label={'Add '+person.name+' as character'}
+                    onclick={()=>characterAction(view=>view.create(person))}>Add as character</button>
+                {/if}
+              </div>
+            {:else}<p>None listed</p>{/each}
+          {/snippet}
+        </Metadata>
+      {:else if session}
+        <Characters bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
+      {:else if stored}
+        <Characters doc={stored} people={row.performers} {uploads} editing={false} {video} working={()=>{}}/>
+      {:else if stored===null}
+        <p>No local characters yet. Choose Edit scene to add one.</p>
+      {/if}
+    {/if}
+  </fieldset>
+  <div class="actions future" aria-label="Planned panels">
+    <button disabled>Contextual metadata</button><button disabled>Relationships</button><button disabled>Soundtrack</button>
+  </div>
+</div>
+<Confirm bind:this={cancel} title="Discard scene edits?" action="Discard edits" confirm={reset}>
+  <p>Discard all unsaved changes and captured frames for this scene?</p>
+</Confirm>
+<style>
+  .editor,fieldset {min-width:0}
+  fieldset {margin:0;padding:0;border:0}
+  .actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+  .performer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .performer :global(article) {flex:1 1 165px}
+  .repair {margin:8px 0}
+  .future {border-top:1px solid var(--line);padding-top:12px}
+  .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media(max-width:410px) {.pair {grid-template-columns:minmax(0,1fr)}}
+  small {color:var(--sub)}
+  label {display:block;margin:6px 0}
+  textarea,input:not([type=checkbox]) {display:block;width:100%;margin-top:5px}
+  p {white-space:pre-wrap;margin:8px 0}
+</style>

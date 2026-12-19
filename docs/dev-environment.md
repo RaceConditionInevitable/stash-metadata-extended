@@ -195,3 +195,15 @@ uv --no-cache run --locked python -m m4a_probe
 ```
 
 The runner verifies the schema, seeds a new temporary lab and merges two synthetic scenes there. It generates native covers, checks stream bytes, restarts with a temporary password and runs the browser tests. The lab is removed after the run. Review the synthetic screenshots in `.dev/run/m4a-review/` and the initial request counts, transfer sizes and timings in the terminal.
+
+## M5 scene editing and local characters
+
+Open a scene and select the primary file. **Edit scene** starts one draft across **Overview** and **Characters**. Use only one editing tab per scene. Edit the native fields, then switch panels without reloading the player. **Add unknown** creates a local character with one default appearance. **Add from performer** creates a distinct local identity linked to an existing performer. **Identify** links an existing character without replacing its appearances. Use **Add appearance** for another variant of that same person.
+
+Intervals use seconds on the primary file. Start is inclusive and end is exclusive. Ranges for one appearance cannot overlap. Pause on a frame and choose **Capture frame** under the intended character or appearance. Check the draft image before saving. **Add timestamp** records the current position or a typed value. If storage fails, choose **Keep timestamp only** to keep the position without the image.
+
+**Review changes** shows the proposed edits and the native links that will be kept or added. **Back to editing** retains the draft. **Cancel edits** asks before discarding it. **Save changes** checks the current state again and verifies the result. If another client edited the scene, compare changes before reloading. An unresolved save may have reached Stash. Never blindly repeat it. Unsupported scene documents block editing. Resolve missing performer links before saving. A removal with assignment or review dependencies is blocked. Removing a local character keeps existing native associations.
+
+**Overview** shows a portrait card for each native scene performer. Use **Add as character** on a performer without a local character to stage one with a default appearance. No character is created automatically. For a character whose scene link was removed in Classic Stash, **Re-link performer** checks the original performer ID. If the performer record was deleted, use **Choose replacement** to preserve the local identity or **Remove character** to review removing it and its appearances. Dependencies can block removal. All fixes require review and save.
+
+For the M5 checks, use the same local setup and browser environment as M4A. Stop the development instance and deploy the release. Run `uv --no-cache run --locked python -m m5_probe`. It creates a separate marked lab, including an explicit synthetic tag mapping and a test performer image. It exercises writes, image failures, restart, concurrent edits, a deleted fixture performer and stopped backup restoration. Review the synthetic screenshots in `.dev/run/m5-review/`. No edits to the usual development library are needed.

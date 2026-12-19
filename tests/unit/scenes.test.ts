@@ -66,7 +66,8 @@ test('detail retries an HTTP error and distinguishes an empty file list',async()
   vi.stubGlobal('fetch',vi.fn(async (_url,init)=>{
     if(JSON.parse(init.body).query.startsWith('query Version')) return ok(version)
     if(!tries++) return new Response(null,{status:500})
-    return ok({findScene:{id:'3',paths:{},files:[],tags:[],performers:[]}})
+    return ok({findScene:{id:'3',title:'',details:'',director:'',code:'',date:null,rating100:null,
+      organized:false,updated_at:'now',custom_fields:{},paths:{},files:[],tags:[],performers:[]}})
   }))
   const view=render(Scenes,{hash:'#scenes/3'})
   await view.findByText('Could not load scene.')

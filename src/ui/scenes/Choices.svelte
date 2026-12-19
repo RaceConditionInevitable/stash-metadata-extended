@@ -3,7 +3,7 @@
   import type {Named} from '../../adapters/stash/probe'
   import TagChip from '../shared/TagChip.svelte'
   import Notice from '../shared/Notice.svelte'
-  let {kind,selected=$bindable()}:{kind:keyof Filters,selected:Named[]}=$props()
+  let {kind,selected=$bindable([]),pick}:{kind:keyof Filters,selected?:Named[],pick?:(item:Named)=>void}=$props()
   const label=$derived(kind==='tags'?'Native tags':'Performers')
   let search=$state(''), page=$state(1), retry=$state(0)
   let result=$state<{count:number,rows:Named[]}>(), failed=$state(false)
@@ -30,7 +30,11 @@
   {:else if result}
     {#each result.rows as item (item.id)}
       {@const pressed=selected.some(x=>x.id===item.id)}
+      {#if pick}
+        <button onclick={()=>pick(item)}>{item.name} · #{item.id}</button>
+      {:else}
       <TagChip label={item.name} {pressed} toggle={()=>selected=pressed?selected.filter(x=>x.id!==item.id):[...selected,item]}/>
+      {/if}
     {:else}<span>No matches</span>{/each}
     {#if page>1 || result.count>12}
       <div>

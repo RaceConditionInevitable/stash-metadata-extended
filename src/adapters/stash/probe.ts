@@ -1,3 +1,4 @@
+import {metadataSchema} from '../../core/sceneEdit.ts'
 import { z } from 'zod'
 import { queries } from './generated.ts'
 import type * as G from './generated.ts'
@@ -6,6 +7,7 @@ type Variables = {
   ScenePage: G.ScenePageQueryVariables
   SceneDetail: G.SceneDetailQueryVariables
   SceneTags: G.SceneTagsQueryVariables
+  ScenePerformer: G.ScenePerformerQueryVariables
   ScenePerformers: G.ScenePerformersQueryVariables
   TaxonomyTags: G.TaxonomyTagsQueryVariables
   Sync: G.SyncQueryVariables
@@ -29,7 +31,7 @@ const id = z.object({ id:z.string() })
 const fields = z.record(z.string(),z.unknown())
 const entity = id.extend({custom_fields:fields})
 const native = z.object({id:z.string().regex(/^[1-9]\d*$/)})
-const named = native.extend({name:z.string()})
+const named = native.extend({name:z.string(),image_path:z.string().nullish()})
 const count = z.int().nonnegative()
 const paths = z.object({screenshot:z.string().nullish()})
 const scene = native.extend({
@@ -37,7 +39,8 @@ const scene = native.extend({
   tags:named.array(), performers:named.array(),
   files:native.extend({basename:z.string(),duration:z.number().nonnegative(),width:count,height:count}).array()
 })
-const sceneDetail = scene.extend({paths:paths.extend({stream:z.string().nullish()})})
+const editable = {...metadataSchema.shape,updated_at:z.string(),custom_fields:fields}
+const sceneDetail = scene.extend({...editable,paths:paths.extend({stream:z.string().nullish()})})
 export type Scene = z.infer<typeof scene>
 export type SceneDetail = z.infer<typeof sceneDetail>
 export type Named = z.infer<typeof named>
@@ -45,12 +48,13 @@ const result = {
   ScenePage:z.object({findScenes:z.object({count,scenes:scene.array()})}),
   SceneDetail:z.object({findScene:sceneDetail.nullable()}),
   SceneTags:z.object({findTags:z.object({count,tags:named.array()})}),
+  ScenePerformer:z.object({findPerformer:named.nullable()}),
   ScenePerformers:z.object({findPerformers:z.object({count,performers:named.array()})}),
   TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
     name:z.string(),image_path:z.string().nullable().optional(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
   }).array()})}),
   Sync:z.object({findScene:entity.extend({
-    updated_at:z.string(), title:z.string().nullable(), tags:id.array(), performers:id.array(),
+    ...editable, tags:id.array(), performers:id.array(),
     files:id.extend({duration:z.number()}).array()
   })}),
   Links:z.object({findTags:z.object({tags:id.array()}),findPerformers:z.object({performers:id.array()})}),

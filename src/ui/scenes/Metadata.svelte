@@ -1,11 +1,16 @@
 <script lang="ts">
   import type {Scene} from '../../adapters/stash/probe'
   import TagChip from '../shared/TagChip.svelte'
-  let {row}:{row:Scene}=$props()
+  import type {Snippet} from 'svelte'
+  let {row,performers}:{row:Scene,performers?:Snippet}=$props()
 </script>
 <p>Scene #{row.id}{row.date?' · '+row.date:''} · {row.files.length} {row.files.length===1?'file':'files'}</p>
 <h3>Performers</h3>
-<p>{row.performers.map(p=>p.name).join(', ') || 'None listed'}</p>
+{#if performers}
+  {@render performers()}
+{:else}
+  <p>{row.performers.map(p=>p.name).join(', ') || 'None listed'}</p>
+{/if}
 <h3>Native tags</h3>
 <div>{#each row.tags as tag}<TagChip label={tag.name}/>{:else}None listed{/each}</div>
 <small>These apply to the scene as a whole. They do not identify who did what.</small>

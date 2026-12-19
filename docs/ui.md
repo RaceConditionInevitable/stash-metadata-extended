@@ -65,7 +65,7 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 **Routes and views** — Expand `#scenes/{sceneId}` in place. Provide player, file context, metadata overview, scene tags, character and appearance cards, review status and defined panel locations for contextual metadata, relationships and soundtrack. Preserve player position when switching panels on the same file.
 
-**Actions** — Add distinct local unknowns or link existing performers, inspect performer name and image, edit labels and notes, add variants and intervals, capture or reference a frame, identify an unknown and review affected references before removal. Offer timestamp fallback when capture fails. Keep later panels visibly unavailable until M6, M8 and M11 supply their actions.
+**Actions** — Edit the native title, date, director, code, description, rating and organized status in Overview. Stage these fields together with character edits and review them before saving. Show performer portrait cards with an explicit add action for unrepresented performers. Offer re-link, replacement and reviewed character removal for missing associations. Add distinct local unknowns or link existing performers, edit labels and notes, add variants and intervals, capture or reference a frame, identify an unknown and review affected references before removal. Offer timestamp fallback when capture fails. Keep later panels visibly unavailable until M6, M8 and M11 supply their actions.
 
 **Persistence** — Save the versioned scene document through M3, including local IDs, appearances, references and provenance. Preserve existing native associations. Use verified asset storage for accepted images. Never replace the native scene thumbnail or create an Unknown performer.
 

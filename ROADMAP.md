@@ -6,7 +6,7 @@ SMX is the primary interface for daily browsing, playback, tagging and review. I
 
 Apply the [SMX design system](docs/design-system.md) to M3A and every subsequent UI gate, including browser review and accessibility checks.
 
-## Completed and approved through M4
+## Completed and approved through M4A
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -17,6 +17,7 @@ Apply the [SMX design system](docs/design-system.md) to M3A and every subsequent
 | M3 Synchronization | Native tag and performer projection, provenance, explicit change plans and conflict review | Two owners retain a tag. Preserve legacy and external links. Verify stale input, no-op, partial failure and recovery on disposable Stash. |
 | [M3A UI foundation](docs/ui.md#m3a-ui-foundation) | Design tokens, shared controls, media and entity cards, tag components, navigation, forms, dialogs, feedback and development playground | Exercise shared states, both themes, keyboard and responsive layouts. Verify the playground is absent from the distributable plugin. |
 | [M4 Categories and tags](docs/ui.md#m4-categories-and-tags) | Complete category browser and manager, All Tags, tag detail and editor, uncategorized-tag management | Verify every path has at least two category levels. Reject cycles and mixed children. Test primary and secondary deduplication, images, descriptions, explicit catalog mappings and safe reclassification. |
+| [M4A Basic scene browser and playback](docs/ui.md#m4a-basic-scene-browser-and-playback) | Native scene list, thumbnails, optional inspection, text search, basic filters, ordering, pagination, scene detail and player | Find and play a synthetic scene inside SMX. Restore list state on return. Verify bounded reads and playback failure recovery. |
 
 See [progress](docs/progress.md) for the accepted implementations and measured limitations. The M0B shell and its placeholder routes remain the starting point. Later gates progressively replace their contents.
 
@@ -24,8 +25,7 @@ See [progress](docs/progress.md) for the accepted implementations and measured l
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| [M4A Basic scene browser and playback](docs/ui.md#m4a-basic-scene-browser-and-playback) | Native scene list, thumbnails, previews, text search, basic filters, ordering, pagination, scene detail and player | Find and play a synthetic scene inside SMX. Restore list state on return. Verify bounded reads and playback failure recovery. |
-| [M5 Scene detail and characters](docs/ui.md#m5-scene-detail-and-characters) | Complete the M4A detail layout, character and appearance editing, reference images and extension points for contextual metadata, relationships and soundtrack | Unknowns stay local. Identification preserves references. Count distinct characters, verify restart and exercise capture or timestamp fallback. Preserve player and navigation state. |
+| [M5 Scene detail and characters](docs/ui.md#m5-scene-detail-and-characters) | Complete the M4A detail layout, native scene editing, character and appearance editing, reference images and extension points for contextual metadata, relationships and soundtrack | Unknowns stay local. Identification preserves references. Count distinct characters, verify restart and exercise capture or timestamp fallback. Preserve player and navigation state. |
 | [M5A Character browser](docs/ui.md#m5a-character-browser) | Independent character and appearance browsing, details and unknown-character gallery | Browse across scenes while preserving local identity. Resolve one unknown, retain all variants and verify gallery and scene agree. |
 | [M6 Contextual assignments](docs/ui.md#m6-contextual-assignments) | Scene and appearance slot editors, directional and symmetric relationships and inverse views in scene detail | Edit or delete the same fact from either perspective. Verify variable roles, native projection deduplication and repeatable events. |
 | M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
@@ -42,8 +42,8 @@ See [progress](docs/progress.md) for the accepted implementations and measured l
 
 Each milestone depends on acceptance of the preceding gate. Lettered milestones are required gates.
 
-- Completed sequence — M0A → M0B → M1 → M2 → M3 → M3A → M4.
-- Next sequence — M4 → M4A → M5 → M5A → M6 → M7 → M8 → M9 → M10 → M11 → M12 → M12A → M13 → M14.
+- Completed sequence — M0A → M0B → M1 → M2 → M3 → M3A → M4 → M4A.
+- Next sequence — M4A → M5 → M5A → M6 → M7 → M8 → M9 → M10 → M11 → M12 → M12A → M13 → M14.
 
 M3 establishes the save and conflict contract before M3A supplies reusable presentation. M7 provides evaluation before M8 consumes validated profiles. M10 adds authoring. M2 reserves soundtrack identities. M11 enables soundtrack editing and the corresponding filters in the existing scene browser. M12A reviews the daily interface through M12. M13 and M14 retain their own integration gates.
 

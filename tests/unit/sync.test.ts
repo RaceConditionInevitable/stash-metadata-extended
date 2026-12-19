@@ -95,3 +95,17 @@ test('shared performer links survive until the last explicit identification is r
   expect(planSave(base,base,draft).performers?.retain).toEqual(['a','b'])
   expect(planSave(base,base,draft,[decision]).performers?.remove).toEqual(['b'])
 })
+
+test('deleted performer can be retired only after all draft references are resolved',()=>{
+  const base=initial()
+  const current={...base,performers:['a'],context:{...base.context,performerIds:[]}}
+  const draft=openScene(current,['b'])
+  const accept=[{kind:'performer',nativeId:'b',action:'accept-removal'}] as const
+  expect(planSave(current,current,draft,[...accept]).status).toBe('blocked')
+  draft.characters[0]={...draft.characters[0],identityStatus:'unknown',performerId:null}
+  expect(planSave(current,current,draft).status).toBe('blocked')
+  const result=planSave(current,current,draft,[...accept])
+  expect(result.status).toBe('ready')
+  expect(result.next?.lastProjection.performerIds).toEqual(['a'])
+  expect(result.next?.assignments).toEqual(draft.assignments)
+})

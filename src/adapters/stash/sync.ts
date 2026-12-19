@@ -1,3 +1,4 @@
+import {changedFields,metadataSchema,type Metadata} from '../../core/sceneEdit.ts'
 import type { Scene } from '../../core/model.ts'
 import {
   catalogSchema, planSave, sorted, same, type Snapshot, type Catalog, type Decision
@@ -30,12 +31,23 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
         throw Error('Missing native tag or performer')
     }
     const {[field]:value,...other} = scene.custom_fields
-    return {...catalog,field:value,tags:ids(scene.tags),performers:ids(scene.performers),
-      stamp:scene.updated_at,unrelated:JSON.stringify([scene.title,Object.entries(other).sort(([a],[b]) => a.localeCompare(b))])}
+    const {title,date,director,code,details,rating100,organized}=scene
+    const native=metadataSchema.parse({title,date,director,code,details,rating100,organized})
+    return {...catalog,native,field:value,tags:ids(scene.tags),performers:ids(scene.performers),
+      stamp:scene.updated_at,unrelated:JSON.stringify([scene.files,Object.entries(other).sort(([a],[b]) => a.localeCompare(b))])}
   }
 
-  async function preview(base:Snapshot,draft:Scene,decisions:Decision[] = []) {
-    const plan = planSave(base,await read(),draft,decisions)
+  async function preview(base:Snapshot,draft:Scene,decisions:Decision[] = [],metadata?:Metadata) {
+    const native=metadata && metadataSchema.parse(metadata)
+    const keys=native && base.native?changedFields(base.native,native):[]
+    const patch=Object.fromEntries(keys.map(k=>[k,native![k]]))
+    function prepare(current:Snapshot) {
+      const state=planSave(base,current,draft,decisions)
+      if(state.status==='blocked') return {...state,status:'blocked' as const,writeDocument:false}
+      return {...state,native,writeDocument:state.status==='ready',
+        status:keys.length?'ready' as const:state.status}
+    }
+    const plan = prepare(await read())
     const fingerprint = JSON.stringify(plan)
     async function save() {
       if (JSON.stringify(plan) !== fingerprint || plan.status === 'blocked')
@@ -45,23 +57,26 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
       busy.add(key)
       try {
         const current = await read()
-        const fresh = planSave(base,current,draft,decisions)
+        const fresh = prepare(current)
         if (JSON.stringify(fresh) !== fingerprint || fresh.status === 'blocked')
           return {status:'review' as const,plan:fresh}
         if (fresh.status === 'noop') return {status:'noop' as const,current}
         const {tagIds,performerIds} = fresh.next.lastProjection
-        const value = JSON.stringify(fresh.next)
+        const value = fresh.writeDocument ? JSON.stringify(fresh.next) : current.field
+        if(fresh.writeDocument && typeof value==='string' && new TextEncoder().encode(value).length>262144)
+          throw Error('Scene document exceeds the verified 256 KiB limit.')
         let failed = false
         try {
           await api('SceneWrite',{input:{
-            id:current.context.sceneId,custom_fields:{partial:{[field]:value}},
+            id:current.context.sceneId,...patch,
+            ...(fresh.writeDocument && {custom_fields:{partial:{[field]:value}}}),
             ...(!same(current.tags,tagIds) && {tag_ids:tagIds}),
             ...(!same(current.performers,performerIds) && {performer_ids:performerIds})
           }})
         } catch { failed = true }
         try {
           const observed = await read()
-          const expected = {...current,stamp:observed.stamp,field:value,tags:tagIds,performers:performerIds}
+          const expected = {...current,native:native??current.native,stamp:observed.stamp,field:value,tags:tagIds,performers:performerIds}
           if (same(expected,observed)) return {status:'verified' as const,current:observed,recovered:failed}
           return {status:'inconsistent' as const,observed,expected,failed}
         } catch {
