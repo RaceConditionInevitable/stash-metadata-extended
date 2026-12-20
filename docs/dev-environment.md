@@ -223,3 +223,14 @@ On an unknown character or appearance, choose **Identify**, pick an existing per
 Each gallery visit reads scene metadata sequentially in pages of 40 to derive local results. The total work grows with the library. Filtering and paging within the loaded results use the in-memory collection. Counts exclude invalid or mismatched documents, which are listed separately. Reload to see edits from other clients. Reads across pages have no transactional snapshot.
 
 For the M5A checks use the M5 setup with the guarded development instance stopped and the release deployed. Run `uv --no-cache run --locked python -m m5a_probe`. It reuses the M5 creation test in a disposable lab, creates colliding local IDs across two scenes and rasterizes the supplied fictional portraits only for that lab. Review the browser captures in `.dev/run/m5a-review/`. The release contains no reference artwork.
+
+## M6 contextual assignments
+
+In **All Tags**, configure a signature on a synthetic tag. Every tag with a saved signature is available in **Relationships**. Catalog mappings are for music and soundtrack metadata and are optional for these tags.
+
+1. Open a scene with two local characters. Choose **Edit scene → Relationships** and select a tag and signature. Add one assignment per fact. For a single wearer, choose an appearance. To record a second wearer, add another assignment.
+2. For a role that accepts several characters, check each participant in the same assignment. The count shows the limit. Uncheck a name to free a place. Roles allowing duplicates have an **Add** button for each participant. Use **Move up** to reorder an ordered group. A perspective link from character or appearance details opens the same scene assignment.
+3. Leave timing unknown when the time is uncertain. Use **Add range** for disjoint intervals in seconds on the primary file. Separate occurrences of a repeatable event have separate IDs, even with identical roles.
+4. Choose **Review changes** and check the before and after values and native owners. If the last local owner disappears, SMX keeps the native tag as external by default. Choose **Remove last native link** during review to request removal when available. External and shared links stay protected. Only **Save changes** writes the reviewed scene.
+
+With the isolated server stopped and the release plugin built by `uv run --locked smx-dev deploy`, run `uv run --locked python -m m6_probe`. The probe uses a temporary marked lab with synthetic tags with and without catalog mappings. It checks the stored scene after a restart. Browser captures are under `.dev/run/m6-review/`.

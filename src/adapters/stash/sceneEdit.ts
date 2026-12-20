@@ -1,3 +1,4 @@
+import {factView,participants,relationshipKeys} from '../../core/facts'
 import {sceneSchema,type Scene,type Definition} from '../../core/model'
 import {validateDomain} from '../../core/validate'
 import {allowsScene,changes,removableTag,type Metadata} from '../../core/sceneEdit'
@@ -71,10 +72,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
   const existing=sceneDocument(row)
   const file=row.files[0]
   if(!file) throw Error('A primary file is required for editing.')
-  const referenceKeys=new Set(existing?[
-    ...existing.assignments.map(a=>a.tagKey),...existing.externalNativeTagKeys,
-    ...existing.reviewStates.flatMap(r=>r.status==='answered'?r.excludedTagKeys:[])
-  ]:[])
+  const relationshipKey=relationshipKeys(existing)
   const proposed=crypto.randomUUID()
   let initialId:string|undefined
   const detached=sorted(existing?.characters.flatMap(c=>
@@ -82,7 +80,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
   const retained=linked(existing).filter(id=>!detached.includes(id))
   const taxonomy=taxonomyRepository(send,paths)
   let selected:SceneTag[]=[]
-  let people=retained
+  let people=sorted([...retained,...row.performers.map(p=>p.id)])
   async function registry() {
     const response=await api('Operation',{plugin:'smx',args:{mode:'taxonomy.read'}})
     const state=registrySchema.parse(response.runPluginOperation)
@@ -91,26 +89,27 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     return state
   }
   async function catalog():Promise<Catalog> {
-    const entries=referenceKeys.size || selected.length?await taxonomy.read():null
-    if(entries && selected.length) {
+    const entries=await taxonomy.read()
+    if(selected.length) {
       const current=sceneOptions(entries)
       for(const tag of selected) {
         if(!same(current.find(t=>t.id===tag.id),tag))
           throw Error('Scene tag changed or no longer allowed: '+tag.name+'. Reload before saving.')
       }
     }
-    const state=entries?.registry??await registry()
+    const state=entries.registry
     if(state.pending || (existing && !state.instanceId)) throw Error('Registry unavailable or pending.')
     const instanceId=state.instanceId??proposed
     initialId??=instanceId
     if(initialId!==instanceId) throw Error('Registry changed. Reload this scene.')
     const definitions:Definition[]=[]
     const mappings:Catalog['mappings']=[]
-    for(const tag of entries?.tags??[]) {
+    for(const tag of entries.tags) {
       const ext=tag.extension
-      if(!ext?.catalogKey || !referenceKeys.has(ext.catalogKey)) continue
-      mappings.push({key:ext.catalogKey,instanceId,tagId:tag.id})
-      definitions.push({key:ext.catalogKey,displayName:tag.name,revision:ext.definitionRevision,
+      if(!ext) continue
+      const key=relationshipKey(tag.id,ext.catalogKey)
+      mappings.push({key,instanceId,tagId:tag.id})
+      definitions.push({key,displayName:tag.name,revision:ext.definitionRevision,
         primaryCategoryId:ext.primary??'uncategorized',secondaryCategoryIds:ext.secondary,
         nativeParentKey:null,signatures:ext.signatures})
     }
@@ -134,7 +133,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     return sceneOptions(entries)
   }
   async function review(draft:Scene,metadata:Metadata,uploads:Upload[],restore:string[]=[],
-    tags:TagEdits={add:[],remove:[]}) {
+    tags:TagEdits={add:[],remove:[]},release:string[]=[]) {
     if(!same(native.urls,metadata.urls)) {
       if(metadata.urls.some(value=>!native.urls.includes(value) && !safeSceneUrl(value)))
         throw Error('Enter complete HTTP or HTTPS URLs without credentials, or remove empty rows.')
@@ -152,7 +151,8 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       if(!removableTag(original,nativeId)) throw Error('Cannot remove a protected scene tag.')
       decisions.push({kind:'tag',nativeId,action:base.tags.includes(nativeId)?'remove':'accept-removal'})
     }
-    people=sorted([...retained,...linked(draft)])
+    for(const nativeId of release) decisions.push({kind:'tag',nativeId,action:'remove'})
+    people=sorted([...retained,...row.performers.map(p=>p.id),...linked(draft)])
     const snapshot={...base,context:{...base.context,performerIds:people}}
     const check=validateDomain(draft,snapshot.context)
     if(!check.ok) {
@@ -201,10 +201,19 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       edits.push({label:'Scene tag',before:tag?tag.name+' (#'+id+')':'Missing #'+id,
         after:tag?'Remove native link':'Accept external removal'})
     }
-    return {save,initialize,changes:edits,
+    const describe=(doc:Scene,f:Scene['assignments'][number])=>
+      factView(f,base.context.definitions.definitions,participants(doc,row.performers).label).summary
+    for(const id of new Set([...original.assignments,...plan.next.assignments].map(f=>f.id))) {
+      const a=original.assignments.find(f=>f.id===id)
+      const b=plan.next.assignments.find(f=>f.id===id)
+      if(!same(a,b)) edits.push({label:'Assignment · '+id.slice(0,8),
+        before:a?describe(original,a):'New',after:b?describe(plan.next,b):'Removed'})
+    }
+    const ownership=plan.next.lastProjection.owners??[]
+    return {ownership,optional:plan.ambiguous.filter(l=>l.kind==='tag' && !tags.remove.includes(l.nativeId)).map(l=>l.nativeId),save,initialize,changes:edits,
       tags:plan.tags,performers:plan.performers,frames:pending.length}
   }
-  return {draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
+  return {context:base.context,mappings:base.mappings,draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
 }
 
 export type EditSession=Awaited<ReturnType<typeof beginEdit>>

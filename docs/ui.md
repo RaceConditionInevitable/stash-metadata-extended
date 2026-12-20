@@ -83,9 +83,9 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 ## M6 Contextual assignments
 
-**Routes and views** — `#scenes/{sceneId}` gains assignment and relationship panels. `#scenes/{sceneId}/assignments/{assignmentId}` opens an existing fact. Show the corresponding perspective within character and appearance details.
+**Routes and views** — `#scenes/{sceneId}` has a single **Relationships** tab for all assignments. Tags with a saved signature are selectable regardless of catalog mapping. `#scenes/{sceneId}/assignments/{assignmentId}` opens an existing fact. Show the corresponding perspective within character and appearance details.
 
-**Actions** — Select a signature, fill named single or multiple roles with visible bounds, inspect validation, add optional ranges and repeatable events, and edit or remove one fact from either perspective.
+**Actions** — Select a signature, fill named roles with visible bounds, select multiple participants in one assignment when a role permits it, inspect validation, add optional ranges and repeatable events, and edit or remove one fact from either perspective.
 
 **Persistence** — Keep one stable assignment ID and derive inverse text. Commit through M3 with projection and ownership review. Preserve unrelated direct and external links.
 

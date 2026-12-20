@@ -98,7 +98,9 @@ function reconcile(current:Snapshot, previous:Scene, draft:Scene, decisions:Deci
   for(const decision of decisions) {
     if(decision.kind!=='tag' || decision.action!=='add-direct') continue
     const {nativeId}=decision
-    if(current.tags.includes(nativeId) || owners.some(o=>matches(o,decision))) continue
+    // A direct link and contextual facts may be staged in the same review.
+    if(current.tags.includes(nativeId) || owners.some(o=>matches(o,decision) &&
+      (o.source==='external' || o.localId===undefined))) continue
     owners.push({kind:'tag',nativeId,source:'direct'})
     applied.add(decision)
   }

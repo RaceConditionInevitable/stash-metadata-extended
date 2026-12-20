@@ -13,9 +13,10 @@
   import Metadata from './Metadata.svelte'
   import Card from '../shared/Card.svelte'
   import SceneTags from './SceneTags.svelte'
+  import Facts from './Facts.svelte'
   import Characters from './Characters.svelte'
 
-  let {row,video,primary,update,guard,player}:{player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
+  let {focusId,row,video,primary,update,guard,player}:{focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
   let session=$state<EditSession>(),proposal=$state<SceneReview>()
   let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
@@ -29,7 +30,7 @@
   }
   let characters=$state<Characters>()
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
-  let chosen=$state<'Overview'|'Characters'>()
+  let chosen=$state<'Overview'|'Characters'|'Relationships'>()
   let busy=$state(false),error=$state(''),success=$state(false)
   let cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
   const controller=new AbortController()
@@ -37,7 +38,7 @@
   const stored=$derived.by(()=>{
     try {return sceneDocument(row)} catch {return undefined}
   })
-  const panel=$derived(chosen??(stored?.characters.length?'Characters':'Overview'))
+  const panel=$derived(chosen??(focusId?'Relationships':stored?.characters.length?'Characters':'Overview'))
   const document=$derived(session?.draft??stored)
   const missing=$derived(stored?.characters.filter(c=>c.performerId &&
     !row.performers.some(p=>p.id===c.performerId) && !restore.includes(c.performerId) &&
@@ -48,6 +49,7 @@
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
   function reset(){
+    selectedFact=undefined
     session=undefined
     proposal=undefined
     error=''
@@ -95,12 +97,15 @@
       restore.push(id)
     })
   }
-  function review(){
+  let release=$state<string[]>([])
+  let selectedFact=$state<string>()
+  function review(remove:string[]=[]){
     return run(async()=>{
       if(!session) return
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
-      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits))
+      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),remove)
+      release=remove
       await tick()
       reviewHeading?.focus()
     })
@@ -132,7 +137,17 @@
     {#if proposal}
       <h2 tabindex="-1" bind:this={reviewHeading}>Review scene changes</h2>
       <Review changes={proposal.changes}/>
-      <p>Native tags retained · {proposal.tags.retain.map(id=>row.tags.find(t=>t.id===id)?.name??id).join(', ')||'None'}</p>
+      {#each [...proposal.tags.add,...proposal.tags.remove,...proposal.tags.retain] as id}
+        {@const owners=proposal.ownership.filter(o=>o.kind==='tag' && o.nativeId===id)}
+        {@const key=session?.mappings.find(m=>m.tagId===id)?.key}
+        <p>{proposal.tags.add.includes(id)?'Add':proposal.tags.remove.includes(id)?'Remove':'Keep'} · {row.tags.find(t=>t.id===id)?.name??session?.context.definitions.definitions.find(d=>d.key===key)?.displayName??tagEdits.add.find(t=>t.id===id)?.name} #{id}
+          · {owners.map(o=>o.source+(o.localId?' '+o.localId.slice(0,8):'')).join(', ')||'No owners'}</p>
+        {#if proposal.optional.includes(id)}
+          <button onclick={()=>review(release.includes(id)?release.filter(v=>v!==id):[...release,id])}>
+            {release.includes(id)?'Keep as external':'Remove last native link'} #{id}
+          </button>
+        {/if}
+      {/each}
       <p>Performers retained · {proposal.performers.retain.map(id=>row.performers.find(p=>p.id===id)?.name??id).join(', ')||'None'}</p>
       {#each proposal.performers.add as id}
         <p>Link performer · {people.find(p=>p.id===id)?.name} (#{id})</p>
@@ -147,7 +162,7 @@
     {:else}
       <div class="tabs">
         <button aria-pressed={panel==='Characters'} onclick={()=>chosen='Characters'}>Characters ({counts})</button>
-        <button disabled>Relationships</button>
+        <button aria-pressed={panel==='Relationships'} onclick={()=>chosen='Relationships'}>Relationships</button>
         <button disabled>Soundtrack</button>
         <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
       </div>
@@ -177,11 +192,20 @@
       {#if session}
         <div class="actions">
           <button onclick={()=>cancel.show()}>Cancel edits</button>
-          <button data-primary onclick={review}>Review changes</button>
+          <button data-primary onclick={()=>review()}>Review changes</button>
           <small>Unsaved draft</small>
         </div>
       {/if}
-      {#if panel==='Overview'}
+      {#if panel==='Relationships'}
+        {#key panel+(session?'edit':'view')}
+          <Facts {row} {session} focusId={selectedFact??focusId}
+            open={primary? id=>run(async()=>{
+              await startEdit()
+              selectedFact=id
+              chosen='Relationships'
+            }):undefined}/>
+        {/key}
+      {:else if panel==='Overview'}
         {#if session}
           <Field label="Title" bind:value={session.metadata.title}/>
           <SceneTags tags={row.tags} doc={session.draft} bind:edits={tagEdits} load={session.tagOptions}/>
@@ -242,7 +266,7 @@
   </fieldset>
   <footer>
     <small>Revision {document?.revision??0} · {statusSummary||'Not reviewed'}</small>
-    <button disabled>Contextual metadata</button>
+
   </footer>
 </div>
 <Confirm bind:this={cancel} title="Discard scene edits?" action="Discard edits" confirm={reset}>

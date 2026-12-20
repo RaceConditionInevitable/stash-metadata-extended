@@ -7,7 +7,7 @@
   import TagChip from '../shared/TagChip.svelte'
   import Media from './Media.svelte'
   import Editor from './Editor.svelte'
-  let {id,guard}:{id:string|null,guard:(value:boolean)=>void}=$props()
+  let {id,guard,focusId}:{focusId?:string,id:string|null,guard:(value:boolean)=>void}=$props()
   let row=$state<SceneDetail|null>(), error=$state(''), retry=$state(0), selected=$state('')
   const fromResults=$derived(!!id && history.state?.smxDetail===id)
   let video=$state<HTMLVideoElement>(),editing=$state(false)
@@ -41,7 +41,7 @@
   {:else}
     {@const scene=row}
     {@const file=row.files.find(f=>f.id===selected)}
-    <Editor {row} primary={!!file && file.id===row.files[0]?.id} {video}
+    <Editor {row} {focusId} primary={!!file && file.id===row.files[0]?.id} {video}
       update={value=>row=value} guard={value=>{editing=value;guard(value)}}>
       {#snippet player(count)}
         <div class="playback">

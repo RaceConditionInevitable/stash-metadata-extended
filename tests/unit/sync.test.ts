@@ -109,3 +109,17 @@ test('deleted performer can be retired only after all draft references are resol
   expect(result.next?.lastProjection.performerIds).toEqual(['a'])
   expect(result.next?.assignments).toEqual(draft.assignments)
 })
+
+test('adding direct and contextual owners together preserves the direct link after both wearers leave',()=>{
+  const base=sample()
+  const plan=planSave(base,base,twoWearers(base),[{kind:'tag',nativeId:'2',action:'add-direct'}])
+  if(plan.status!=='ready') throw Error(JSON.stringify(plan.conflicts))
+  expect(plan.tags.add).toEqual(['2'])
+  const saved={...base,field:JSON.stringify(plan.next),tags:plan.next.lastProjection.tagIds,
+    performers:plan.next.lastProjection.performerIds}
+  const draft=openScene(saved)
+  draft.assignments=[]
+  const next=planSave(saved,saved,draft)
+  expect(next.ambiguous).toEqual([])
+  expect(next.next?.lastProjection.owners).toContainEqual({nativeId:'2',kind:'tag',source:'direct'})
+})

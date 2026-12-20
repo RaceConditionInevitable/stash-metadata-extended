@@ -11,6 +11,7 @@
   import MediaGrid from '../shared/MediaGrid.svelte'
   import Breadcrumbs from '../shared/Breadcrumbs.svelte'
   import Notice from '../shared/Notice.svelte'
+  import Facts from '../scenes/Facts.svelte'
   import References from '../scenes/References.svelte'
 
   let {hash,guard}:{hash:string,guard:(v:boolean)=>void}=$props()
@@ -86,6 +87,8 @@
           <Notice kind="missing" message={'Missing performer #'+character.performerId+'. Open the source scene to repair the link.'}/>
         {/if}
         {#if character.notes}<p class="notes">{character.notes}</p>{/if}
+        <h2>Relationships</h2>
+        <Facts {row} character={character.id} appearance={look?.id}/>
         <h2>References</h2>
         {#if (look??character).references?.length}
           <References item={look??character} uploads={[]} editing={false} add={()=>{}} remove={()=>{}} working={()=>{}}/>

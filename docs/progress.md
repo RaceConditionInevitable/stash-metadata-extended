@@ -399,3 +399,38 @@ Limited the requested scene editor extension to native tags and URLs. In src/ui/
 ### 2026-12-20 · M5A approval
 
 The user approved M5A including the native tag and URL follow-up. Updated README.md, ROADMAP.md and docs/acceptance.md to reflect the accepted scope. Reviewed git status, the pending files and git diff --check. The verification results above apply to the approved implementation. Only documentation changed during closeout. M6 awaits separate authorization.
+
+## 2026-12-20 · M6 contextual assignments review
+
+### Decisions and files
+
+- Added src/core/facts.ts for typed participant choices, scene defaults, assignment summaries and per-subject views. Reused the M2 validator, canonical slots, timing and perspective templates. A new manually added fact has a UUID and a pinned definition revision. Repeated events keep separate IDs. Inverse links address the original fact.
+- Updated src/ui/scenes/{Scenes,Detail,Editor}.svelte, added Facts.svelte and linked src/ui/characters/Detail.svelte. Assignments accepts scene, character, appearance and scene performer choices. Relationships shows groups and multiple roles. The assignment fragment focuses the saved fact. Character views include their appearances, while appearance views match just the selected appearance. Edits share the existing scene draft and confirmation flow.
+- Updated src/adapters/stash/sceneEdit.ts and src/core/sync.ts. The picker uses explicit instance mappings and reviewed signature revisions. Validate the full draft before preview, recheck native links and definitions before writing and verify after save. Direct and contextual owners can now be staged together. Keep shared and external links. Removing a last local owner preserves the native tag as external unless the user chooses removal in review.
+- Added m6_probe.py, tests/e2e/assignments.spec.ts and tests/unit/facts.test.ts. Updated tests/unit/sync.test.ts, tests/e2e/{characters,shell}.spec.ts and docs/dev-environment.md. Fixture-only names use synthetic mappings in a temporary marked lab. The 177 catalog entries and SVGs remain unchanged.
+
+### Verification
+
+CachyOS Linux x64, local Python 3.12.15, Node 24.18.0, Playwright Chromium, official Stash v0.32.1 at 127.0.0.1:9998. Used .dev/node/bin on PATH and PLAYWRIGHT_BROWSERS_PATH under .dev/browsers. The sandbox denied the first smx-dev status socket check. The approved local CLI check outside the sandbox confirmed Stopped. All Python commands below ran through uv run --locked.
+
+- npm test passed 131 tests across 13 files. npm run check reported zero errors and warnings. node_modules/.bin/tsc -p tsconfig.core.json and node_modules/.bin/tsc -p tsconfig.json passed. ruff check m6_probe.py and mypy m6_probe.py passed. git diff --check passed.
+- smx-dev deploy built the release in .dev, with the existing Zod annotation and large bundle warnings. python -m m5_probe passed all ten applicable stages including restart and restore. python -m m5a_probe passed all three gallery stages. The first smx-dev test run failed the old light-theme assertion that Relationships was disabled. Updated the obsolete M5 expectations and reran successfully.
+- python -m m6_probe verified two wearers, one-person and duplicate fight rejection, opposing role rejection, ordered reordering and canonical unordered participants, a scene target, two repeated Defeat events, inverse edits, invalid overlap and out-of-file timing, two adjacent disjoint ranges, reload and restart. Read back seven distinct facts before removal. Removing one event left the other as the sole Defeat owner. Reviewed last-link removal for Glasses and cancelled, leaving both wearers and the native link intact. Verified character and appearance links, keyboard entry, focus and browser history.
+- Reviewed .dev/run/m6-review/{1920,1440,375}.png at 1920×1080, 1440×900 and 375×812. No horizontal overflow. Desktop captures show the existing player loading synthetic media. The editor keeps role controls and timing fields within the available width.
+- Final python -m m6_probe passed all three stages including the assignment deep link under a simulated /lab prefix, active Scenes navigation and Classic Stash return. Final smx-dev test passed playground (6), normal (3), disabled (1) and authenticated (1), including light scheme navigation. Each mode skips unrelated tests. smx-dev status confirmed Stopped.
+
+### Limits and gate
+
+Scene edit sessions read the taxonomy in bounded pages and verify all mapped definitions. Total work scales with the tag library, and concurrent mapped definition changes can invalidate review. Keep one editing tab per scene under M3's existing concurrency limits. Large libraries, Windows and a real reverse proxy were not tested. No production access or deployment. Reviewed the Git diff and new files. M6 is uncommitted pending review. Suggested next prompt after approval only — “Commit M6.” Stop before M7.
+
+### M6 review follow-up · Relationships
+
+- Merged both panels in src/ui/scenes/{Editor,Facts}.svelte into Relationships and updated src/ui/characters/Detail.svelte, docs/ui.md and docs/dev-environment.md. Existing assignment URLs remain valid. Multi-capacity roles now keep all eligible choices visible with checkboxes and a count. Roles allowing duplicates use repeatable Add controls. Ordered groups retain Move up.
+- In src/adapters/stash/sceneEdit.ts and src/core/facts.ts, accept every instance-validated tag extension with signatures. New relationship keys use the native tag ID within the scene's instance. Preserve legacy SVG keys using the prior projection, falling back to an explicit mapping for unresolved legacy references. A legacy draft with neither an owner nor a mapping cannot be linked safely. No name matching or automatic migration.
+- Updated tests/unit/facts.test.ts, tests/e2e/{assignments,shell}.spec.ts and m6_probe.py. Same isolated Linux environment as above. npm run check reported zero errors and warnings. Both TypeScript checks, npm test (132 tests, 13 files), uv run --locked ruff check m6_probe.py, uv run --locked mypy m6_probe.py and git diff --check passed.
+- uv run --locked smx-dev deploy and uv run --locked python -m m6_probe passed. Verified unmapped Glasses and Defeat, a mapped Fighting tag using its native identity, two characters in one unlimited slot, two characters in one ordered slot capped at two, deselection and reselection, reload, restart, inverse editing and ownership after removal. Reviewed .dev/run/m6-review/group.png at 375×812 with two participants checked. The probe also checked horizontal overflow at both desktop sizes and 375px.
+- uv run --locked smx-dev test passed playground (6), normal (3), disabled (1) and authenticated (1). smx-dev status returned Stopped. No new failures. Await M6 review with changes uncommitted. Suggested prompt after approval only — “Commit M6.”
+
+### M6 approval
+
+The user approved M6 including the Relationships follow-up. Moved M6 into the completed sequence in ROADMAP.md and aligned README.md and docs/acceptance.md. Reviewed git status, the staged changes and git diff --cached --check. Only documentation changed after the verification recorded above. M7 awaits separate authorization.

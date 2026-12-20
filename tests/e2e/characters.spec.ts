@@ -46,8 +46,7 @@ test('scene editor '+mode,async({page,context})=>{
   await open()
   await expect(player).toHaveCount(1)
   await expect(button('Soundtrack')).toBeDisabled()
-  await expect(button('Relationships')).toBeDisabled()
-  await expect(button('Contextual metadata')).toBeDisabled()
+  await expect(button('Relationships')).toBeEnabled()
   if(mode==='m5-tags'){
     await button('Overview').click()
     await button('Edit scene').click()
