@@ -1,10 +1,10 @@
 <script lang="ts">
-  import {onDestroy,tick} from 'svelte'
+  import {onDestroy,tick,untrack} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
   import {safeSceneUrl,type TagEdits,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
   import {sceneReader} from '../../adapters/stash/scenes'
   import type {Upload} from '../../adapters/stash/artwork'
-  import {metadataSchema} from '../../core/sceneEdit'
+  import {metadataSchema,answerLabel} from '../../core/sceneEdit'
   import {paths} from '../taxonomy/catalog'
   import Notice from '../shared/Notice.svelte'
   import Field from '../shared/Field.svelte'
@@ -17,7 +17,12 @@
   import Facts from './Facts.svelte'
   import Characters from './Characters.svelte'
 
-  let {focusId,row,video,primary,update,guard,player}:{focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
+  import {navigateEditor,type WorkflowMode} from '../../plugin/routes'
+  import {cache,recover,forget,exportDraft,hasRecovery,ProfileChanged} from '../../adapters/stash/draft'
+  import {questionnaire,syncSelections,type Profile} from '../../core/questionnaire'
+  import Guidance from './Guidance.svelte'
+
+  let {mode,focusId,row,video,primary,update,guard,player}:{mode?:WorkflowMode,focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
   let session=$state<EditSession>(),proposal=$state<SceneReview>()
   let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
@@ -33,11 +38,14 @@
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
   let chosen=$state<'Overview'|'Characters'|'Relationships'>()
   let busy=$state(false),error=$state(''),success=$state(false)
-  let cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
+  let cancelCopy:Confirm,cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
   const controller=new AbortController()
   onDestroy(()=>controller.abort())
   const stored=$derived.by(()=>{
     try {return sceneDocument(row)} catch {return undefined}
+  })
+  $effect(()=>{
+    if(focusId) chosen='Relationships'
   })
   const panel=$derived(chosen??(focusId?'Relationships':stored?.characters.length?'Characters':'Overview'))
   const document=$derived(session?.draft??stored)
@@ -49,7 +57,76 @@
     return n?n+' '+status.replaceAll('-',' '):''
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
+  let profile=$state<Profile>(history.state?.profile==='detailed'?'detailed':'quick')
+  let cursor=$state(''),recovered=$state(false),stale=$state(false),uncached=$state(false)
+  let changedProfile=$state(false)
+  let previous:WorkflowMode='edit'
+  let workflowHeading=$state<HTMLHeadingElement>()
+  const guided=$derived(mode==='guided')
+  const plan=$derived(session && questionnaire(session.draft,session.context,profile))
+  let priorFacts:EditSession['draft']['assignments']|undefined
+  $effect(()=>{
+    const draft=session?.draft
+    if(!draft || !mode) {priorFacts=undefined;return}
+    const current=$state.snapshot(draft.assignments)
+    const previous=priorFacts
+    if(!previous) {priorFacts=current;return}
+    if(!plan?.valid || JSON.stringify(previous)===JSON.stringify(current)) return
+    priorFacts=current
+    const steps=plan.complete
+    untrack(()=>syncSelections(draft,steps,previous))
+  })
+  const step=$derived(plan?.visible.find(s=>s.key===cursor)??plan?.visible[0])
+  function navigate(next?:WorkflowMode,replace=false) {
+    navigateEditor(row.id,profile,next,replace)
+  }
+  $effect(()=>{
+    const next=mode
+    if(!next) {
+      // Browser Back can leave the workflow on the same scene without unmounting its player.
+      if(untrack(()=>!!session)) reset()
+      stale=false
+      changedProfile=false
+      return
+    }
+    if(!primary) return
+    untrack(()=>void run(async()=>{
+      await startEdit()
+      if(!session || controller.signal.aborted || mode!==next) return
+      guard(true)
+      if(next==='review') {
+        if(!proposal) await review()
+      } else {
+        previous=next
+        proposal=undefined
+        await tick()
+        workflowHeading?.focus()
+      }
+    }))
+  })
+  $effect(()=>{
+    if(!session || stale || !mode) return
+    try {
+      cache({base:session.baseline,profile,cursor,draft:session.draft,metadata:session.metadata,
+        uploads,restore,people,tagEdits})
+      uncached=false
+    } catch {uncached=true}
+  })
+  function discardCopy(){
+    forget(row.id)
+    stale=false
+    changedProfile=false
+    void run(startEdit)
+  }
   function reset(){
+    guard(false)
+    if(mode) {
+      try {forget(row.id)} catch { /* Storage is unavailable. */ }
+      navigate(undefined,true)
+    }
+    cursor=''
+    recovered=false
+    uncached=false
     selectedFact=undefined
     session=undefined
     proposal=undefined
@@ -59,7 +136,6 @@
     people=[]
     restore=[]
     deleted=[]
-    guard(false)
   }
   async function run(action:()=>Promise<void>){
     busy=true
@@ -70,17 +146,46 @@
       error=e instanceof Error && e.name!=='ZodError'?e.message:'Invalid data. Check your fields and the scene version.'
     } finally {busy=false}
   }
-  async function startEdit(){
+  async function startEdit(migrate=false){
     if(session) return
     const next=await beginEdit(row,paths,controller.signal)
     if(controller.signal.aborted) return
     people=$state.snapshot(row.performers)
+    if(!mode && hasRecovery(row.id)) {
+      throw Error('A draft already exists in this tab. Open Guided tagging to resume or discard it.')
+    }
+    if(mode) {
+      try {
+        const copy=recover(next,migrate)
+        if(copy) {
+          profile=copy.profile
+          cursor=copy.cursor
+          next.draft=copy.draft
+          next.metadata=copy.metadata
+          people=copy.people
+          restore=copy.restore
+          uploads=copy.uploads
+          tagEdits=copy.tagEdits
+          recovered=true
+          stale=false
+          changedProfile=false
+        }
+      } catch(e) {
+        if(e instanceof DOMException) uncached=true
+        else {
+          changedProfile=e instanceof ProfileChanged
+          stale=true
+          return
+        }
+      }
+    }
     session=next
     guard(true)
   }
   function characterAction(action:(view:Characters)=>void){
     return run(async()=>{
       await startEdit()
+      if(guided) navigate('edit')
       chosen='Characters'
       await tick()
       if(characters) action(characters)
@@ -103,9 +208,13 @@
   function review(remove:string[]=[]){
     return run(async()=>{
       if(!session) return
+      if(plan?.limit) throw Error('Rule evaluation could not finish. Reduce the draft size and review again.')
+      if(plan?.blocked) throw Error('Conflicting evidence. Resolve exclusions and assignments before saving.')
+      if(plan?.conflicts.length) throw Error('Clear explicit none or correct the selection for '+plan.conflicts.map(s=>s.id+' · '+s.label).join(', '))
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
       proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),remove)
+      if(mode && mode!=='review') navigate('review')
       release=remove
       await tick()
       reviewHeading?.focus()
@@ -127,16 +236,42 @@
 </script>
 
 {#if !session}
-  <button class="edit" data-primary disabled={busy || !primary || stored===undefined} onclick={()=>run(startEdit)}>Edit scene</button>
+  <div class="edit">
+    {#if !mode}
+      <button data-primary disabled={busy || !primary || stored===undefined} onclick={()=>navigate('guided')}>Guided tagging</button>
+      <button disabled={busy || !primary || stored===undefined} onclick={()=>focusId?run(startEdit):navigate('edit')}>Edit scene</button>
+    {:else if stale}
+      <button onclick={()=>cancelCopy.show()}>Discard recovery copy</button>
+    {:else if !busy && primary}
+      <button onclick={()=>run(startEdit)}>Retry</button>
+    {/if}
+  </div>
 {/if}
 {@render player(stored===undefined?undefined:counts)}
 <div class="editor">
+  {#if stale}
+    {#if changedProfile}
+      <Notice kind="conflict" message="The profile changed. Migrating keeps all answers and returns to the first question. Review them before saving."/>
+      <button disabled={busy} onclick={()=>run(()=>startEdit(true))}>Migrate draft</button>
+    {:else}
+      <Notice kind="conflict" message="Scene, file or profile changed, or the draft is invalid. The recovery copy is preserved. Export it before starting over."/>
+    {/if}
+    <button onclick={()=>exportDraft(row.id)}>Export draft</button>
+  {/if}
+  {#if recovered}<Notice kind="success" message="Draft resumed in this tab." dismiss={()=>recovered=false}/>{/if}
+  {#if uncached}<Notice kind="partial" message="Latest edits could not be cached. Correct invalid fields or keep this tab open."/>{/if}
   {#if error}<Notice kind="error" message={error}/>{/if}
   {#if success}<Notice kind="success" message="Scene saved and verified."/>{/if}
   {#if busy}<Notice kind="loading" message="Working…"/>{/if}
   <fieldset disabled={busy}>
     {#if proposal}
       <h2 tabindex="-1" bind:this={reviewHeading}>Review scene changes</h2>
+      {#if mode && plan}
+        <p>{plan.progress.reviewed} of {plan.progress.total} reviewed · {profile}</p>
+        {#each plan.complete.filter(s=>s.hidden && s.answer) as item}
+          <Notice kind="partial" message={'Hidden answer retained · '+item.id+' · '+item.label+' · '+answerLabel(item.answer)}/>
+        {/each}
+      {/if}
       <Review changes={proposal.changes}/>
       {#each [...proposal.tags.add,...proposal.tags.remove,...proposal.tags.retain] as id}
         {@const owners=proposal.ownership.filter(o=>o.kind==='tag' && o.nativeId===id)}
@@ -157,16 +292,26 @@
       {#if proposal.frames}<p>Store {proposal.frames} new frame references. The scene thumbnail stays unchanged.</p>{/if}
       <p>Keep this scene open in only one editing tab. Stash cannot lock out concurrent edits.</p>
       <div class="actions">
-        <button onclick={()=>proposal=undefined}>Back to editing</button>
+        <button onclick={()=>{proposal=undefined;if(mode) navigate(previous)}}>Back to editing</button>
         <button data-primary onclick={save}>Save changes</button>
       </div>
     {:else}
+      {#if session && mode}
+        <h2 tabindex="-1" bind:this={workflowHeading}>{guided?'Guided tagging':'Free-form editing'}</h2>
+        <div class="actions">
+          <button aria-pressed={guided} onclick={()=>navigate('guided')}>Guided</button>
+          <button aria-pressed={!guided} onclick={()=>navigate('edit')}>Free-form</button>
+          <button disabled={uncached} onclick={()=>{guard(false);location.hash='#guided-tagger'}}>Pause</button>
+        </div>
+      {/if}
+      {#if !guided}
       <div class="tabs">
         <button aria-pressed={panel==='Characters'} onclick={()=>chosen='Characters'}>Characters ({counts})</button>
         <button aria-pressed={panel==='Relationships'} onclick={()=>chosen='Relationships'}>Relationships</button>
         <button disabled>Soundtrack</button>
         <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
       </div>
+      {/if}
       {#if stored===undefined}
         <Notice kind="error" message="Unsupported scene document or file mismatch. Editing is disabled."/>
       {/if}
@@ -194,10 +339,18 @@
         <div class="actions">
           <button onclick={()=>cancel.show()}>Cancel edits</button>
           <button data-primary onclick={()=>review()}>Review changes</button>
+          {#if !mode}<button onclick={()=>navigate('guided')}>Guided</button>{/if}
           <small>Unsaved draft</small>
         </div>
       {/if}
-      {#if panel==='Relationships'}
+      {#if session && plan && mode}
+        <Guidance {session} {plan} bind:profile bind:cursor {guided} review={()=>review()}/>
+      {/if}
+      {#if guided && !session}
+        {#if !primary}<p>Select the primary file to begin tagging.</p>{/if}
+      {:else if guided && (step?.id==='appearance' || step?.id==='character')}
+        <p>Use Free-form for identification, variants, frames and timing.</p>
+      {:else if guided ? step?.id==='relationships' : panel==='Relationships'}
         {#key panel+(session?'edit':'view')}
           <Facts {row} {session} focusId={selectedFact??focusId}
             open={primary? id=>run(async()=>{
@@ -206,7 +359,7 @@
               chosen='Relationships'
             }):undefined}/>
         {/key}
-      {:else if panel==='Overview'}
+      {:else if guided ? step?.id==='scene' : panel==='Overview'}
         {#if session}
           <Field label="Title" bind:value={session.metadata.title}/>
           <SceneTags tags={row.tags} doc={session.draft} bind:edits={tagEdits} load={session.tagOptions}/>
@@ -259,7 +412,7 @@
           {/snippet}
         </Metadata>
       {:else if session}
-        <Characters bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
+        <Characters compactLooks={guided} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
       {:else if stored}
         <Characters doc={stored} people={row.performers} {uploads} editing={false} {video} working={()=>{}}/>
       {:else if stored===null}
@@ -272,6 +425,9 @@
 
   </footer>
 </div>
+<Confirm bind:this={cancelCopy} title="Discard recovery copy?" action="Discard copy" confirm={discardCopy}>
+  <p>This will permanently remove the saved draft from this tab.</p>
+</Confirm>
 <Confirm bind:this={cancel} title="Discard scene edits?" action="Discard edits" confirm={reset}>
   <p>Discard all unsaved changes and captured frames for this scene?</p>
 </Confirm>
@@ -286,7 +442,7 @@
   .performer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
   .performer :global(article) {flex:1 1 165px}
   .repair {margin:8px 0}
-  button.edit {grid-column:-2/-1;grid-row:1;justify-self:end}
+  .edit {grid-column:-2/-1;grid-row:1;justify-self:end;display:flex;gap:8px;flex-wrap:wrap}
   footer {display:flex}
   .tabs,footer {flex-wrap:wrap;align-items:center;gap:4px}
   .tabs {display:flex;border-bottom:1px solid var(--line);margin-bottom:16px}
@@ -296,7 +452,7 @@
   }
   .editor .tabs button[aria-pressed=true]:enabled {border-bottom-color:var(--accent)}
   footer {margin-top:16px;border-top:1px solid var(--line);padding-top:8px;justify-content:space-between}
-  @media(max-width:900px){button.edit {grid-column:1}}
+  @media(max-width:900px){.edit {grid-column:1;grid-row:auto;justify-self:start}}
   .url {display:flex;align-items:center;gap:8px;margin-bottom:8px}
   .url input {margin:0}
   h3 {font-size:14px;margin:12px 0 4px}

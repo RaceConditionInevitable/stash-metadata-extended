@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M7 complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. The character and appearance galleries, scene tag search, URL editing and contextual assignments were verified on Linux x64. The rules engine has passed offline verification. Guided tagging, contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
+**Development preview · M8 complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. The character and appearance galleries, scene tag search, URL editing and contextual assignments were verified on Linux x64. The rules engine has passed offline verification. Guided and free-form editing were verified on Linux x64. Contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
 
 > Use the isolated development instance only. SMX writes native scene and tag data, performer links and images. Installation against a personal or production library has not been validated.
 
@@ -10,6 +10,7 @@ SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV co
 
 - **Browse scenes.** Search native metadata, combine tags and performers, and open a result directly in the player. Enable **Inspect on click** to review metadata first. Stash v0.32.1 streams only the primary file. [See the playback limits](docs/dev-environment.md#m4a-scene-browser-and-playback).
 - **Browse characters.** Open **Characters** or **Unknown Characters** and switch to **Appearances** to browse variants. Open a portrait to see references or follow its source scene. Use **Identify** to link an existing performer after review. [See how the galleries work](docs/dev-environment.md#m5a-character-galleries).
+- **Tag with guidance.** Choose **Guided Tagger**, select Quick or Detailed and open a scene. Switch to Free-form for corrections, pause and resume in the same tab, then review and save once. [Try the guided workflow](docs/dev-environment.md#m8-guided-and-free-form-editing).
 - **Edit a scene.** Choose **Edit scene** to update native details, URLs and scene tags or add local characters, appearances and frame references. Identify a character by linking an existing performer. Review all changes before saving. Keep one editing tab per scene.
 - **Edit relationships.** Choose a tag and signature, assign one or more characters to each role and add timing when known. Open the same fact from either perspective. [Try the Relationships tab](docs/dev-environment.md#m6-contextual-assignments).
 - **Organize tags visually.** Create branches for related categories and leaves for tags. A tag can appear in several leaves while keeping one primary home. Counts include each tag only once per subtree.
@@ -72,6 +73,7 @@ uv --no-cache run --locked smx-dev test
 uv --no-cache run --locked python -m m4_probe
 uv --no-cache run --locked python -m m4a_probe
 uv --no-cache run --locked python -m m5_probe
+uv --no-cache run --locked python -m m8_probe
 ```
 
 The browser suite checks the plugin shell and component gallery. The separate M4 probe exercises tag and category writes, restart and backup restoration in a temporary instance with synthetic data.

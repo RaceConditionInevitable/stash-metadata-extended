@@ -4,7 +4,7 @@ import {validateDomain} from '../../core/validate'
 import {allowsScene,changes,removableTag,type Metadata} from '../../core/sceneEdit'
 import {openScene,sorted,same,type Catalog,type Decision} from '../../core/sync'
 import {registrySchema,type Tag,type Snapshot} from '../../core/taxonomy'
-import {assets,type Upload} from './artwork'
+import {assets,nativeImage,type Upload} from './artwork'
 import {adapter,type SceneDetail,type Named} from './probe'
 import {stashTransport,taxonomyRepository} from './taxonomy'
 import {synchronizer} from './sync'
@@ -88,6 +88,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     if(existing && !state.instanceId) throw Error('Scene registry missing. Restore the matching registry before editing.')
     return state
   }
+  const artwork=new Map<string,{id:string,native?:string,key:string|null}>()
   async function catalog():Promise<Catalog> {
     const entries=await taxonomy.read()
     if(selected.length) {
@@ -108,6 +109,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       const ext=tag.extension
       if(!ext) continue
       const key=relationshipKey(tag.id,ext.catalogKey)
+      if(!artwork.has(key)) artwork.set(key,{id:tag.id,native:nativeImage(tag),key:ext.artwork})
       mappings.push({key,instanceId,tagId:tag.id})
       definitions.push({key,displayName:tag.name,revision:ext.definitionRevision,
         primaryCategoryId:ext.primary??'uncategorized',secondaryCategoryIds:ext.secondary,
@@ -213,7 +215,11 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     return {ownership,optional:plan.ambiguous.filter(l=>l.kind==='tag' && !tags.remove.includes(l.nativeId)).map(l=>l.nativeId),save,initialize,changes:edits,
       tags:plan.tags,performers:plan.performers,frames:pending.length}
   }
-  return {context:base.context,mappings:base.mappings,draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
+  // Keep the stale check independent of temporary IDs for an uninitialized library.
+  const signature=JSON.stringify([initialId===proposed?null:initialId,row.id,file.id,base.stamp,
+    base.native,base.tags,base.performers,base.field,base.context.definitions])
+  const baseline=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature)))).join('.')
+  return {artwork,baseline,context:base.context,mappings:base.mappings,draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
 }
 
 export type EditSession=Awaited<ReturnType<typeof beginEdit>>

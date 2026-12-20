@@ -10,8 +10,8 @@
   import Confirm from '../shared/Confirm.svelte'
   import Field from '../shared/Field.svelte'
 
-  let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,video,working}:{
-    doc:Scene,people:Named[],uploads:Upload[],editing:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void
+  let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,compactLooks=false,video,working}:{
+    doc:Scene,people:Named[],uploads:Upload[],editing:boolean,compactLooks?:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void
   }=$props()
   let selected=$state<string>(history.state?.smxCharacter)
   const active=$derived(doc.characters.find(c=>c.id===selected)??doc.characters[0])
@@ -105,32 +105,44 @@
     {:else if character.notes}<p>{character.notes}</p>{/if}
     {@render references(character)}
     {#each variants as look,i (look.id)}
-      <section aria-label={'Appearance '+(i+1)}>
-        <Portrait list {uploads} entry={{scene:doc.sceneId,title:'',character,person,variants,look}}
-          caption={look.intervals.map(t=>t.start+'–'+t.end+' s').join(', ') || (look.timing==='whole-file'?'Whole file':'Timing unknown')}/>
-        {#if editing}
-          <Field label="Appearance label" bind:value={look.label} required/>
-          {#each look.intervals as interval,j}
+      {#snippet appearanceFields()}
+        <section aria-label={'Appearance '+(i+1)}>
+          <Portrait list {uploads} entry={{scene:doc.sceneId,title:'',character,person,variants,look}}
+            caption={look.intervals.map(t=>t.start+'–'+t.end+' s').join(', ') || (look.timing==='whole-file'?'Whole file':'Timing unknown')}/>
+          {#if editing}
+            <Field label="Appearance label" bind:value={look.label} required/>
+            {#each look.intervals as interval,j}
+              <div class="row">
+                <label>Start (s)<input type="number" min="0" step="any" bind:value={interval.start}/></label>
+                <label>End (s)<input type="number" min="0" step="any" bind:value={interval.end}/></label>
+                <button onclick={()=>{
+                  look.intervals.splice(j,1)
+                  if(!look.intervals.length) look.timing='unknown'
+                }}>Remove interval</button>
+              </div>
+            {/each}
             <div class="row">
-              <label>Start (s)<input type="number" min="0" step="any" bind:value={interval.start}/></label>
-              <label>End (s)<input type="number" min="0" step="any" bind:value={interval.end}/></label>
               <button onclick={()=>{
-                look.intervals.splice(j,1)
-                if(!look.intervals.length) look.timing='unknown'
-              }}>Remove interval</button>
+                const start=video?.currentTime??0
+                look.intervals.push({start,end:Math.min(start+1,video?.duration||Infinity)})
+                look.timing='ranges'
+              }}>Add interval</button>
+              <button onclick={()=>ask('appearance',look.id)}>Remove appearance</button>
             </div>
-          {/each}
-          <div class="row">
-            <button onclick={()=>{
-              const start=video?.currentTime??0
-              look.intervals.push({start,end:Math.min(start+1,video?.duration||Infinity)})
-              look.timing='ranges'
-            }}>Add interval</button>
-            <button onclick={()=>ask('appearance',look.id)}>Remove appearance</button>
-          </div>
-        {/if}
-        {@render references(look)}
-      </section>
+          {/if}
+          {@render references(look)}
+        </section>
+      {/snippet}
+      {#if compactLooks}
+        <details>
+          <summary>
+            <span>Appearance {i+1}</span> {look.label || 'Untitled'}
+          </summary>
+          {@render appearanceFields()}
+        </details>
+      {:else}
+        {@render appearanceFields()}
+      {/if}
     {/each}
     {#if editing}<button onclick={()=>variant(character.id)}>Add appearance</button>{/if}
   </article>
@@ -151,6 +163,11 @@
   h3 {font-size:15px;margin:20px 0 8px}
   @media(max-width:540px){.portraits {grid-template-columns:repeat(2,minmax(0,1fr))}}
   article.editing {border-top:1px solid var(--edge);margin:12px 0;padding-top:8px}
+  details {border-top:1px solid var(--line)}
+  summary {cursor:pointer;min-height:var(--control);padding:8px 4px;overflow-wrap:anywhere}
+  summary span {color:var(--sub);font-size:12px;margin-right:8px}
+  summary::marker,details[open] summary {color:var(--accent)}
+  summary:hover {background:var(--raised)}
   section {margin:12px 0;padding-left:12px;border-left:2px solid var(--line)}
   .row {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
   label {display:block;margin:4px 0}

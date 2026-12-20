@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {returnToResults,type WorkflowMode} from '../../plugin/routes'
   import {onMount} from 'svelte'
   import {sceneReader,title,media} from '../../adapters/stash/scenes'
   import type {SceneDetail} from '../../adapters/stash/probe'
@@ -7,9 +8,10 @@
   import TagChip from '../shared/TagChip.svelte'
   import Media from './Media.svelte'
   import Editor from './Editor.svelte'
-  let {id,guard,focusId}:{focusId?:string,id:string|null,guard:(value:boolean)=>void}=$props()
+  let {id,guard,focusId,mode}:{mode?:WorkflowMode,focusId?:string,id:string|null,guard:(value:boolean)=>void}=$props()
   let row=$state<SceneDetail|null>(), error=$state(''), retry=$state(0), selected=$state('')
   const fromResults=$derived(!!id && history.state?.smxDetail===id)
+  const fromGuide=$derived(fromResults?!!history.state?.smxGuided:mode==='guided')
   let video=$state<HTMLVideoElement>(),editing=$state(false)
   let heading:HTMLElement
   onMount(()=>{heading.focus(); window.scrollTo(0,0)})
@@ -29,8 +31,8 @@
   })
 </script>
 <section tabindex="-1" bind:this={heading} aria-label="Scene detail">
-  <strong>Scenes</strong>
-  <Breadcrumbs ancestors={[{label:'Scenes',href:'#scenes',back:fromResults}]} current={row?title(row):'Scene detail'}/>
+  <strong>{mode==='guided'?'Guided Tagger':'Scenes'}</strong>
+  <Breadcrumbs ancestors={[{label:fromGuide?'Guided Tagger':'Scenes',href:fromGuide?'#guided-tagger':'#scenes',back:fromResults && returnToResults}]} current={row?title(row):'Scene detail'}/>
 
   {#if error}
     <Notice kind="error" message={error} retry={()=>retry++}/>
@@ -41,7 +43,7 @@
   {:else}
     {@const scene=row}
     {@const file=row.files.find(f=>f.id===selected)}
-    <Editor {row} {focusId} primary={!!file && file.id===row.files[0]?.id} {video}
+    <Editor {mode} {row} {focusId} primary={!!file && file.id===row.files[0]?.id} {video}
       update={value=>row=value} guard={value=>{editing=value;guard(value)}}>
       {#snippet player(count)}
         <div class="playback">
@@ -76,7 +78,8 @@
     </Editor>
   {/if}
   {#if fromResults}
-    <button onclick={()=>history.back()}>Return to results</button>
+    <button onclick={returnToResults}>Return to results</button>
+  {:else if fromGuide}<a href="#guided-tagger">Return to Guided Tagger</a>
   {:else}<a href="#scenes">Return to scenes</a>{/if}
 </section>
 <style>

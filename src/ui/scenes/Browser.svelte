@@ -13,6 +13,8 @@
   import Choices from './Choices.svelte'
   import Metadata from './Metadata.svelte'
 
+  let {guided=false}:{guided?:boolean}=$props()
+  let profile=$state(history.state?.profile==='detailed'?'detailed':'quick')
   const names=z.array(z.object({id:z.string().regex(/^[1-9]\d*$/),name:z.string()}))
   const filters=z.object({tags:names,performers:names})
   const saved=z.object({
@@ -36,15 +38,15 @@
 
   function remember(focus:string,y:number) {
     const scenes=$state.snapshot({search,sort,applied,draft,page,limit,size,list,inspectOnClick,y,focus})
-    history.replaceState({...history.state,scenes},'')
+    history.replaceState({...history.state,scenes,profile},'')
   }
   // Persist controls on refresh. Capture exact scroll and focus before opening details.
   $effect(()=>{
-    if(location.hash==='#scenes') remember(restore?.focus??'',restore?.y??0)
+    if(location.hash===(guided?'#guided-tagger':'#scenes')) remember(restore?.focus??'',restore?.y??0)
   })
   function details(id:string) {
     remember(id,window.scrollY)
-    history.pushState({smxDetail:id},'','#scenes/'+encodeURIComponent(id))
+    history.pushState({smxDetail:id,smxSteps:1,smxGuided:guided,profile},'',(guided?'#guided-tagger/':'#scenes/')+encodeURIComponent(id))
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function clear(){
@@ -105,14 +107,18 @@
     {#if row}
       <h2>{title(row)}</h2>
       <div class="row">
-        <button data-primary onclick={()=>details(row!.id)}>Open details</button>
+        <button data-primary onclick={()=>details(row!.id)}>{guided?'Start tagging':'Open details'}</button>
       </div>
       <Metadata {row}/>
     {:else}<p>Choose a scene from the results.</p>{/if}
   {/snippet}
   <section>
     <div class="row">
-      <h1 bind:this={heading} tabindex="-1">Scenes</h1>
+      <h1 bind:this={heading} tabindex="-1">{guided?'Guided Tagger':'Scenes'}</h1>
+      {#if guided}
+        <label>Profile <select bind:value={profile}><option value="quick">Quick</option><option value="detailed">Detailed</option></select></label>
+        <span>Choose a scene to start or resume.</span>
+      {/if}
       {#if result}<span role="status">{result.count} {result.count===1?'result':'results'}</span>{/if}
     </div>
     <Toolbar label="Scenes" {sorts} pagesOnly bind:search bind:sort bind:list bind:size {count}

@@ -18,7 +18,7 @@ export const preview = import.meta.env.MODE === 'playground'
 export function resolveRoute(hash:string) {
   if (preview && (hash === '#'+preview.id || hash.startsWith('#'+preview.id+'/'))) return preview
   const section=hash.split(/[/?]/)[0]
-  if(section==="#characters" || section==="#scenes" || section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
+  if(section==="#guided-tagger" || section==="#characters" || section==="#scenes" || section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
   return routes.find(route => "#" + route.id === hash) ?? routes[0]
 }
 
@@ -41,4 +41,34 @@ export function characterRoute(hash:string) {
 export function characterLink(scene:string,character:string,appearance?:string) {
   return '#characters/'+encodeURIComponent(scene)+'/'+encodeURIComponent(character)+
     (appearance===undefined?'':'/appearances/'+encodeURIComponent(appearance))
+}
+
+export function workflow(hash:string) {
+  const guided=/^#guided-tagger\/([1-9]\d*)$/.exec(hash)
+  if(guided) return {id:guided[1],mode:'guided' as const}
+  const edit=/^#scenes\/([1-9]\d*)\/(edit|review)$/.exec(hash)
+  if(edit) return {id:edit[1],mode:edit[2] as 'edit'|'review'}
+}
+export type WorkflowMode = NonNullable<ReturnType<typeof workflow>>['mode']
+export function sceneKey(hash:string) {
+  const route=workflow(hash)
+  const assignment=/^#scenes\/([1-9]\d*)\/assignments\/[^/]+$/.exec(hash)
+  const id=route?.id??assignment?.[1]
+  return id?'#scenes/'+id:hash
+}
+
+// Preserve the originating result entry through mode changes, including Back/Forward.
+export function navigateEditor(scene:string,profile:string,next?:WorkflowMode,replace=false) {
+  const hash=next==='guided'?'#guided-tagger/'+scene:'#scenes/'+scene+(next?'/'+next:'')
+  if(location.hash===hash) return
+  const state={...history.state,profile}
+  if(!replace && state.smxDetail===scene) state.smxSteps=(state.smxSteps??1)+1
+  if(replace) history.replaceState(state,'',hash)
+  else history.pushState(state,'',hash)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
+export function returnToResults() {
+  const steps=history.state?.smxSteps
+  history.go(Number.isSafeInteger(steps) && steps>0 && steps<history.length ? -steps : -1)
 }

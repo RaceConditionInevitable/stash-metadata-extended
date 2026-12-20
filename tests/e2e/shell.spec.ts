@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(mode?.startsWith('m4') || mode?.startsWith('m5') || mode?.startsWith('m6') || false)
+  test.skip(['m4','m5','m6','m8'].some(prefix=>mode?.startsWith(prefix)))
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -64,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','guided-tagger'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()
@@ -449,5 +449,12 @@ test('scene browser inherits light scheme',async({page})=>{
     await expect(page.getByRole('button',{name:'Edit scene'})).toHaveCSS('color-scheme','light')
     await page.getByRole('button',{name:'Relationships'}).click()
     await expect(page.getByRole('button',{name:'Relationships'})).toHaveCSS('color-scheme','light')
+    const guide=page.getByRole('button',{name:'Guided tagging'})
+    if(await guide.isEnabled()) {
+      await guide.press('Enter')
+      await expect(page.getByRole('toolbar',{name:'Guided steps'})).toHaveCSS('color-scheme','light')
+      await page.getByRole('button',{name:'Cancel edits'}).click()
+      await page.getByRole('button',{name:'Discard edits'}).click()
+    }
   }
 })

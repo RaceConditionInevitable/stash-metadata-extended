@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolveRoute, routes, preview } from "../plugin/routes";
+  import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
   import Gallery from "./characters/Gallery.svelte";
   import CharacterDetail from "./characters/Detail.svelte";
   import Scenes from "./scenes/Scenes.svelte";
@@ -44,8 +44,10 @@
     }
   }
   async function navigate() {
-    if(editingScene && window.location.hash!==hash) {
-      if(!window.confirm('Discard unsaved scene edits?')) {
+    const next=window.location.hash
+    const switching=workflow(next) && sceneKey(next)===sceneKey(hash)
+    if(editingScene && next!==hash && !switching) {
+      if(!window.confirm(workflow(hash)?'Leave editing? Keep the recovery copy in this tab.':'Discard unsaved scene edits?')) {
         history.pushState(sceneEntry,'',hash)
         return
       }
@@ -108,8 +110,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
-    {:else if current.id==="scenes"}
-      {#key hash}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+    {:else if current.id==="scenes" || current.id==="guided-tagger"}
+      {#key sceneKey(hash)}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="characters" || current.id==="unknown-characters"}
       {#key hash}
         {#if hash==="#characters" || hash==="#unknown-characters"}
@@ -125,7 +127,7 @@
         <h1 bind:this={heading} tabindex="-1">{current.title}</h1>
         {#if current.id === "dashboard"}
           <h2>Explore the SMX preview</h2>
-          <p>Choose a section to explore the layout. Browse scenes, categories and tags. Guided tagging is planned.</p>
+          <p>Choose a section to explore the layout. Browse scenes, categories and tags. Open Guided Tagger to review a scene.</p>
           <p>Use <b>Classic Stash</b> to open your library or manage your server.</p>
         {:else}
           <h2>Not yet available</h2>

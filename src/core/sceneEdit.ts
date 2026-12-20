@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Appearance,Character,Scene,Signature} from './model.ts'
+import type {Appearance,Character,Scene,Signature,EntityRef,ReviewState} from './model.ts'
 
 export const metadataSchema=z.strictObject({
   title:z.string(),date:z.iso.date().nullable(),director:z.string(),code:z.string(),
@@ -54,6 +54,19 @@ export function describe(row:Character|Appearance) {
   return parts.filter(Boolean).join(' · ')
 }
 
+export function answerKey(questionId:string,entity:EntityRef) {
+  return JSON.stringify([questionId,entity.type,entity.id])
+}
+export function answerLabel(answer?:ReviewState) {
+  if(answer?.status==='answered') {
+    if(answer.explicitNone) return 'Explicit none'
+    if(answer.excludedTagKeys.length) return 'Excluded · '+answer.excludedTagKeys.join(', ')
+    return 'Answered'
+  }
+  return answer?.status==='reviewed-unknown'?'Reviewed unknown':
+    answer?.status==='not-applicable'?'N/A':'Not reviewed'
+}
+
 export function changes(original:Scene,next:Scene,before:Metadata,after:Metadata) {
   const display=(value:Metadata[keyof Metadata])=>
     (Array.isArray(value)?value.join(' · '):String(value??''))||'Empty'
@@ -72,6 +85,15 @@ export function changes(original:Scene,next:Scene,before:Metadata,after:Metadata
       result.push({label:(parent?'Appearance of '+parent:'Character')+' · '+id.slice(0,8),
         before:old?describe(old):'New',after:row?describe(row):'Removed'})
     }
+  }
+  const reviews=(doc:Scene)=>new Map(doc.reviewStates.map(r=>[answerKey(r.questionId,r.entity),r]))
+  const previous=reviews(original), current=reviews(next)
+  for(const key of new Set([...previous.keys(),...current.keys()])) {
+    const a=previous.get(key), b=current.get(key)
+    if(JSON.stringify(a)===JSON.stringify(b)) continue
+    const r=b??a!
+    result.push({label:'Question · '+r.questionId+' · '+r.entity.type+' #'+r.entity.id,
+      before:answerLabel(a),after:answerLabel(b)})
   }
   return result
 }
