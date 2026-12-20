@@ -1,8 +1,6 @@
 # SMX visual references
 
-Extract the enclosing ZIP into the existing SMX repository root. This adds `docs/ui-reference/` and `CODEX-M3A-REVISION.md` only; no source files or existing roadmap are replaced. Commit or retain separately as desired. These references reconstruct the design discussed in ChatGPT; they are not literal exports of the earlier interactive chat components.
-
-Read `DESIGN-BRIEF.md` first. The mockups are static PNG compositions (not screenshots of the actual plugin or the HTML prototype). Titles, counts, scenes and portraits are fictional. All tag images are the original 177 SVGs copied solely to make the reference portable. The prototype uses no network, API, production Stash or additional dependencies. Open `index.html` in a browser; if local-file loading is restricted, use `python -m http.server 8765 --bind 127.0.0.1 --directory docs/ui-reference` from repo root and open http://127.0.0.1:8765. The prototype is optional; JavaScript syntax was checked, but browser execution in the authoring environment was blocked by browser policy, so interactions are unverified. It is not a functional app and does not implement all mock controls. Use the PNGs and brief as the visual authority, then verify the real Svelte implementation. Do not copy fixture artwork into production.
+Start with the [visual brief](DESIGN-BRIEF.md). The eleven PNGs illustrate layout and density using fictional records and original tag SVGs. The optional [HTML prototype](index.html) runs locally without external dependencies. Its controls illustrate design ideas. The [design system](../design-system.md) and plugin browser tests define actual behavior.
 
 ## Reference index
 

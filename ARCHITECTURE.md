@@ -1,49 +1,35 @@
 # Architecture
 
-## Boundaries
+SMX runs in a separate same-origin document served by the standard Stash plugin loader. Classic Stash remains available for scanning, administration and file management.
 
 ```mermaid
 flowchart TD
-  U[Svelte 5 standalone browser app] --> C[Pure TypeScript metadata engine]
-  U --> A[Stash adapter / lifecycle]
-  C --> P[Persistence interface]
-  P --> A
-  A --> G[Stash GraphQL and supported plugin APIs]
+  U[Svelte 5 plugin UI] --> C[Pure TypeScript metadata engine]
+  U --> A[Stash adapters]
+  A --> G[Stash GraphQL]
   G --> S[(Stash native database and media)]
-  P -. M1 feasibility .-> R[Plugin-managed registry and image storage]
-  X[Optional local AMV Analyzer] -. versioned proposals .-> U
+  G -->|runPluginOperation| H[On-demand SMX helper]
+  H --> R[(SMX registry and artwork)]
+  X[Optional local AMV Analyzer] -. planned proposals .-> U
 ```
-
-Same-origin plugin frontend where supported; no new long-running production server. The browser does no ML inference. The alternative UI focuses on media browsing, playback, metadata, questionnaires and filtering, with classic Stash available for scanning/admin. Prefer a dedicated SMX entry/navigation path and isolated mount rather than globally replacing native routes. Investigate StashUI as a reference, but verify exact behavior against installed version. Do not assume hash routing, module scripts or dynamic chunks are accepted until tested.
 
 ## Frontend delivery
 
-The approved M0B shell hosts SMX in a separate same-origin plugin document. The [UI contract](docs/ui.md) extends its fragment navigation while preserving the explicit Classic Stash exit. M3A supplies reusable presentation components. M4A owns the scene list and player, M5 extends scene detail, and M9 adds advanced search to the same list. Guided and free-form editors share a staged draft and the same domain validation and save contract. These are delivery responsibilities within the existing boundaries. The [roadmap](ROADMAP.md) defines when they become available.
-
-## Proposed source layout (create during milestones)
-
-```
-src/core/{entities,assignments,categories,relationships,rules,questionnaires,validation,synchronization,search}/
-src/adapters/{stash,persistence,analyzer}/
-src/ui/{components,layouts,pages,editors,questionnaire,state}/
-src/plugin/{bootstrap.ts,navigation.ts,lifecycle.ts}
-plugin/                 # manifest/build template
-scripts/                # uv tooling + supplied validator
-smx_dev/                # Python CLI package (M0A)
-tests/{unit,integration,e2e}/
-fixtures/               # synthetic data, no production media
-catalog/                # immutable original assets + seed definitions
-.dev/                   # disposable local server and generated data
-```
-
-Strict TypeScript and Zod runtime validation; GraphQL Code Generator from pinned schema; Vite build with deterministic asset handling. Svelte state is UI/draft state; core functions are pure and independent. IndexedDB is a disposable cache only, keyed by instance/schema/revision. Runtime uses no Node server or Vite process. npm lockfile and uv.lock committed once generated. Keep source and compiled artifacts separate; production package only includes needed assets and any verified helper.
-
-## Interfaces
-
-Use typed repositories (`SceneRepository`, `TagRepository`, `RegistryRepository`, `AssetRepository`) that read validated snapshots and write only explicit change sets. Stash adapter handles auth, API errors even on HTTP 200, pagination, missing/deleted IDs, schema compatibility and verified write semantics. Domain objects use tagged entity references; never route by display name. Core returns structured diagnostics with severity, code and affected entity/question/assignment. UI renders staged state and explicit diffs. Future persistence providers may change without changing core or UI semantics.
+| Location | Responsibility |
+|---|---|
+| [plugin](plugin/) and [src/plugin](src/plugin/) | Manifest, relative Vite assets, Classic Stash entry, lifecycle and [fragment routes](docs/ui.md). Runtime requires neither Node nor a Vite server. |
+| [src/ui](src/ui/) | Svelte 5 views and [Graphite components](docs/design-system.md). Guided and free-form modes share a staged draft, validation, review and explicit save. |
+| [src/core](src/core/) | Pure TypeScript models, typed entity references, Zod validation, rule diagnostics, change plans and projections. Independent of Svelte, the DOM and storage providers. |
+| [src/adapters/stash](src/adapters/stash/) | Same-origin authentication, generated GraphQL types, pinned schema checks, bounded pagination, missing IDs, HTTP and GraphQL errors, validated snapshots and verified writes. |
+| [smx_dev.py](smx_dev.py) and [tests](tests/) | Guarded local CLI, offline tests and disposable browser probes. The npm and uv lockfiles pin dependencies. Builds and test data stay in `.dev/`. |
+| [catalog](catalog/) and [fixtures](fixtures/) | Original assets and seed definitions, plus synthetic examples for validation. |
 
 ## Storage authorities
-Native Stash: scene files, playback, performers, native tag IDs/parent relationships, scene-tag/performer links. SMX: contextual scene document, tag definition extension, category membership, registry records, rule/profile definitions. Native tags are a projection for compatibility, not proof of any contextual relationship. Browser data is not authoritative. Song/recording/global catalog records must be server-persistent. See persistence and synchronization docs for details.
 
-## Release strategy
-One versioned plugin, no automatic production writes or migrations; backup/export, dry-run and rollback guidance. Support pinned v0.32.1 first, test future releases in isolated environments. Keep classic Stash functional even if SMX is disabled. Publish license/third-party notices after user determines project license; no copied code in handover.
+Stash owns media, playback, performers, native tag IDs, genre parents and scene links. SMX stores versioned scene and tag documents in native custom fields. The [helper](plugin/taxonomy.py) owns a separate category registry, pending operations and artwork. Native tags project confirmed contextual facts alongside direct and external links. A flat tag cannot identify its subject.
+
+Rules and profiles are built in through M8. Browser storage supports preferences and draft recovery only. Future shared profiles, saved filters, songs and recordings require durable server storage. See [persistence](docs/persistence.md) and [synchronization](docs/synchronization.md).
+
+## Release boundaries
+
+Ship one versioned plugin with only required assets and a verified helper runtime. Test Stash upgrades in isolation and preserve Classic Stash when SMX is disabled. Production migration requires backup, dry run and rollback procedures. License selection and third-party notices remain open. The optional [Analyzer](docs/migration-and-analyzer.md) runs inference separately and supplies staged proposals.

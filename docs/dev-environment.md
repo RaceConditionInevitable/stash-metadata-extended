@@ -1,35 +1,16 @@
-# M0A / M0B — disposable local development Stash
+# Disposable Stash development environment
 
-Stash is a compiled Go application. uv manages Python tooling and launches the official native executable as a subprocess. It does not sandbox Stash by itself. Use a fresh project environment and verify every effective path.
+## Isolation and fixtures
 
-## Bootstrap contract
-- Python 3.12 via uv, project-local `.venv`, `pyproject.toml`, `uv.lock`, console script `smx-dev`; commit lockfile, not environment. No global pip installs. Use `uv run` for Python tools and invoke pinned Node/npm tooling from them as appropriate.
-- Pin Stash v0.32.1 and record platform, release asset URL, hash and version output. Download only official release asset; check published checksum if available, otherwise record locally computed SHA-256 without calling it upstream-verified. Use HTTPS, no source compilation. Support Windows/Linux first according to actual host; report unsupported OS explicitly. Verify FFmpeg/ffprobe and prerequisites; no global changes without approval.
-- `.dev/bin`, `config`, `database`, `plugins`, `media`, `generated`, `blobs`, `logs`, `backups`, `run`, and other Stash-specific paths (cache, scraper directories, etc.) explicitly contained under `.dev`. Confirm path resolution for all actual config keys. Set explicit config path and controlled working directory/environment; prevent fallback to home/default Stash or inherited STASH_* environment settings. Verify actual binary help, config docs and startup logs. If first-run setup requires a UI, automate documented steps or report exact manual action; do not invent GraphQL setup calls.
-- Bind to 127.0.0.1:9998 only (not 0.0.0.0); fail on occupied port, verify actual listener and health. Never reuse an existing instance. Test GraphQL version and identify owned dev process. Disable external metadata scrapers and external integrations. Synthetic media only. Development instance may use local-only authentication as documented; never expose tokens or bind publicly.
-- Own process via PID plus executable/start-time/ownership marker, verify before shutdown. Prefer graceful stop; terminate only confirmed owned process. Reset guarded by canonical path checks, marker, explicit confirmation and stopped process. No symlink escapes. Backups via supported Stash mechanism or consistent stopped-instance copy, not copying a live SQLite file alone.
+Use a trusted, exclusive checkout. The [CLI](../smx_dev.py) launches the official Stash v0.32.1 executable. uv manages Python 3.12 in `.venv` with `uv.lock`. Stash runs as a native process with access to local resources.
 
-## CLI contract
-```
-uv sync
-uv run smx-dev setup [--stash-version 0.32.1]
-uv run smx-dev start
-uv run smx-dev status
-uv run smx-dev stop
-uv run smx-dev seed
-uv run smx-dev backup
-uv run smx-dev reset
-uv run smx-dev deploy
-uv run smx-dev watch
-uv run smx-dev test
-```
-setup/start/stop/status/seed/backup/reset in M0A; deploy/watch and browser smoke test M0B. test runs the three Playwright configurations from a stopped instance. Make commands idempotent where safe, report clear errors and paths. No arbitrary URL override for mutating CLI, even via env. `dev.example.toml` is SMX tooling config, NOT actual Stash config.
+- Only `127.0.0.1:9998` is supported. Setup checks the pinned release digest, FFmpeg and ffprobe. Startup refuses an occupied port and verifies the listener, version and effective paths. The default instance has no login. Other accounts on the machine can reach it.
+- Binaries, config, plugins, media, database, blobs, cache, generated data, logs and backups stay under `.dev/`. The CLI checks canonical paths, links and ownership and rebuilds config from an allowlist. It ignores inherited Stash variables and `dev.example.toml`, preserving local secrets and SMX settings. Keep personal files, plugins and scrapers out. A loopback proxy blocks the observed automatic release check but cannot guarantee network isolation.
+- Shutdown checks PID, creation time, executable, arguments and active jobs. Leave foreign processes alone. Backups and resets require a verified stopped instance. Test newer Stash releases separately.
+- Seed creates ten three-second synthetic clips with color cuts and sine tones, two tags and three fictional performers. Compare the mapping hashes after repeated runs. Stable filenames, native IDs and media digests live in `.dev/database/fixtures.json`. Reads are limited to 50 records per type. Ambiguous identities stop seeding. No catalog import or global Unknown performer is created.
 
-## Fixture library
-Generate small deterministic videos using FFmpeg test patterns or solid colors, sine audio, synthetic cut patterns. Aim for 20 small videos eventually, 12 fictional performers, 177 catalog entries (mapping ambiguity must be handled), ~40 sample character tags, ~10 relationship definitions, 8 songs, 12 recordings, ~25 categories, 2 profiles. Counts are targets, not a requirement to create unsupported extended data at M0A. M0A seeds native scenes and basic tags/performers through verified API/scan, future milestones add relevant extended fixtures. No downloaded anime or user media. Idempotent seed stable fixture IDs mapped to native IDs; never silently duplicate records. Ensure no character, one character, unknown, multiple appearances, directional defeat, group fight, multi-song, legacy flat tags, external edit, duplicate name mapping. Use fixtures/scenarios.json as reference.
+[Fixture scenarios](../fixtures/scenarios.json) cover empty and mixed rosters, appearances, directional and group relationships, multiple songs, legacy tags, external edits and duplicate names. Broader coverage targets include 20 clips, 12 performers, the 177-entry catalog, about 40 character tags, ten relationship definitions, eight songs, 12 recordings, about 25 categories and two profiles.
 
-## M0B build and E2E
-Vite/Svelte build outputs standard Stash plugin manifest, JS/CSS/assets. Verify exact manifest fields and loader format (single bundle if needed); no external CDN. Test base-path and auth, mounting/unmounting, back navigation, classic Stash remains usable, no duplicated listeners, CSS isolation, asset reload and plugin disable. Playwright browser install requires approval if sandbox demands. Use local screenshots/logs, never screenshots of production. Future compatibility matrix tests each Stash version in separate dev directory or explicitly reset/snapshot with migration plan; never upgrade the only DB irreversibly.
 ## Linux x64
 
 Use a fresh Linux checkout on a trusted local filesystem with execution enabled. Keep the Windows and Linux environments separate. Install uv, Node.js 24 with npm, FFmpeg and ffprobe on PATH. The CLI uses Python 3.12 and verifies the official [Stash v0.32.1 Linux x64 binary](https://github.com/stashapp/stash/releases/download/v0.32.1/stash-linux) against the release SHA-256 pinned in `smx_dev.py`. Keep port 9998 free. Run from the repository root.
@@ -67,9 +48,9 @@ uv --no-cache run --locked smx-dev seed
 uv --no-cache run --locked smx-dev stop
 ```
 
-Setup fetches the pinned Windows executable if absent, verifies its release digest and copies the two local media tools. Compare the printed mapping hashes across runs. While running, the unauthenticated UI is at http://127.0.0.1:9998/ and is accessible to other local users. Only use this on a trusted machine. The CLI ignores dev.example.toml and inherited Stash settings. It regenerates the config from an allowlist on start, preserving local signing secrets. Use the CLI exclusively. Do not edit the config, run competing clients or manipulate files during operations.
+Setup downloads the verified Windows executable if absent and copies the two local media tools. Use the CLI exclusively. Do not edit the config or run competing clients during operations.
 
-The test clips are three-second synthetic color cuts with sine tones. Scene filenames are stable keys. The mapping at .dev/database/fixtures.json includes IDs and media digests. Native associations illustrate solo, variants, defeat, group and legacy cases. Other clips reserve scenarios for later work. No extended semantics, catalog import or automatic unknown performer creation. The CLI refuses ambiguous records and limits reads to 50 per entity type.
+## Backup and recovery
 
 Backups include the stopped database directory with WAL and sidecars, config including secrets, mapping, media and other data directories. Keep snapshots local. They exclude tools, runtime locks and earlier backups. Reset erases those data directories and keeps tools and snapshots. Restore replaces the same directories. Choose one command while stopped and substitute the ID printed by backup.
 
@@ -105,27 +86,17 @@ uv --no-cache run --locked smx-dev test
 uv --no-cache run --locked smx-dev start
 ```
 
-Open [classic Stash](http://127.0.0.1:9998/), close the native release dialog if present and choose **SMX** next to the brand. The [direct entry](http://127.0.0.1:9998/plugin/smx/assets/index.html) also works. Dashboard is the default. The persistent navigation uses fragments such as #scenes and #unknown-characters. The nine future sections show placeholders. Refreshing or bookmarking a section retains the route. Choose Classic Stash to exit. The separate HTML document isolates styles and provides a fallback link even if mounting fails. The navbar selector and script path are version-specific. The plugin has no API client or metadata writes.
+Open [Classic Stash](http://127.0.0.1:9998/), close the release dialog if present and choose **SMX** beside the brand, or use the [direct entry](http://127.0.0.1:9998/plugin/smx/assets/index.html). Dashboard is the default. Fragment routes survive refresh and bookmarks. The separate document isolates CSS and provides a Classic Stash exit even if mounting fails. The navbar selector and script path are version-specific.
 
-For local edits, run the following in a second terminal while dev Stash is running.
+`smx-dev deploy` builds into `.dev/run/build`, swaps verified files into `.dev/plugins/smx` and records the inventory in `.dev/config/smx-files.json`. Unknown plugins, changed files, links and scrapers block deployment. Deploy again after reset or restoring a pre-plugin snapshot.
 
-```powershell
-uv --no-cache run --locked smx-dev watch
-```
+For local edits run `uv --no-cache run --locked smx-dev watch` in a second terminal. It checks timestamps once per second and redeploys after changes. Refresh after deployment. Restart for manifest changes. Stop between builds with `uv --no-cache run --locked smx-dev stop`. Watch exits with that instance.
 
-Watch checks source timestamps once a second and runs the same build and deployment after changes. Refresh the browser after the deployment message. Restart Stash for manifest changes. Stop with the following command between builds. Watch exits when that instance exits.
-
-```powershell
-uv --no-cache run --locked smx-dev stop
-```
-
-Deploy builds into .dev/run/build and swaps the verified output into .dev/plugins/smx. The file inventory lives in .dev/config/smx-files.json. Unknown plugins, changed files, links and scrapers fail closed. Only the local CLI deploys files. A reset or restoration of a pre-M0B snapshot requires another deploy.
-
-The test command owns each temporary Stash process, runs Edge headlessly with disposable profiles and restores the original config. It tests enabled, disabled and password-protected startup. The generated password goes to the test process via its environment. Traces, screenshots and video are off. The subpath test strips a simulated /lab/ prefix in Playwright. No reverse proxy is required or tested. Stash serves the built plugin alone after development tools exit.
+`smx-dev test` runs the playground, enabled, disabled and authenticated configurations with disposable browser profiles and restores the original config. Passwords pass through the process environment. Traces and video are disabled. The prefix test simulates `/lab/` in Playwright. No reverse proxy or frontend server runs.
 
 ## Running M1
 
-Use the M0A and M0B prerequisites and a normal Windows account. The probes run TypeScript directly with Node 24, use the project Python interpreter and require Edge. Follow the locked npm install in the M0B section after pulling package-lock.json changes. Use a fresh checkout for npm ci. With the SMX development instance stopped and the M0B shell deployed, run the following from the repository root.
+With the release deployed and development instance stopped, run from the repository root. The probes use Node 24, the project interpreter and the platform browser described above.
 
 ```powershell
 uv --no-cache run --locked smx-dev status
@@ -142,25 +113,9 @@ Schema verification runs tests/m1/schema.mjs with the owned server's introspecti
 
 ## M3A component gallery
 
-With the guarded M0B environment set up and stopped, install the development build locally and start the disposable server.
+With Stash stopped, run `uv --no-cache run --locked smx-dev playground` and then `uv --no-cache run --locked smx-dev start`. Open the [component gallery](http://127.0.0.1:9998/plugin/smx/assets/index.html#dev/components). Changes stay in memory until reload. Narrow preview constrains only the example area. Stop and deploy again to restore the release.
 
-```powershell
-uv --no-cache run --locked smx-dev playground
-uv --no-cache run --locked smx-dev start
-```
-
-Open [Component gallery](http://127.0.0.1:9998/plugin/smx/assets/index.html#dev/components). The gallery uses in-memory examples. Save example updates only the current preview. Reload to reset. The preview selector switches the example area between light and dark. Narrow preview constrains that area independently of the browser width.
-
-Stop the server and restore the usual shell with the following commands.
-
-```powershell
-uv --no-cache run --locked smx-dev stop
-uv --no-cache run --locked smx-dev deploy
-```
-
-Regular deploy and watch use the release build. The playground command uses npm.cmd run build:playground and .dev/run/playground. Regular builds use .dev/run/build. Only use the guarded CLI for local installation.
-
-The existing `uv --no-cache run --locked smx-dev test` command now builds and installs the playground, checks bundle markers, tests it in Edge, then rebuilds and installs the release shell and checks marker exclusion before the enabled, disabled and authenticated regressions. It requires the initial local deploy. Run Python safeguard tests separately while Edge and Stash are stopped.
+The playground uses `npm run build:playground` and `.dev/run/playground`. Deploy and watch use release builds. After initial deployment, `smx-dev test` verifies gallery markers in the playground and their exclusion from the release. Run Python safeguards separately with browser and Stash stopped.
 
 ### Graphite review
 
@@ -222,7 +177,7 @@ On an unknown character or appearance, choose **Identify**, pick an existing per
 
 Each gallery visit reads scene metadata sequentially in pages of 40 to derive local results. The total work grows with the library. Filtering and paging within the loaded results use the in-memory collection. Counts exclude invalid or mismatched documents, which are listed separately. Reload to see edits from other clients. Reads across pages have no transactional snapshot.
 
-For the M5A checks use the M5 setup with the guarded development instance stopped and the release deployed. Run `uv --no-cache run --locked python -m m5a_probe`. It reuses the M5 creation test in a disposable lab, creates colliding local IDs across two scenes and rasterizes the supplied fictional portraits only for that lab. Review the browser captures in `.dev/run/m5a-review/`. The release contains no reference artwork.
+For the M5A checks use the M5 setup with the guarded development instance stopped and the release deployed. Run `uv --no-cache run --locked python -m m5a_probe`. It reuses the M5 creation test in a disposable lab, creates colliding local IDs across two scenes and rasterizes the fictional reference portraits only for that lab. Review the browser captures in `.dev/run/m5a-review/`. The release contains no reference artwork.
 
 ## M6 contextual assignments
 

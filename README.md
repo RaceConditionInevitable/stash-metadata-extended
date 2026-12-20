@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M8 complete.** Categories and tags are ready to try with synthetic data on Windows and Linux x64 using Stash v0.32.1. The character and appearance galleries, scene tag search, URL editing and contextual assignments were verified on Linux x64. The rules engine has passed offline verification. Guided and free-form editing were verified on Linux x64. Contextual search and soundtrack management are planned. See the [roadmap](ROADMAP.md) for the full sequence.
+**Development preview · M8 complete.** Categories and tags were tested on Windows and Linux x64 with synthetic data on Stash v0.32.1. Linux verification also covers galleries, scene tag search, URL editing, contextual assignments and both tagging workflows. Rules have offline tests. See the [roadmap](ROADMAP.md) for contextual search and soundtrack plans.
 
 > Use the isolated development instance only. SMX writes native scene and tag data, performer links and images. Installation against a personal or production library has not been validated.
 

@@ -1,10 +1,6 @@
 # Roadmap — gated milestones
 
-Each milestone ends with actual tests, documented limitations and a review. No production writes or installs until user explicitly requests deployment after migration validation. Build vertical slices, not all features at once. Fixtures can evolve additively without altering original catalog.
-
-SMX is the primary interface for daily browsing, playback, tagging and review. It runs as a standard Stash plugin. Classic Stash stays one explicit action away for administration, scanning, file management and fallback. The [UI contract](docs/ui.md) defines the routes, views, actions, persistence and Playwright journeys for each UI gate. The [acceptance checklist](docs/acceptance.md) adds required domain, integration and regression tests. Both are part of the gates below.
-
-Apply the [SMX design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) to M3A and every subsequent UI gate, including browser review and accessibility checks.
+Each milestone delivers a tested feature and ends with review. Lettered milestones are required. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
 ## Completed and approved through M8
 
@@ -24,7 +20,7 @@ Apply the [SMX design system](docs/design-system.md) and [visual references](doc
 | M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
 | [M8 Guided and free-form editing](docs/ui.md#m8-guided-and-free-form-editing) | Guided questionnaire and free-form metadata editor sharing one draft, validation and review | Verify context deduplication, skip, resume, back, mode switching, retained hidden answers, diff and explicit save. |
 
-See [progress](docs/progress.md) for the accepted implementations and measured limitations. The M0B shell and its placeholder routes remain the starting point. Later gates progressively replace their contents.
+[Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
 ## Remaining milestones in dependency order
 
@@ -40,13 +36,6 @@ See [progress](docs/progress.md) for the accepted implementations and measured l
 
 ## Dependencies and review
 
-Each milestone depends on acceptance of the preceding gate. Lettered milestones are required gates.
+Each row depends on acceptance of the preceding milestone. M3 defines the shared save contract. M8 uses built-in profiles until M10 adds authoring. M11 extends M2 soundtrack identities and M9 search. M12A reviews the complete daily workflow before migration and Analyzer integration.
 
-- Completed sequence — M0A → M0B → M1 → M2 → M3 → M3A → M4 → M4A → M5 → M5A → M6 → M7 → M8.
-- Next sequence — M9 → M10 → M11 → M12 → M12A → M13 → M14.
-
-M3 establishes the save and conflict contract before M3A supplies reusable presentation. M7 provides evaluation before M8 consumes validated profiles. M10 adds authoring. M2 reserves soundtrack identities. M11 enables soundtrack editing and the corresponding filters in the existing scene browser. M12A reviews the daily interface through M12. M13 and M14 retain their own integration gates.
-
-Use the [approved persistence constraints](docs/persistence.md) and [scope decisions](docs/decisions.md). Verify the required server storage before accepting a dependent feature. If blocked, record evidence and options and stop. No silent storage substitution, deferred features or Stash administration.
-
-At each gate run relevant unit tests, actual local integration/E2E when applicable, lint/typecheck and reproducible build. Record OS, Stash version, commands, actual pass/fail, screenshots if helpful, known risks, changed files and exact next prompt. Review Git diff and commit only after user review or explicit instruction.
+Each gate verifies [storage feasibility](docs/persistence.md) and [scope](docs/decisions.md). An unsupported capability blocks dependent work pending review. Evidence includes relevant unit and isolated integration tests, lint and type checks, reproducible builds, environment, commands, results, changed files, limitations and next steps. UI gates include browser review. Commits require diff review and authorization.

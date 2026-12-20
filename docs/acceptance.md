@@ -21,7 +21,7 @@ Apply the [visual acceptance checks](design-system.md#review-for-every-ui-milest
 - M7 offline rules engine — Test true, false and unknown, bounded declarative expressions, quantified contexts, invalid references, cycles and hard versus soft diagnostics. Skip gender-specific questions only when absence is established. Preserve hidden answers.
 - M8 guided and free-form editing — Test no-character scenes, canonical question and entity deduplication through secondary paths, explicit none, unknown and N/A, progress, back, skip and resume. Both modes must produce the same validation, review diff and saved result for equivalent edits.
 
-## Remaining regression coverage
+## Regression coverage and upcoming gates
 
 | Gate | Additional checks alongside the browser journeys |
 |---|---|

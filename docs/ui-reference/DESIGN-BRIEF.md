@@ -1,6 +1,6 @@
 # SMX visual direction — M3A revision
 
-This brief records the agreed design direction, not a new domain architecture. The PNGs are recreated static layout mockups using original tag SVGs and fictional vector artwork; they are not screenshots of an implemented SMX plugin. The optional HTML reference is not production code. Do not copy its mock state or treat its controls as implemented requirements. Use it for composition, spacing and visual direction. Resolve layout details through the real Svelte component gallery and browser tests.
+Use the mockups for composition and spacing. Verify layout in the Svelte component gallery and browser tests. Keep prototype code, mock data and fictional artwork out of the plugin.
 
 ## Design intent
 Form follows function. Create a technical, compact, restrained desktop-style interface whose primary content is imagery, not interface chrome. Avoid marketing headings, large rounded cards, oversized padding, nested cards, gratuitous shadows, gradients, decorative accent colors and pill-shaped controls. Flat image + label compositions are the default for browsing; concise technical forms are the default for editing. Preserve the existing metadata safety/validation/conflict-review components.
