@@ -53,7 +53,11 @@
         {/if}
         <figcaption>
           {#if ref.timestamp!==undefined}
-            <button disabled={!video} onclick={()=>{if(video) video.currentTime=ref.timestamp!}}>{ref.timestamp.toFixed(2)} s</button>
+            {#if !editing && !video}
+              <span>{ref.timestamp.toFixed(2)} s</span>
+            {:else}
+              <button disabled={!video} onclick={()=>{if(video) video.currentTime=ref.timestamp!}}>{ref.timestamp.toFixed(2)} s</button>
+            {/if}
           {/if}
           {#if editing}
             {#if ref.assetId && ref.timestamp!==undefined}

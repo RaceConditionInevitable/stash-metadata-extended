@@ -14,7 +14,7 @@ export type Snapshot = Catalog & {
 }
 type Owner = NonNullable<NonNullable<Scene['lastProjection']>['owners']>[number]
 type Link = Pick<Owner,'kind'|'nativeId'>
-export type Decision = Link & {action:'release-external'|'remove'|'restore'|'accept-removal'}
+export type Decision = Link & {action:'add-direct'|'release-external'|'remove'|'restore'|'accept-removal'}
 export const sorted = (ids:string[]) => [...new Set(ids)].sort()
 export const same = (a:unknown,b:unknown) => JSON.stringify(a) === JSON.stringify(b)
 const matches = (a:Link,b:Link) => a.kind === b.kind && a.nativeId === b.nativeId
@@ -88,6 +88,20 @@ function reconcile(current:Snapshot, previous:Scene, draft:Scene, decisions:Deci
   // An ID remap must never turn a previously verified fact into a silent move.
   if (prior?.owners && !same(prior.owners.filter(o => o.localId !== undefined),old))
     conflicts.push('Stored owners disagree with current mappings or assignments')
+  // Native-only direct links have no assignment ID. Carry them through later
+  // character edits without inferring any facts from legacy flat tags.
+  const direct=prior?.owners?.filter(o=>o.kind==='tag' && o.source==='direct' && o.localId===undefined)??[]
+  for(const owner of direct) {
+    old.push(owner)
+    if(!decisions.some(d=>matches(d,owner) && (d.action==='remove' || d.action==='accept-removal'))) owners.push(owner)
+  }
+  for(const decision of decisions) {
+    if(decision.kind!=='tag' || decision.action!=='add-direct') continue
+    const {nativeId}=decision
+    if(current.tags.includes(nativeId) || owners.some(o=>matches(o,decision))) continue
+    owners.push({kind:'tag',nativeId,source:'direct'})
+    applied.add(decision)
+  }
   for (const kind of ['tag','performer'] as const) {
     const native = kind === 'tag' ? current.tags : current.performers
     const last = (kind === 'tag' ? prior?.tagIds : prior?.performerIds) ?? []

@@ -31,8 +31,8 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
         throw Error('Missing native tag or performer')
     }
     const {[field]:value,...other} = scene.custom_fields
-    const {title,date,director,code,details,rating100,organized}=scene
-    const native=metadataSchema.parse({title,date,director,code,details,rating100,organized})
+    const {title,date,director,code,details,rating100,organized,urls}=scene
+    const native=metadataSchema.parse({title,date,director,code,details,rating100,organized,urls})
     return {...catalog,native,field:value,tags:ids(scene.tags),performers:ids(scene.performers),
       stamp:scene.updated_at,unrelated:JSON.stringify([scene.files,Object.entries(other).sort(([a],[b]) => a.localeCompare(b))])}
   }

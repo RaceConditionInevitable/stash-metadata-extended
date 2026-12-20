@@ -48,7 +48,7 @@ export function sceneReader(signal:AbortSignal) {
   }
 }
 
-export function title(row:Scene) {
+export function title<T extends Pick<Scene,'id'|'title'> & {files:{basename:string}[]}>(row:T) {
   return row.title?.trim() || row.files[0]?.basename || 'Scene '+row.id
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {characterLink} from '../../plugin/routes'
   import {newCharacter,linkPerformer,type Scene,type Character,type Appearance} from '../../core/model'
   import {removal} from '../../core/sceneEdit'
   import type {Named} from '../../adapters/stash/probe'
@@ -14,7 +15,7 @@
   let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,video,working}:{
     doc:Scene,people:Named[],uploads:Upload[],editing:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void
   }=$props()
-  let selected=$state<string>()
+  let selected=$state<string>(history.state?.smxCharacter)
   const active=$derived(doc.characters.find(c=>c.id===selected)??doc.characters[0])
   let target=$state<string>()
   let confirm:Confirm
@@ -92,6 +93,7 @@
     {/each}
   </div>
   <h3>Appearance metadata · {active.label}</h3>
+  <a href={characterLink(doc.sceneId,active.id)}>Open character details</a>
 {/if}
 {#each doc.characters as character,index (character.id)}
   {#if editing || character.id===active?.id}
@@ -155,6 +157,7 @@
   {/if}
 </Confirm>
 <style>
+  a {color:var(--accent)}
   .portraits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px var(--gap)}
   .fallback {font-size:32px;font-weight:600}
   h3 {font-size:15px;margin:20px 0 8px}

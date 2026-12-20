@@ -18,7 +18,7 @@ export const preview = import.meta.env.MODE === 'playground'
 export function resolveRoute(hash:string) {
   if (preview && (hash === '#'+preview.id || hash.startsWith('#'+preview.id+'/'))) return preview
   const section=hash.split(/[/?]/)[0]
-  if(section==="#scenes" || section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
+  if(section==="#characters" || section==="#scenes" || section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
   return routes.find(route => "#" + route.id === hash) ?? routes[0]
 }
 
@@ -27,4 +27,18 @@ export function detailId(hash:string, root:string) {
   const segment = hash.slice(root.length+1)
   if (!hash.startsWith(root+'/') || !segment || segment.includes('/')) return null
   try { return decodeURIComponent(segment) } catch { return null }
+}
+
+export function characterRoute(hash:string) {
+  const match=/^#characters\/([1-9]\d*)\/([^/]+)(?:\/appearances\/([^/]+))?$/.exec(hash)
+  if(!match) return null
+  try {
+    return {scene:match[1],character:decodeURIComponent(match[2]),
+      appearance:match[3]?decodeURIComponent(match[3]):undefined}
+  } catch {return null}
+}
+
+export function characterLink(scene:string,character:string,appearance?:string) {
+  return '#characters/'+encodeURIComponent(scene)+'/'+encodeURIComponent(character)+
+    (appearance===undefined?'':'/appearances/'+encodeURIComponent(appearance))
 }

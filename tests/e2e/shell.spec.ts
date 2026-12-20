@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(mode?.startsWith('m4') || mode?.startsWith('m5-') || false)
+  test.skip(mode?.startsWith('m4') || mode?.startsWith('m5') || false)
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -64,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','categories','all-tags'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()
@@ -104,6 +104,11 @@ test('prefixed plugin assets on a simulated subpath', async ({page}) => {
   await page.goto('/lab'+path+'#all-tags')
   await expect(page.getByRole('searchbox',{name:'Search All Tags'})).toBeVisible()
   await page.goto('/lab'+path+'#unknown-characters')
+  await expect(page.locator('h1')).toHaveText('Unknown Characters')
+  await expect(page.getByRole('searchbox',{name:'Search Unknown Characters'})).toBeVisible()
+  await page.goto('/lab'+path+'#characters/999999999/local')
+  await expect(page.getByText('Character or appearance not found in this scene.')).toBeVisible()
+  await page.goBack()
   await expect(page.locator('h1')).toHaveText('Unknown Characters')
   await expect(page.locator('nav')).toBeHidden()
   await page.getByRole('button',{name:'Toggle navigation'}).click()
@@ -433,6 +438,8 @@ test('scene browser inherits light scheme',async({page})=>{
   test.skip(mode!=='playground')
   await page.goto(path+'#dev/components')
   await page.getByLabel('Colour scheme').selectOption('light')
+  await page.getByRole('navigation',{name:'SMX'}).getByRole('link',{name:'Characters',exact:true}).click()
+  await expect(page.getByRole('searchbox',{name:'Search Characters'})).toHaveCSS('color-scheme','light')
   await page.getByRole('navigation',{name:'SMX'}).getByRole('link',{name:'Scenes',exact:true}).click()
   await expect(page.getByRole('searchbox',{name:'Search Scenes'})).toHaveCSS('color-scheme','light')
   await expect(page.getByText(/^\d+ results?$/)).toBeVisible()

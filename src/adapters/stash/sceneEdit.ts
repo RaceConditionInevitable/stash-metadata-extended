@@ -1,8 +1,8 @@
 import {sceneSchema,type Scene,type Definition} from '../../core/model'
 import {validateDomain} from '../../core/validate'
-import {changes,type Metadata} from '../../core/sceneEdit'
+import {allowsScene,changes,removableTag,type Metadata} from '../../core/sceneEdit'
 import {openScene,sorted,same,type Catalog,type Decision} from '../../core/sync'
-import {registrySchema} from '../../core/taxonomy'
+import {registrySchema,type Tag,type Snapshot} from '../../core/taxonomy'
 import {assets,type Upload} from './artwork'
 import {adapter,type SceneDetail,type Named} from './probe'
 import {stashTransport,taxonomyRepository} from './taxonomy'
@@ -10,7 +10,7 @@ import {synchronizer} from './sync'
 
 const key='smx.scene.v1'
 
-export function sceneDocument(row:SceneDetail) {
+export function sceneDocument(row:Pick<SceneDetail,'id'|'custom_fields'> & {files:{id:string}[]}) {
   const raw=row.custom_fields[key]
   if(raw===undefined) return null
   if(typeof raw==='string') {
@@ -46,6 +46,25 @@ function linked(doc:Scene|null) {
   ])
 }
 
+export function safeSceneUrl(value:string) {
+  if(!/^https?:\/\/[^/\s]/i.test(value) || /[\s\\]/.test(value)) return false
+  try {
+    const url=new URL(value)
+    return !!url.hostname && !url.username && !url.password
+  } catch {return false}
+}
+
+export type SceneTag=Pick<Tag,'id'|'name'|'stamp'> & {revision:number}
+export type TagEdits={add:SceneTag[],remove:string[]}
+
+function sceneOptions(entries:Snapshot) {
+  if(entries.registry.pending) throw Error('Finish the pending taxonomy operation first.')
+  return entries.tags.flatMap(({extension,id,name,stamp})=>
+    extension && allowsScene(extension.signatures)
+      ?[{id,name,stamp,revision:extension.definitionRevision}]:[])
+    .sort((a,b)=>a.name.localeCompare(b.name,'en') || a.id.localeCompare(b.id))
+}
+
 export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal:AbortSignal) {
   const send=stashTransport(signal)
   const api=adapter(send)
@@ -61,6 +80,8 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
   const detached=sorted(existing?.characters.flatMap(c=>
     c.performerId && !row.performers.some(p=>p.id===c.performerId)?[c.performerId]:[])??[])
   const retained=linked(existing).filter(id=>!detached.includes(id))
+  const taxonomy=taxonomyRepository(send,paths)
+  let selected:SceneTag[]=[]
   let people=retained
   async function registry() {
     const response=await api('Operation',{plugin:'smx',args:{mode:'taxonomy.read'}})
@@ -70,7 +91,14 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     return state
   }
   async function catalog():Promise<Catalog> {
-    const entries=referenceKeys.size?await taxonomyRepository(send,paths).read():null
+    const entries=referenceKeys.size || selected.length?await taxonomy.read():null
+    if(entries && selected.length) {
+      const current=sceneOptions(entries)
+      for(const tag of selected) {
+        if(!same(current.find(t=>t.id===tag.id),tag))
+          throw Error('Scene tag changed or no longer allowed: '+tag.name+'. Reload before saving.')
+      }
+    }
     const state=entries?.registry??await registry()
     if(state.pending || (existing && !state.instanceId)) throw Error('Registry unavailable or pending.')
     const instanceId=state.instanceId??proposed
@@ -93,19 +121,37 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
   const sync=synchronizer(api,catalog)
   const base=await sync.read()
   if(!same(base.native,{title:row.title,date:row.date,director:row.director,code:row.code,
-    rating100:row.rating100,organized:row.organized,details:row.details}) ||
+    rating100:row.rating100,organized:row.organized,details:row.details,urls:row.urls}) ||
     base.stamp!==row.updated_at || base.field!==row.custom_fields[key] ||
     !same(base.performers,sorted(row.performers.map(p=>p.id))) || !same(base.tags,sorted(row.tags.map(t=>t.id))))
     throw Error('Scene changed. Reload before editing.')
   const original=openScene(base,detached)
   const native=base.native!
-  async function review(draft:Scene,metadata:Metadata,uploads:Upload[],restore:string[]=[]) {
+  async function tagOptions() {
+    const entries=await taxonomy.read()
+    if(entries.registry.instanceId && entries.registry.instanceId!==initialId)
+      throw Error('Registry changed. Reload this scene.')
+    return sceneOptions(entries)
+  }
+  async function review(draft:Scene,metadata:Metadata,uploads:Upload[],restore:string[]=[],
+    tags:TagEdits={add:[],remove:[]}) {
+    if(!same(native.urls,metadata.urls)) {
+      if(metadata.urls.some(value=>!native.urls.includes(value) && !safeSceneUrl(value)))
+        throw Error('Enter complete HTTP or HTTPS URLs without credentials, or remove empty rows.')
+      if(new Set(metadata.urls).size!==metadata.urls.length) throw Error('Remove duplicate URLs.')
+    }
     // Newly selected IDs are additional lookup requirements, never a rebase of scene state.
     const decisions:Decision[]=detached.map(nativeId=>{
       const wanted=draft.characters.some(c=>c.performerId===nativeId)
       if(wanted && !restore.includes(nativeId)) throw Error('Re-link or resolve missing performer #'+nativeId+' before saving.')
       return {kind:'performer',nativeId,action:wanted?'restore':'accept-removal'}
     })
+    selected=tags.add
+    for(const tag of selected) decisions.push({kind:'tag',nativeId:tag.id,action:removableTag(original,tag.id)?'restore':'add-direct'})
+    for(const nativeId of tags.remove) {
+      if(!removableTag(original,nativeId)) throw Error('Cannot remove a protected scene tag.')
+      decisions.push({kind:'tag',nativeId,action:base.tags.includes(nativeId)?'remove':'accept-removal'})
+    }
     people=sorted([...retained,...linked(draft)])
     const snapshot={...base,context:{...base.context,performerIds:people}}
     const check=validateDomain(draft,snapshot.context)
@@ -148,10 +194,17 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       if(result.status==='review') throw Error('Scene changed since review. No scene write made. Reload to reconcile.')
       if(result.status!=='verified') throw Error('Save could not be verified. Reload and compare before retrying.')
     }
-    return {save,initialize,changes:changes(original,plan.next,native,metadata),
+    const edits=changes(original,plan.next,native,metadata)
+    for(const tag of selected) edits.push({label:'Scene tag',before:'Absent',after:tag.name+' (#'+tag.id+')'})
+    for(const id of tags.remove) {
+      const tag=row.tags.find(t=>t.id===id)
+      edits.push({label:'Scene tag',before:tag?tag.name+' (#'+id+')':'Missing #'+id,
+        after:tag?'Remove native link':'Accept external removal'})
+    }
+    return {save,initialize,changes:edits,
       tags:plan.tags,performers:plan.performers,frames:pending.length}
   }
-  return {draft:openScene(base,detached),metadata:{...native},review}
+  return {draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
 }
 
 export type EditSession=Awaited<ReturnType<typeof beginEdit>>

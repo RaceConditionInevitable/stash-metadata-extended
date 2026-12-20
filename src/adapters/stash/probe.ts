@@ -4,6 +4,7 @@ import { queries } from './generated.ts'
 import type * as G from './generated.ts'
 
 type Variables = {
+  CharacterPage: G.CharacterPageQueryVariables
   ScenePage: G.ScenePageQueryVariables
   SceneDetail: G.SceneDetailQueryVariables
   SceneTags: G.SceneTagsQueryVariables
@@ -44,7 +45,13 @@ const sceneDetail = scene.extend({...editable,paths:paths.extend({stream:z.strin
 export type Scene = z.infer<typeof scene>
 export type SceneDetail = z.infer<typeof sceneDetail>
 export type Named = z.infer<typeof named>
+const characterSource=native.extend({
+  title:scene.shape.title,custom_fields:fields,performers:named.array(),
+  files:native.extend({basename:z.string()}).array()
+})
+export type CharacterSource=z.infer<typeof characterSource>
 const result = {
+  CharacterPage:z.object({findScenes:z.object({count,scenes:characterSource.array()})}),
   ScenePage:z.object({findScenes:z.object({count,scenes:scene.array()})}),
   SceneDetail:z.object({findScene:sceneDetail.nullable()}),
   SceneTags:z.object({findTags:z.object({count,tags:named.array()})}),

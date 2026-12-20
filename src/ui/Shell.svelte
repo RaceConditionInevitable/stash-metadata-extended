@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolveRoute, routes, preview } from "../plugin/routes";
+  import Gallery from "./characters/Gallery.svelte";
+  import CharacterDetail from "./characters/Detail.svelte";
   import Scenes from "./scenes/Scenes.svelte";
   import Taxonomy from "./taxonomy/Taxonomy.svelte";
   import Theme from "./shared/Theme.svelte";
@@ -108,6 +110,14 @@
       {/await}
     {:else if current.id==="scenes"}
       {#key hash}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+    {:else if current.id==="characters" || current.id==="unknown-characters"}
+      {#key hash}
+        {#if hash==="#characters" || hash==="#unknown-characters"}
+          <Gallery unknown={hash==="#unknown-characters"}/>
+        {:else}
+          <CharacterDetail {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+        {/if}
+      {/key}
     {:else if current.id==="categories" || current.id==="all-tags"}
       <Taxonomy {hash}/>
     {:else}

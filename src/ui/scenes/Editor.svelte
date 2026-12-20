@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onDestroy,tick} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
-  import {beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
+  import {safeSceneUrl,type TagEdits,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
   import {sceneReader} from '../../adapters/stash/scenes'
   import type {Upload} from '../../adapters/stash/artwork'
   import {metadataSchema} from '../../core/sceneEdit'
@@ -12,12 +12,21 @@
   import Confirm from '../shared/Confirm.svelte'
   import Metadata from './Metadata.svelte'
   import Card from '../shared/Card.svelte'
+  import SceneTags from './SceneTags.svelte'
   import Characters from './Characters.svelte'
 
   let {row,video,primary,update,guard,player}:{player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
   let session=$state<EditSession>(),proposal=$state<SceneReview>()
   let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
+  let tagEdits=$state<TagEdits>({add:[],remove:[]})
+  let urlList=$state<HTMLDivElement>()
+  async function addUrl(){
+    session?.metadata.urls.push('')
+    await tick()
+    const inputs=urlList?.querySelectorAll('input')
+    inputs?.[inputs.length-1]?.focus()
+  }
   let characters=$state<Characters>()
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
   let chosen=$state<'Overview'|'Characters'>()
@@ -42,6 +51,7 @@
     session=undefined
     proposal=undefined
     error=''
+    tagEdits={add:[],remove:[]}
     uploads=[]
     people=[]
     restore=[]
@@ -90,7 +100,7 @@
       if(!session) return
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
-      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore))
+      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits))
       await tick()
       reviewHeading?.focus()
     })
@@ -174,6 +184,16 @@
       {#if panel==='Overview'}
         {#if session}
           <Field label="Title" bind:value={session.metadata.title}/>
+          <SceneTags tags={row.tags} doc={session.draft} bind:edits={tagEdits} load={session.tagOptions}/>
+          <div bind:this={urlList}>
+            <div class="actions"><strong>URLs</strong><button onclick={addUrl}>Add URL</button></div>
+            {#each session.metadata.urls as url,i}
+              <div class="url">
+                <input aria-label={'URL '+(i+1)} type="url" placeholder="https://…" bind:value={session.metadata.urls[i]}/>
+                <button aria-label={'Remove URL '+(i+1)} onclick={()=>session?.metadata.urls.splice(i,1)}>Remove</button>
+              </div>
+            {/each}
+          </div>
           <div class="pair">
             <label>Date<input type="date" value={session.metadata.date??''}
               oninput={e=>session!.metadata.date=e.currentTarget.value||null}/></label>
@@ -186,6 +206,12 @@
           <label><input type="checkbox" bind:checked={session.metadata.organized}/> Organized</label>
         {:else}
           <p>{row.organized?'Organized':'Not organized'} · {row.rating100===null?'Unrated':row.rating100+'/100'}</p>
+          {#if row.urls.length}
+            <h3>URLs</h3>
+            {#each row.urls as url}
+              <p>{#if safeSceneUrl(url)}<a href={url} target="_blank" rel="noopener noreferrer">{url}</a>{:else}Unsupported URL{/if}</p>
+            {/each}
+          {/if}
           {#if row.director}<p>Director · {row.director}</p>{/if}
           {#if row.code}<p>Code · {row.code}</p>{/if}
           {#if row.details}<p>{row.details}</p>{/if}
@@ -244,6 +270,10 @@
   .editor .tabs button[aria-pressed=true]:enabled {border-bottom-color:var(--accent)}
   footer {margin-top:16px;border-top:1px solid var(--line);padding-top:8px;justify-content:space-between}
   @media(max-width:900px){button.edit {grid-column:1}}
+  .url {display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .url input {margin:0}
+  h3 {font-size:14px;margin:12px 0 4px}
+  a {color:var(--accent)}
   .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   @media(max-width:410px) {.pair {grid-template-columns:minmax(0,1fr)}}
   small {color:var(--sub)}

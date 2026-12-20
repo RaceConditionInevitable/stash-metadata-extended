@@ -359,3 +359,43 @@ Stop for visual review. Confirm the intended M5A baseline before any integration
 
 ### M5 approval
 User approved the adjustment and confirmed M5A is next. Committed docs/ui-reference separately as 5f19366. Updated ROADMAP.md to mark M5 complete and link the visual guidance. M5A is the only next gate authorized.
+
+## 2026-12-20 · M5A character browser review
+
+### Scope and decisions
+
+The approved M5 adjustment and roadmap are in 807fc5e, following the reference commit 5f19366. Read ROADMAP.md, README.md, docs/{acceptance,ui,design-system,progress}.md and docs/ui-reference/{README,DESIGN-BRIEF}.md. Used 02-characters-1920.png for the portrait layout.
+
+- src/core/characters.ts derives identities and appearance rows per scene. It rejects duplicate local IDs and orphan variants. The same performer or matching local IDs in different scenes never merge rows. The unknown filter uses explicit identity status. Missing performer links remain visible for repair.
+- src/adapters/stash/{characters,probe,generated,sceneEdit,scenes}.ts and probe.graphql add version-checked CharacterPage reads, registry and scene/file checks and validated results. Read 40 scenes at a time in ID order, stop at the reported count, cancel obsolete requests and reject inconsistent pagination. List invalid documents separately. Search, filters and display pages use the derived collection. No new store or authoritative browser data.
+- src/plugin/routes.ts, src/ui/Shell.svelte, src/ui/characters/{Gallery,Portrait,Detail,Identify}.svelte and gallery.ts implement the two galleries, scoped detail routes, inspection, selection, return state and reviewed identification. Reuse M5 beginEdit, linkPerformer, review and verified save. src/ui/scenes/{Characters,References}.svelte link back to the selected identity and show timestamps without a player. src/ui/shared/Card.svelte keeps portraits flush and makes clipped metadata available on hover.
+- README.md and docs/dev-environment.md describe use and local checks. Added tests/unit/characters.test.ts, tests/e2e/gallery.spec.ts, m5a_probe.py and tests/m5a/portraits.mjs. Updated tests/e2e/shell.spec.ts for live sections, light scheme and a simulated prefix. The lab rasterizes fictional reference portraits offline for temporary synthetic fixtures only.
+
+### Verification
+
+CachyOS Linux x64, Stash v0.32.1 (297623e8a), Python 3.12 in .venv, Node 24.18.0, Playwright Chromium. Used the guarded local instance on 127.0.0.1:9998 and disposable labs under .dev. Regenerated the adapter with node tests/m1/schema.mjs generate using live introspection in a temporary lab. The probe checked the pinned schema again.
+
+The first npm run check reported an overly narrow scene title parameter and a nonreactive grid reference. Fixed both. The first gallery screenshots showed extra control borders and clipped counts. Updated character cards, put the count first and waited for image loading before capture. The first review screenshot captured a pending check, so the test now waits for Save changes.
+
+- ruff check m5a_probe.py and mypy m5a_probe.py passed. smx-dev deploy built the plugin locally with the existing Zod annotation and bundle size warnings.
+- python -m m5_probe passed all eight M5 stages. smx-dev test passed playground (6), normal (3), disabled (1) and authenticated (1) checks including the simulated prefix and light theme. Each Playwright mode skips unrelated tests.
+- A subsequent permission-handling change missed a catch parameter in Detail.svelte. Fixed it and added a simulated 403 and retry for both the detail and gallery. Final npm run check reported zero errors and warnings. Both node_modules/.bin/tsc -p tsconfig.core.json and node_modules/.bin/tsc -p tsconfig.json passed. npm test passed 124 tests across 12 files, including a simulated 41-scene scan and repeated-page rejection. git diff --check passed.
+- Final python -m m5a_probe passed creation, identification and restart. Checked 16 characters, 18 appearances, 15 unknowns falling to 14, duplicate local IDs, one shared performer, retained variants, missing artwork, keyboard selection, page two focus restoration, cancel, reviewed save and source scene round trip. Reviewed .dev/run/m5a-review/{1920,1440,375}-gallery.png and the 1440 variant and review captures. Seven columns at 1920, five at 1440, one at 375 with no horizontal overflow. smx-dev status returned Stopped.
+
+### Limits and gate
+
+Every gallery visit scans the library in sequential pages. Memory and total transfer scale with the library. Concurrent metadata changes across pages may require a refresh. M5 single-tab and write-conflict limitations remain. Windows and large-library timings were not tested. No production access. M5A is uncommitted for review. Suggested next prompt after approval only — “Commit M5A.” Stop before M6.
+
+### M5A review follow-up · native scene tags and URLs
+
+Limited the requested scene editor extension to native tags and URLs. In src/ui/scenes/{Editor,SceneTags}.svelte the Overview draft supports an accessible tag search dropdown, staged addition, removal and undo, and editable URL rows. The saved summary stays unchanged until verification. Updated README.md, docs/ui.md and docs/dev-environment.md.
+
+- src/core/{sceneEdit,sync}.ts and src/adapters/stash/{sceneEdit,sync}.ts use existing direct projection owners without an assignment ID for simple native links. This works with unmapped tags. Scope comes from explicit instance tag extensions with a signature satisfiable by the scene alone without intervals. Read the taxonomy in bounded pages on demand and check selected definitions again on review and save. No name matching for writes. Preserve legacy and shared links, require an explicit removal for direct links and surface external removals. No contextual editing.
+- Added URLs to Sync and SceneDetail in src/adapters/stash/probe.graphql. Regenerated generated.ts with node tests/m1/schema.mjs generate from guarded Stash v0.32.1 introspection. Compare URL arrays by value, send only changed fields, reject duplicate or unsafe new links and verify the resulting snapshot.
+- Extended tests/unit/{scene-edit,scenes}.test.ts, tests/e2e/characters.spec.ts and m5_probe.py. The first run exposed an outdated restore assertion comparing the backup against the later untagged document. Compare the restored fields, tags and URLs against the pre-removal snapshot now. Fixed a nonreactive element warning and scrolled the open dropdown into view on narrow layouts. Reviewed .dev/run/m5-review/{1920,1440,375}-tags.png and asserted the dropdown option is visible at each size.
+- Same CachyOS lab and versions as M5A. npm run check reported zero errors and warnings. npm test passed 127 tests in 12 files. Both project and core tsc checks, ruff check m5_probe.py, mypy m5_probe.py and git diff --check passed. smx-dev deploy built the local release. python -m m5_probe passed all ten applicable stages including a scene tag with no catalog key, preservation of an original tag, two URLs, rejected unsafe input, character editing, restart, removal, empty URL list and restore. python -m m3_probe passed stale write, rollback, recovery and drift checks.
+- python -m m5a_probe passed the gallery, identification and restart regression. smx-dev status confirmed Stopped. Windows was not rerun. Stay at M5A review with changes uncommitted. No M6 work.
+
+### 2026-12-20 · M5A approval
+
+The user approved M5A including the native tag and URL follow-up. Updated README.md, ROADMAP.md and docs/acceptance.md to reflect the accepted scope. Reviewed git status, the pending files and git diff --check. The verification results above apply to the approved implementation. Only documentation changed during closeout. M6 awaits separate authorization.

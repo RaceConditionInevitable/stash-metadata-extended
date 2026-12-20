@@ -24,7 +24,7 @@ def browser(stage, scene, **env):
 def native(scene):
     return dev.gql(
         "query($id:ID!){findScene(id:$id){title date details director code rating100"
-        " organized performers{id} tags{id} custom_fields}}",
+        " organized urls performers{id} tags{id} custom_fields}}",
         id=scene,
     )["findScene"]
 
@@ -56,6 +56,15 @@ def add_existing_fact(ids, document):
     dev.gql(
         "mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}",
         i={"id": ids["Action"], "custom_fields": {
+            "partial": {"smx.tag.v1": json.dumps(extension)}
+        }},
+    )
+    extension.update(tagId=ids["Legacy"], catalogKey=None, signatures=[dict(
+        id="scene", slots=[dict(id="target", label="Target", allowedTypes=["scene"], min=1, max=1)]
+    )])
+    dev.gql(
+        "mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}",
+        i={"id": ids["Legacy"], "custom_fields": {
             "partial": {"smx.tag.v1": json.dumps(extension)}
         }},
     )
@@ -98,13 +107,20 @@ def main():
             assert first["appearances"][-1]["intervals"] == [{"start": 0.5, "end": 2}]
             assert first["appearances"][-1]["references"][0]["assetId"].startswith("png:")
             add_existing_fact(ids, first)
+            browser("tags", scene)
             browser("identify", scene)
         dev.backup()
         (snapshot,) = (dev.D / "backups").iterdir()
         with running():
             row = native(scene)
             assert row["custom_fields"]["sentinel"] == "keep"
+            assert {t["id"] for t in row["tags"]} == {ids["Action"], ids["Legacy"]}
+            assert set(row["urls"]) == {"https://example.invalid/a", "https://example.invalid/b"}
+            backed_up = row
+            browser("untag", scene)
+            row = native(scene)
             assert row["tags"] == [{"id": ids["Action"]}]
+            assert row["urls"] == []
             assert {p["id"] for p in row["performers"]} == {ids["Ada"], ids["Bo"]}
             doc = json.loads(row["custom_fields"]["smx.scene.v1"])
             expected = first["characters"]
@@ -150,7 +166,10 @@ def main():
             (dev.D / name).rename(original / name)
             shutil.copytree(snapshot / name, dev.D / name)
         with running():
-            assert json.loads(native(scene)["custom_fields"]["smx.scene.v1"]) == doc
+            restored = native(scene)
+            assert restored["custom_fields"] == backed_up["custom_fields"]
+            assert restored["urls"] == backed_up["urls"]
+            assert restored["tags"] == backed_up["tags"]
             asset = doc["appearances"][-1]["references"][0]["assetId"]
             result = dev.gql(
                 "mutation($args:Map!){runPluginOperation(plugin_id:\"smx\",args:$args)}",

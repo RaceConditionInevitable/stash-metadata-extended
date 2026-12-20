@@ -32,7 +32,7 @@
     </span>
     <span class="copy">
       <b {title}>{title}</b>
-      {#if meta}<small>{list && duration ? duration+' · ' : ''}{meta}</small>{/if}
+      {#if meta}<small title={meta}>{list && duration ? duration+' · ' : ''}{meta}</small>{/if}
       {#if description}<span class="description">{description}</span>{/if}
     </span>
   {/snippet}
@@ -54,7 +54,7 @@
   article { --ratio:1; position:relative; min-width:0 }
   [data-kind=scene],[data-kind=media] { --ratio:16/9 }
   [data-kind=character],[data-kind=unknown],[data-kind=entity] { --ratio:2/3 }
-  article .item,article[data-kind=scene] button.item,article button.item[aria-pressed]:enabled {
+  article .item,article[data-kind=scene] button.item,article[data-kind=character] button.item,article button.item[aria-pressed]:enabled {
     padding:0; border:0; border-radius:0; width:100%; display:block; text-align:left;
     background:none; color:var(--ink); text-decoration:none; font-size:14px
   }
@@ -73,7 +73,7 @@
   .description { display:-webkit-box; line-clamp:2; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
   .selected .picture,article:has(.item:is(a,button):hover) .picture { outline:2px solid var(--accent); outline-offset:-2px }
   .selected b,.item:hover b { color:var(--accent) }
-  article.list .item,article.list[data-kind=scene] button.item { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:4px 0 }
+  article.list .item,article.list[data-kind=scene] button.item,article.list[data-kind=character] button.item { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:4px 0 }
   .list .picture { height:64px; flex:none }
   .list .copy { padding:0 }
   @media(hover:hover) { article:not(:hover,:focus-within,.selected) .check { opacity:0 } }

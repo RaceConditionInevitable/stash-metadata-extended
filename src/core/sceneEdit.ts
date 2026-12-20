@@ -1,16 +1,28 @@
 import {z} from 'zod'
-import type {Appearance,Character,Scene} from './model.ts'
+import type {Appearance,Character,Scene,Signature} from './model.ts'
 
 export const metadataSchema=z.strictObject({
   title:z.string(),date:z.iso.date().nullable(),director:z.string(),code:z.string(),
-  rating100:z.int().min(1).max(100).nullable(),organized:z.boolean(),details:z.string()
+  rating100:z.int().min(1).max(100).nullable(),organized:z.boolean(),details:z.string(),urls:z.array(z.string())
 })
 export type Metadata=z.infer<typeof metadataSchema>
 export const labels:Record<keyof Metadata,string>={
-  title:'Title',date:'Date',director:'Director',code:'Code',rating100:'Rating',organized:'Organized',details:'Description'
+  title:'Title',date:'Date',director:'Director',code:'Code',rating100:'Rating',organized:'Organized',details:'Description',urls:'URLs'
 }
 export function changedFields(before:Metadata,after:Metadata) {
-  return (Object.keys(labels) as (keyof Metadata)[]).filter(key=>before[key]!==after[key])
+  return (Object.keys(labels) as (keyof Metadata)[]).filter(key=>JSON.stringify(before[key])!==JSON.stringify(after[key]))
+}
+
+// A flat native tag must be valid with just the current scene and no interval.
+export function allowsScene(signatures:Signature[]) {
+  return signatures.some(s=>s.intervalPolicy!=='required' && s.slots.some(target=>
+    target.allowedTypes.includes('scene') && target.min<=1 &&
+    s.slots.every(slot=>slot===target || slot.min===0)))
+}
+
+export function removableTag(scene:Scene,id:string) {
+  const links=scene.lastProjection?.owners?.filter(o=>o.kind==='tag' && o.nativeId===id)
+  return links?.length===1 && links[0].source==='direct' && links[0].localId===undefined
 }
 
 export function removal(scene:Scene,type:'character'|'appearance',id:string) {
@@ -43,8 +55,10 @@ export function describe(row:Character|Appearance) {
 }
 
 export function changes(original:Scene,next:Scene,before:Metadata,after:Metadata) {
+  const display=(value:Metadata[keyof Metadata])=>
+    (Array.isArray(value)?value.join(' · '):String(value??''))||'Empty'
   const result=changedFields(before,after).map(k=>({
-    label:labels[k],before:String(before[k]??'')||'Empty',after:String(after[k]??'')||'Empty'
+    label:labels[k],before:display(before[k]),after:display(after[k])
   }))
   for(const kind of ['characters','appearances'] as const) {
     const ids=new Set([...original[kind],...next[kind]].map(r=>r.id))
