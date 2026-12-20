@@ -4,6 +4,10 @@
 
 For detailed runs through M8, use `git show 00cf410:docs/progress.md`.
 
+## Playground fixtures
+
+`smx_dev.py` shares the registry operation with `m4_probe.py`. Two [seed-tags](dev-environment.md#isolation-and-fixtures) runs verified 36 tags and 12 categories in the existing lab. Chromium opened Glasses, Chasing and Montage at 1920, 1440 and 375 px without horizontal overflow. Ruff and mypy passed after adding a missing list annotation. `python -m unittest test_smx_dev test_taxonomy_artwork` passed 13 tests, including role constraints and name conflicts.
+
 ## M8 verification · 20 December 2026
 
 Commit `00cf410` added [Quick and Detailed profiles](rules-and-questionnaires.md#m8-built-in-profiles), the guided step carousel, collapsed appearance rows and a shared draft for guided and free-form editing. The [questionnaire](../src/core/questionnaire.ts) uses the M7 evaluator and instance definitions. Both modes show one diff and save through M3. Profile authoring is scheduled for M10.

@@ -35,6 +35,7 @@ uv --no-cache run --locked smx-dev deploy
 uv --no-cache run --locked smx-dev start
 uv --no-cache run --locked smx-dev status
 uv --no-cache run --locked smx-dev seed
+uv --no-cache run --locked smx-dev seed-tags
 ```
 
 Setup downloads and verifies the pinned Stash executable. The CLI keeps the development server and its data under `.dev/`. The server listens only on `127.0.0.1:9998` and has no login by default. Other users on the same machine can access it.

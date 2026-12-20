@@ -7,15 +7,7 @@ from uuid import uuid4
 from m1_probe import dev, running, sandbox, verify_schema
 
 
-def registry(document=None):
-    query = (dev.ROOT / "src/adapters/stash/probe.graphql").read_text()
-    operation = query[query.index("mutation Operation") : query.index("mutation Task")]
-    args = (
-        {"mode": "taxonomy.read"}
-        if document is None
-        else {"mode": "taxonomy.commit", "document": json.dumps(document)}
-    )
-    return dev.gql(operation, plugin="smx", args=args)["runPluginOperation"]
+registry = dev.registry
 
 
 def check_native():

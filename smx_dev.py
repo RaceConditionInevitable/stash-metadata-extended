@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from uuid import uuid4
 
 import psutil
 import yaml
@@ -604,6 +605,191 @@ def library():
     return result
 
 
+def registry(document=None):
+    query = (ROOT / "src/adapters/stash/probe.graphql").read_text()
+    operation = query[query.index("mutation Operation") : query.index("mutation Task")]
+    args = (
+        {"mode": "taxonomy.read"}
+        if document is None
+        else {"mode": "taxonomy.commit", "document": json.dumps(document)}
+    )
+    return gql(operation, plugin="smx", args=args)["runPluginOperation"]
+
+
+def playground_taxonomy():
+    def slot(role, subject="character", count=1):
+        return dict(
+            id=role.lower(), label=role, allowedTypes=[subject], min=count, max=count
+        )
+
+    wearer = [slot("Wearer", "appearance")]
+    actor = [slot("Actor")]
+    scene = [slot("Scene", "scene")]
+    groups = {
+        "Clothing": {
+            "Outfits": dict.fromkeys(
+                ["School Uniform", "Suit", "Dress", "Armor"], wearer
+            ),
+            "Outerwear": dict.fromkeys(
+                ["Hoodie", "Jacket", "Cloak", "Raincoat"], wearer
+            ),
+            "Accessories": dict.fromkeys(["Glasses", "Scarf", "Gloves", "Hat"], wearer),
+        },
+        "Actions": {
+            "Movement": dict.fromkeys(
+                ["Running", "Jumping", "Flying", "Dancing"], actor
+            ),
+            "Expressions": dict.fromkeys(
+                ["Smiling", "Crying", "Laughing", "Shouting"], actor
+            ),
+            "Interactions": {
+                "Chasing": [slot("Chaser"), slot("Target")],
+                "Rescuing": [slot("Rescuer"), slot("Rescued")],
+                "Dueling": [slot("Duelists", count=2)],
+                "Holding Hands": [slot("Participants", count=2)],
+            },
+        },
+        "Scene": {
+            "Setting": dict.fromkeys(["City", "Forest", "Beach", "Classroom"], scene),
+            "Atmosphere": dict.fromkeys(["Sunset", "Night", "Rain", "Snow"], scene),
+            "Editing": dict.fromkeys(
+                ["Slow Motion", "Split Screen", "Flashback", "Montage"], scene
+            ),
+        },
+    }
+    categories: list[dict] = []
+    tags = {}
+
+    def category(label, parent=None):
+        key = (parent or "playground") + "-" + label.lower()
+        categories.append(
+            dict(
+                id=key,
+                label=label,
+                description="",
+                artwork=None,
+                kind="leaf" if parent else "branch",
+                order=len(categories),
+                primary=parent,
+                secondary=[],
+            )
+        )
+        return key
+
+    for root, leaves in groups.items():
+        parent = category(root)
+        for label, definitions in leaves.items():
+            leaf = category(label, parent)
+            for name, slots in definitions.items():
+                signature = dict(
+                    id=slots[0]["id"],
+                    slots=slots,
+                    intervalPolicy="optional",
+                    repeatable=label == "Interactions",
+                    allowSameEntityAcrossSlots=False,
+                )
+                tags[name] = dict(primary=leaf, signatures=[signature])
+    return categories, tags
+
+
+def seed_tags():
+    """Extend an existing lab without replaying its scene associations."""
+    status()
+    records = json.loads(MAP.read_text())
+    require(records.get("complete"), "Run seed first")
+    state = registry()
+    require(state["pending"] is None, "Finish pending taxonomy edits first")
+    instance = state["instanceId"] or str(uuid4())
+    categories, definitions = playground_taxonomy()
+    existing = {row["id"]: row for row in state["categories"]}
+    missing = []
+    for category in categories:
+        key = category["id"]
+        if key in existing:
+            require(existing[key] == category, "Edited fixture category " + key)
+        else:
+            missing.append(category)
+
+    tags = library()["tags"]
+    require(
+        len(tags) + len(definitions.keys() - records.get("playground", {}).keys()) <= 50,
+        "Expanded fixture exceeds library limit",
+    )
+    ids = records.setdefault("playground", {})
+    field = "smx.tag.v1"
+
+    def extension(name, tag_id):
+        return dict(
+            version=1,
+            instanceId=instance,
+            tagId=tag_id,
+            revision=1,
+            definitionRevision=1,
+            catalogKey=None,
+            secondary=[],
+            artwork=None,
+            **definitions[name],
+        )
+
+    def read(tag_id):
+        row = gql("query($id:ID!){findTag(id:$id){name custom_fields}}", id=tag_id)[
+            "findTag"
+        ]
+        return row["name"], json.loads(row["custom_fields"].get(field, "null"))
+
+    # Preflight every identity before creating categories or tags.
+    for name in definitions:
+        matches = [t["id"] for t in tags if t["name"].casefold() == name.casefold()]
+        if name in ids:
+            require(matches == [ids[name]], "Changed fixture mapping " + name)
+            require(
+                read(ids[name]) == (name, extension(name, ids[name])),
+                "Edited fixture tag " + name,
+            )
+        else:
+            require(not matches, "Unowned fixture name " + name)
+
+    if missing:
+        updated = dict(
+            state,
+            instanceId=instance,
+            revision=state["revision"] + 1,
+            categories=state["categories"] + missing,
+        )
+        require(
+            registry(updated) == updated and registry() == updated, "Registry conflict"
+        )
+
+    for name in definitions:
+        if name in ids:
+            continue
+        tag_id = gql(
+            "mutation($i:TagCreateInput!){tagCreate(input:$i){id}}",
+            i={"name": name, "ignore_auto_tag": True},
+        )["tagCreate"]["id"]
+        value = extension(name, tag_id)
+        gql(
+            "mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}",
+            i={"id": tag_id, "custom_fields": {"partial": {field: json.dumps(value)}}},
+        )
+        require(read(tag_id) == (name, value), "Fixture verification failed " + name)
+        ids[name] = tag_id
+        save_mapping(records)
+    print(
+        "Verified",
+        len(categories),
+        "categories and",
+        len(definitions),
+        "playground tags",
+    )
+
+
+def save_mapping(records):
+    temp = MAP.with_suffix(".tmp")
+    temp.write_text(json.dumps(records, sort_keys=True, indent=2))
+    temp.replace(MAP)
+
+
 def seed():
     status()
     verify_tools()
@@ -632,9 +818,7 @@ def seed():
 
     def remember(key, value):
         require(records.setdefault(key, value) == value, f"Changed mapping {key}")
-        temp = MAP.with_suffix(".tmp")
-        temp.write_text(json.dumps(records, sort_keys=True, indent=2))
-        temp.replace(MAP)
+        save_mapping(records)
 
     scenes = {}
     for row in data["scenes"]:
@@ -736,6 +920,7 @@ def main():
         "stop",
         "status",
         "seed",
+        "seed-tags",
         "backup",
         "deploy",
         "playground",
@@ -777,6 +962,7 @@ def main():
                     "stop": stop,
                     "status": status,
                     "seed": seed,
+                    "seed-tags": seed_tags,
                     "backup": backup,
                 }[args.command]()
     except (

@@ -118,5 +118,50 @@ class Guards(unittest.TestCase):
             self.assertEqual(lab.environment()["USERPROFILE"], str(self.dev / "home"))
 
 
+class PlaygroundTags(unittest.TestCase):
+    def test_paths_and_roles(self):
+        rows, tags = lab.playground_taxonomy()
+        categories = {row["id"]: row for row in rows}
+        self.assertEqual(len(categories), 12)
+        self.assertEqual(len(tags), 36)
+        for tag in tags.values():
+            leaf = categories[tag["primary"]]
+            root = categories[leaf["primary"]]
+            self.assertEqual((root["kind"], leaf["kind"]), ("branch", "leaf"))
+            subject = {
+                "Clothing": "appearance",
+                "Actions": "character",
+                "Scene": "scene",
+            }[root["label"]]
+            (signature,) = tag["signatures"]
+            for slot in signature["slots"]:
+                self.assertEqual(slot["allowedTypes"], [subject])
+            self.assertFalse(signature["allowSameEntityAcrossSlots"])
+        chase = tags["Chasing"]["signatures"][0]["slots"]
+        self.assertEqual([s["id"] for s in chase], ["chaser", "target"])
+        (pair,) = tags["Holding Hands"]["signatures"][0]["slots"]
+        self.assertEqual((pair["min"], pair["max"]), (2, 2))
+
+    def test_name_conflict_prevents_writes(self):
+        with (
+            patch.object(lab, "status"),
+            patch.object(lab, "MAP") as mapping,
+            patch.object(
+                lab,
+                "registry",
+                return_value={"pending": None, "categories": [], "instanceId": None},
+            ) as registry,
+            patch.object(
+                lab, "library", return_value={"tags": [{"id": "42", "name": "montage"}]}
+            ),
+            patch.object(lab, "gql") as gql,
+        ):
+            mapping.read_text.return_value = '{"complete":true}'
+            with self.assertRaisesRegex(RuntimeError, "Unowned fixture name Montage"):
+                lab.seed_tags()
+            registry.assert_called_once_with()
+            gql.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

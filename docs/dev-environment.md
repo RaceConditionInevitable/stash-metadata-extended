@@ -9,6 +9,16 @@ Use a trusted, exclusive checkout. The [CLI](../smx_dev.py) launches the officia
 - Shutdown checks PID, creation time, executable, arguments and active jobs. Leave foreign processes alone. Backups and resets require a verified stopped instance. Test newer Stash releases separately.
 - Seed creates ten three-second synthetic clips with color cuts and sine tones, two tags and three fictional performers. Compare the mapping hashes after repeated runs. Stable filenames, native IDs and media digests live in `.dev/database/fixtures.json`. Reads are limited to 50 records per type. Ambiguous identities stop seeding. No catalog import or global Unknown performer is created.
 
+On a running, seeded instance with SMX installed, `uv run --locked smx-dev seed-tags` adds 36 tags under three branches with three leaves each. It preserves scene assignments. Repeat runs verify IDs and definitions and stop on conflicts. The smaller base seed remains available for isolated probes.
+
+| Branch | Leaves | Slots |
+|---|---|---|
+| Clothing | Outfits, Outerwear, Accessories | One appearance as wearer |
+| Actions | Movement, Expressions, Interactions | One character, two distinct named roles or an unordered pair |
+| Scene | Setting, Atmosphere, Editing | The scene itself |
+
+Try **Glasses** on an appearance, **Running** on a character in Detailed, or **Montage** on a scene. Use the role editor for **Chasing** and **Holding Hands**. Timing is optional.
+
 [Fixture scenarios](../fixtures/scenarios.json) cover empty and mixed rosters, appearances, directional and group relationships, multiple songs, legacy tags, external edits and duplicate names. Broader coverage targets include 20 clips, 12 performers, the 177-entry catalog, about 40 character tags, ten relationship definitions, eight songs, 12 recordings, about 25 categories and two profiles.
 
 ## Linux x64
