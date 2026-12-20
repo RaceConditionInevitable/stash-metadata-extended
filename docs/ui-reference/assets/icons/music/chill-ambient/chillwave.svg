@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Chillwave">
+<title>Chillwave</title>
+<rect width="120" height="120" fill="#1e3437"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#87e3ce" color="#87e3ce" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-45 0Q-40 -30 0 -30T45 0Q40 30 0 30T-45 0Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M3 14q10-12 21 0t21 0M3 25q10-12 21 0t21 0M3 36q10-12 21 0t21 0"/></g>
+</g></g></svg>

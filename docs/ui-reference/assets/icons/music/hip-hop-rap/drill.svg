@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Drill">
+<title>Drill</title>
+<rect width="120" height="120" fill="#372c21"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#efb85b" color="#efb85b" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-43 -30H43V17L30 30H-43Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M5 10h25l12 9-12 9H5ZM12 28v12h14V28M30 10v18M42 19h4"/></g>
+</g></g></svg>

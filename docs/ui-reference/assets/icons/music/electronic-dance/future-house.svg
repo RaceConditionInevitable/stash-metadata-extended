@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Future House">
+<title>Future House</title>
+<rect width="120" height="120" fill="#142b39"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#5de0ef" color="#5de0ef" stroke-linecap="round" stroke-linejoin="round">
+<path d="M0 -31 31 -31 48 0 31 31H-31L-48 0-31 -31Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M4 23 24 6l20 17M10 19v22h28V19M14 30l10-8 10 8M14 37l10-8 10 8"/></g>
+</g></g></svg>

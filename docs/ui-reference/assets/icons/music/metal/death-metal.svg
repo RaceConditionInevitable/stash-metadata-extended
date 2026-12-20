@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Death Metal">
+<title>Death Metal</title>
+<rect width="120" height="120" fill="#36242d"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#f19baf" color="#f19baf" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-43 -30 -19 -25 0 -33 19 -25 43 -30 37 10 0 33-37 10Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M10 29Q3 7 24 6t14 23l-5 5v8H15v-8ZM17 42v-9m7 9v-9m7 9v-9"/><circle cx="16" cy="21" r="4"/><circle cx="32" cy="21" r="4"/></g>
+</g></g></svg>

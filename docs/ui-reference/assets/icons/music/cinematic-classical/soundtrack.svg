@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Soundtrack">
+<title>Soundtrack</title>
+<rect width="120" height="120" fill="#372e22"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#f0cd83" color="#f0cd83" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-45 -30H45V30H-45Z M-39 -24v5m0 38v5m78 -48v5m0 38v5" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><rect x="4" y="7" width="40" height="34" rx="2"/><path d="M12 7v34m24-34v34M4 16h8m-8 16h8m24-16h8m-8 16h8M22 30V16l8-2v12"/><circle cx="19" cy="30" r="3"/><circle cx="27" cy="26" r="3"/></g>
+</g></g></svg>

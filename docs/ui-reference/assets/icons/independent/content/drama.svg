@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Drama">
+<title>Drama</title>
+<rect width="120" height="120" fill="#292f3b"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a7b2c7" color="#a7b2c7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-35 -31H35Q45 -31 45 -21V21Q45 31 35 31H-35Q-45 31-45 21V-21Q-45 -31-35 -31Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M4 8h25v15q0 15-12 15T4 23ZM29 16h15v14q0 13-11 13-5 0-8-5M10 18h4m5 0h4m-12 8q6-5 12 0M33 25h5m-6 7q4 5 8 0"/></g>
+</g></g></svg>

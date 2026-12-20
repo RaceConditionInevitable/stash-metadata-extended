@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Drift Phonk">
+<title>Drift Phonk</title>
+<rect width="120" height="120" fill="#263526"/>
+<g transform="translate(-20 20)">
+<g fill="none" stroke="#a8f078" color="#a8f078" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-48 -24H30L48 24H-30Z" transform="translate(80 40)" stroke-width="2.35"/>
+<g transform="translate(60.32 20.32) scale(.82)" stroke-width="3.0"><path d="M5 30v-7l6-3 6-10h16l8 10 4 3v7H5Zm7-10h29M8 36h12m10 0h12"/><circle cx="14" cy="30" r="4"/><circle cx="36" cy="30" r="4"/><path d="M3 42h21m6-2h15"/></g>
+</g></g></svg>

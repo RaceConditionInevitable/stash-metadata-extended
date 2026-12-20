@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-label="Atmospheric Intro">
+<title>Atmospheric Intro</title>
+<rect width="120" height="120" fill="#222b34"/>
+<g fill="none" stroke="#8293a5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 20V92H100" stroke-width="1.5" opacity=".45"/>
+<path d="M20 57H100" stroke-width="1.1" stroke-dasharray="2 5" opacity=".28"/>
+</g>
+<g fill="none" stroke="#b6d6ee" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 83Q25 77 30 83T40 83T50 83H60C74 83 82 35 100 35" /><path d="M60 23V92" stroke-width="1.7" stroke-dasharray="3 5" opacity=".55"/></g>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "theme": "graphite-dark",
+  "colors": {"background":"#151719","panel":"#1D2023","raised":"#25292D","border":"#363C42","text":"#E3E6E8","muted":"#969FA8","accent":"#70B9BD","error":"#D77D79","success":"#80B79D","warning":"#D2AE76"},
+  "geometry": {"controlRadiusPx":2,"artworkRadiusPx":0,"spacingPx":[4,8,12,16,24],"galleryGapPx":12,"pageMarginPx":16,"controlHeightPx":32,"navCollapsedPx":56,"navExpandedPx":184,"contextPanelPx":320},
+  "typography": {"family":"system-ui, sans-serif","basePx":14,"secondaryPx":12,"headingPx":24},
+  "cardTargetWidthsPx": {"scene":310,"character":250,"unknownCharacter":250,"tag":170,"category":260,"song":180},
+  "cardAspectRatios": {"scene":"16:9","character":"2:3","unknownCharacter":"2:3","tag":"1:1","category":"1:1","song":"1:1"}
+}
