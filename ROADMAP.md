@@ -6,7 +6,7 @@ SMX is the primary interface for daily browsing, playback, tagging and review. I
 
 Apply the [SMX design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) to M3A and every subsequent UI gate, including browser review and accessibility checks.
 
-## Completed and approved through M6
+## Completed and approved through M7
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -21,6 +21,7 @@ Apply the [SMX design system](docs/design-system.md) and [visual references](doc
 | [M5 Scene detail and characters](docs/ui.md#m5-scene-detail-and-characters) | Complete the M4A detail layout, native scene editing, character and appearance editing, reference images and extension points for contextual metadata, relationships and soundtrack | Unknowns stay local. Identification preserves references. Count distinct characters, verify restart and exercise capture or timestamp fallback. Preserve player and navigation state. |
 | [M5A Character browser](docs/ui.md#m5a-character-browser) | Independent character and appearance browsing, details, unknown-character gallery, scene-scope tag search and native URL editing | Browse across scenes while preserving local identity. Resolve one unknown, retain all variants and verify gallery and scene agree. Verify reviewed tag and URL changes across restart. |
 | [M6 Contextual assignments](docs/ui.md#m6-contextual-assignments) | One Relationships tab for scene and appearance assignments, multi-participant roles, directional and symmetric relationships, inverse views and timed events | Use tags without catalog mappings. Select multiple characters in one role. Edit or delete the same fact from either perspective. Verify repeatable events and native tag ownership after removal. |
+| M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
 
 See [progress](docs/progress.md) for the accepted implementations and measured limitations. The M0B shell and its placeholder routes remain the starting point. Later gates progressively replace their contents.
 
@@ -28,7 +29,6 @@ See [progress](docs/progress.md) for the accepted implementations and measured l
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
 | [M8 Guided and free-form editing](docs/ui.md#m8-guided-and-free-form-editing) | Guided questionnaire and free-form metadata editor sharing one draft, validation and review | Verify context deduplication, skip, resume, back, mode switching, retained hidden answers, diff and explicit save. |
 | [M9 Contextual scene search](docs/ui.md#m9-contextual-scene-search) | Extend the M4A browser with contextual filters, roles, intervals, category queries and saved searches | Verify same-entity semantics, explicit negatives, safe candidate selection, exact pagination and durable saved filters reopening the same list. |
 | [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Visual conditions and actions, ordered questions, preview and diagnostics | Round-trip valid configurations. Block invalid rules and preserve existing draft references. |
@@ -42,8 +42,8 @@ See [progress](docs/progress.md) for the accepted implementations and measured l
 
 Each milestone depends on acceptance of the preceding gate. Lettered milestones are required gates.
 
-- Completed sequence — M0A → M0B → M1 → M2 → M3 → M3A → M4 → M4A → M5 → M5A → M6.
-- Next sequence — M7 → M8 → M9 → M10 → M11 → M12 → M12A → M13 → M14.
+- Completed sequence — M0A → M0B → M1 → M2 → M3 → M3A → M4 → M4A → M5 → M5A → M6 → M7.
+- Next sequence — M8 → M9 → M10 → M11 → M12 → M12A → M13 → M14.
 
 M3 establishes the save and conflict contract before M3A supplies reusable presentation. M7 provides evaluation before M8 consumes validated profiles. M10 adds authoring. M2 reserves soundtrack identities. M11 enables soundtrack editing and the corresponding filters in the existing scene browser. M12A reviews the daily interface through M12. M13 and M14 retain their own integration gates.
 
