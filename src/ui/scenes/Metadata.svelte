@@ -11,9 +11,11 @@
 {:else}
   <p>{row.performers.map(p=>p.name).join(', ') || 'None listed'}</p>
 {/if}
+{#if !performers}
 <h3>Native tags</h3>
 <div>{#each row.tags as tag}<TagChip label={tag.name}/>{:else}None listed{/each}</div>
 <small>These apply to the scene as a whole. They do not identify who did what.</small>
+{/if}
 <style>
   h3 {font-size:14px;margin:12px 0 4px}
   p,div,small {margin:4px 0 8px;display:flex;flex-wrap:wrap;gap:4px}

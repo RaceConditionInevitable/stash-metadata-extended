@@ -340,3 +340,22 @@ Stop for M5 review. Suggested next prompt after approval only — “Commit M5.�
 Updated src/ui/scenes/{Editor,Metadata,Characters}.svelte with Overview portraits, per-performer Add as character and per-character repair actions. Changed src/adapters/stash/{scenes,sceneEdit,probe,generated}.ts and probe.graphql to check exact performer IDs and submit explicit M3 restore or accept-removal decisions. In src/core/sync.ts, historical IDs allow validation of the original document during removal or replacement. The draft must still resolve every retained reference. No implicit character creation, performer creation or name matching. Removal still checks dependencies. Updated docs/ui.md and docs/dev-environment.md.
 
 On the same CachyOS lab, regenerated types via tests/m1/schema.mjs generate against the verified Stash schema. npm run check, npm test (119), both tsc checks, Ruff and mypy on m5_probe.py passed. Added offline coverage in tests/unit/sync.test.ts and extended m5_probe.py and tests/e2e/characters.spec.ts. After guarded stop and deploy, python -m m5_probe passed all eight applicable stages, including portrait decoding, adding the unrepresented performer, re-linking after a native scene update, deleting an unreferenced local character after performer deletion, blocking removal with dependencies and replacing a deleted performer while retaining local IDs and assignments. Reviewed 1920-performers.png and 375-repair.png in .dev/run/m5-review. The synthetic lab was removed and the ordinary server restarted at 127.0.0.1:9998 without reseeding. Remain at M5 review.
+
+### 2026-12-20 · Scene detail visual review
+
+Local main and origin/main both pointed to M5 (1ac6a7b). Applied docs/ui-reference/DESIGN-BRIEF.md and 07-scene-detail-1920.png to the existing detail route. Left the supplied untracked references intact. No M5A browser, later panels, fixture art, new API calls for catalog mappings or persistence changes.
+
+- src/ui/scenes/{Detail,Editor,Metadata}.svelte now place the title, file context and native scene tags beneath the player. The header offers Edit scene. Overview opens for scenes without characters. Populated scenes open on Characters. The right panel stacks below playback on small screens.
+- src/ui/scenes/Characters.svelte uses selectable portrait cards and shows the selected character's appearances, notes and references. Performer art falls back to a saved frame or a numbered placeholder. Editing still exposes all draft records.
+- tests/e2e/characters.spec.ts checks keyboard portrait selection, character isolation and the layout at 1920×1080, 1440×900 and 375×812. Reviewed .dev/run/m5-review/{1920,1440,375}-detail.png with synthetic color fields and two characters. Adjusted the narrow panel controls to fit two rows.
+
+CachyOS Linux x64, repository Node 24.18.0, local Python 3.12 environment, Stash v0.32.1 and Playwright Chromium. The sandbox denied the initial status check. Guarded local execution confirmed the instance was stopped. Fixed initial Svelte diagnostics for null narrowing inside the player snippet and declaration order. The first M5 restart test expected Overview on reload. Updated it to open Overview before editing the title and to locate identity details on the portrait cards.
+
+- npm run check reported zero errors and warnings. Both node_modules/.bin/tsc --noEmit -p tsconfig.core.json and the equivalent tsconfig.json check passed. npm test passed 119 tests in 11 files.
+- smx-dev deploy built the local plugin with Vite warnings about Zod annotations and the bundle size. python -m m5_probe passed all eight applicable stages on rerun, including restart, conflict recovery and restore. python -m m4a_probe passed playback and navigation. Each invocation skips unrelated Playwright modes.
+- smx-dev test passed the applicable playground (6), normal (3), disabled (1) and authenticated (1) tests. smx-dev status confirmed Stopped afterward. git diff --check passed. Windows and a separate light-theme scene capture were not exercised.
+
+Stop for visual review. Confirm the intended M5A baseline before any integration with the independent character gallery.
+
+### M5 approval
+User approved the adjustment and confirmed M5A is next. Committed docs/ui-reference separately as 5f19366. Updated ROADMAP.md to mark M5 complete and link the visual guidance. M5A is the only next gate authorized.

@@ -4,13 +4,14 @@
   import type {SceneDetail} from '../../adapters/stash/probe'
   import Breadcrumbs from '../shared/Breadcrumbs.svelte'
   import Notice from '../shared/Notice.svelte'
+  import TagChip from '../shared/TagChip.svelte'
   import Media from './Media.svelte'
   import Editor from './Editor.svelte'
   let {id,guard}:{id:string|null,guard:(value:boolean)=>void}=$props()
   let row=$state<SceneDetail|null>(), error=$state(''), retry=$state(0), selected=$state('')
   const fromResults=$derived(!!id && history.state?.smxDetail===id)
   let video=$state<HTMLVideoElement>(),editing=$state(false)
-  let heading:HTMLHeadingElement
+  let heading:HTMLElement
   onMount(()=>{heading.focus(); window.scrollTo(0,0)})
   $effect(()=>{
     retry
@@ -27,9 +28,10 @@
     return ()=>controller.abort()
   })
 </script>
-<section>
+<section tabindex="-1" bind:this={heading} aria-label="Scene detail">
+  <strong>Scenes</strong>
   <Breadcrumbs ancestors={[{label:'Scenes',href:'#scenes',back:fromResults}]} current={row?title(row):'Scene detail'}/>
-  <h1 tabindex="-1" bind:this={heading}>{row?title(row):'Scene detail'}</h1>
+
   {#if error}
     <Notice kind="error" message={error} retry={()=>retry++}/>
   {:else if row===null}
@@ -37,40 +39,62 @@
   {:else if !row}
     <Notice kind="loading" message="Loading scene…"/>
   {:else}
+    {@const scene=row}
     {@const file=row.files.find(f=>f.id===selected)}
-    <div class="detail">
-      <div>
-        {#if !file}
-          <Notice kind="missing" message="No video file available."/>
-        {:else if file.id!==row.files[0].id}
-          <Notice kind="missing" message="Stash v0.32.1 only streams the primary file. Select it to play this scene."/>
-        {:else}
-          <Media bind:video src={media(row.id,'stream',row.paths.stream)} poster={media(row.id,'screenshot',row.paths.screenshot)}/>
-        {/if}
-        {#if file}
-          <label>Video file
-            <select disabled={editing} bind:value={selected}>
-              {#each row.files as f,i}<option value={f.id}>{f.basename} {i===0?'(primary)':''}</option>{/each}
-            </select>
-          </label>
-          <small>{file.width} × {file.height} · {file.duration.toFixed(1)} seconds</small>
-        {/if}
-      </div>
-      <Editor {row} primary={!!file && file.id===row.files[0]?.id} {video}
-        update={value=>row=value} guard={value=>{editing=value;guard(value)}}/>
-    </div>
+    <Editor {row} primary={!!file && file.id===row.files[0]?.id} {video}
+      update={value=>row=value} guard={value=>{editing=value;guard(value)}}>
+      {#snippet player(count)}
+        <div class="playback">
+          {#if !file}
+            <Notice kind="missing" message="No video file available."/>
+          {:else if file.id!==scene.files[0].id}
+            <Notice kind="missing" message="Stash v0.32.1 only streams the primary file. Select it to play this scene."/>
+          {:else}
+            <Media bind:video src={media(scene.id,'stream',scene.paths.stream)} poster={media(scene.id,'screenshot',scene.paths.screenshot)}/>
+          {/if}
+          <h1>{title(scene)}</h1>
+          <div class="facts">
+            {#if file}<span>{file.width} × {file.height} · {file.duration.toFixed(1)} seconds</span>{/if}
+            {#if count!==undefined}<span>{count} {count===1?'character':'characters'}</span>{/if}
+            {#if scene.date}<span>{scene.date}</span>{/if}
+          </div>
+          <h3>Native scene tags</h3>
+          <div class="tags">
+            {#each scene.tags as tag}<TagChip label={tag.name}/>{:else}<small>None listed</small>{/each}
+          </div>
+          {#if file}
+            {#if scene.files.length>1}
+              <label>Video file
+                <select disabled={editing} bind:value={selected}>
+                  {#each scene.files as f,i}<option value={f.id}>{f.basename} {i===0?'(primary)':''}</option>{/each}
+                </select>
+              </label>
+            {:else}<small class="filename">{file.basename}</small>{/if}
+          {/if}
+        </div>
+      {/snippet}
+    </Editor>
   {/if}
   {#if fromResults}
     <button onclick={()=>history.back()}>Return to results</button>
   {:else}<a href="#scenes">Return to scenes</a>{/if}
 </section>
 <style>
-  section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:start}
-  .detail {width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,34%);gap:16px}
-  .detail>div {min-width:0;position:sticky;top:calc(var(--bar) + 8px);align-self:start}
-  label {display:block;margin-top:8px}
-  select {width:100%;margin:4px 0;display:block}
-  small {color:var(--sub)}
+  section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,10fr) minmax(360px,7fr);
+    gap:12px 20px;align-items:start;overflow-wrap:anywhere}
+  strong {grid-row:1;grid-column:1;justify-self:start;font-size:24px;line-height:32px}
+  section :global(nav),section>button,section>a {grid-column:1/-1;justify-self:start}
+  .playback {min-width:0}
+  .playback h1 {margin-top:12px}
+  .facts,.tags {display:flex;flex-wrap:wrap;gap:6px}
+  .facts,small {color:var(--sub);font-size:12px}
+  .facts span+span::before {content:'·';margin-right:6px}
+  h3 {font-size:14px;margin:16px 0 8px}
+  label,.filename {display:block;margin-top:16px}
+  .playback select {margin-left:8px;max-width:75%}
   a {color:var(--accent)}
-  @media(max-width:900px){.detail>div{position:static}.detail {grid-template-columns:minmax(0,1fr)}}
+  @media(min-width:901px) and (min-height:760px) {
+    .playback {position:sticky;top:calc(var(--bar) + 8px)}
+  }
+  @media(max-width:900px){section {grid-template-columns:minmax(0,1fr)}}
 </style>

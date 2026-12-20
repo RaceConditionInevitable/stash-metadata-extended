@@ -14,13 +14,13 @@
   import Card from '../shared/Card.svelte'
   import Characters from './Characters.svelte'
 
-  let {row,video,primary,update,guard}:{row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
+  let {row,video,primary,update,guard,player}:{player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
   let session=$state<EditSession>(),proposal=$state<SceneReview>()
   let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
   let characters=$state<Characters>()
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
-  let panel=$state<'Overview'|'Characters'>('Overview')
+  let chosen=$state<'Overview'|'Characters'>()
   let busy=$state(false),error=$state(''),success=$state(false)
   let cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
   const controller=new AbortController()
@@ -28,6 +28,7 @@
   const stored=$derived.by(()=>{
     try {return sceneDocument(row)} catch {return undefined}
   })
+  const panel=$derived(chosen??(stored?.characters.length?'Characters':'Overview'))
   const document=$derived(session?.draft??stored)
   const missing=$derived(stored?.characters.filter(c=>c.performerId &&
     !row.performers.some(p=>p.id===c.performerId) && !restore.includes(c.performerId) &&
@@ -67,7 +68,7 @@
   function characterAction(action:(view:Characters)=>void){
     return run(async()=>{
       await startEdit()
-      panel='Characters'
+      chosen='Characters'
       await tick()
       if(characters) action(characters)
     })
@@ -109,6 +110,10 @@
   }
 </script>
 
+{#if !session}
+  <button class="edit" data-primary disabled={busy || !primary || stored===undefined} onclick={()=>run(startEdit)}>Edit scene</button>
+{/if}
+{@render player(stored===undefined?undefined:counts)}
 <div class="editor">
   {#if error}<Notice kind="error" message={error}/>{/if}
   {#if success}<Notice kind="success" message="Scene saved and verified."/>{/if}
@@ -130,12 +135,11 @@
         <button data-primary onclick={save}>Save changes</button>
       </div>
     {:else}
-      <div class="actions">
-        <button aria-pressed={panel==='Overview'} onclick={()=>panel='Overview'}>Overview</button>
-        <button aria-pressed={panel==='Characters'} onclick={()=>panel='Characters'}>Characters ({counts})</button>
-        {#if !session}
-          <button data-primary disabled={!primary || stored===undefined} onclick={()=>run(startEdit)}>Edit scene</button>
-        {/if}
+      <div class="tabs">
+        <button aria-pressed={panel==='Characters'} onclick={()=>chosen='Characters'}>Characters ({counts})</button>
+        <button disabled>Relationships</button>
+        <button disabled>Soundtrack</button>
+        <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
       </div>
       {#if stored===undefined}
         <Notice kind="error" message="Unsupported scene document or file mismatch. Editing is disabled."/>
@@ -160,7 +164,6 @@
           <p>Re-link staged · {people.find(p=>p.id===id)?.name} (#{id})</p>
         {/if}
       {/each}
-      <small>Revision {document?.revision??0} · {statusSummary||'Not reviewed'}</small>
       {#if session}
         <div class="actions">
           <button onclick={()=>cancel.show()}>Cancel edits</button>
@@ -211,21 +214,36 @@
       {/if}
     {/if}
   </fieldset>
-  <div class="actions future" aria-label="Planned panels">
-    <button disabled>Contextual metadata</button><button disabled>Relationships</button><button disabled>Soundtrack</button>
-  </div>
+  <footer>
+    <small>Revision {document?.revision??0} · {statusSummary||'Not reviewed'}</small>
+    <button disabled>Contextual metadata</button>
+  </footer>
 </div>
 <Confirm bind:this={cancel} title="Discard scene edits?" action="Discard edits" confirm={reset}>
   <p>Discard all unsaved changes and captured frames for this scene?</p>
 </Confirm>
 <style>
   .editor,fieldset {min-width:0}
+  .editor {container-type:inline-size}
+  @container (max-width:410px) {
+    .editor .tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   fieldset {margin:0;padding:0;border:0}
   .actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
   .performer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
   .performer :global(article) {flex:1 1 165px}
   .repair {margin:8px 0}
-  .future {border-top:1px solid var(--line);padding-top:12px}
+  button.edit {grid-column:-2/-1;grid-row:1;justify-self:end}
+  footer {display:flex}
+  .tabs,footer {flex-wrap:wrap;align-items:center;gap:4px}
+  .tabs {display:flex;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .editor .tabs button,.editor .tabs button[aria-pressed]:enabled {
+    background:none;border:0;border-bottom:2px solid transparent;border-radius:0;font-weight:600;
+    padding:8px 6px;margin-bottom:-1px
+  }
+  .editor .tabs button[aria-pressed=true]:enabled {border-bottom-color:var(--accent)}
+  footer {margin-top:16px;border-top:1px solid var(--line);padding-top:8px;justify-content:space-between}
+  @media(max-width:900px){button.edit {grid-column:1}}
   .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   @media(max-width:410px) {.pair {grid-template-columns:minmax(0,1fr)}}
   small {color:var(--sub)}

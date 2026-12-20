@@ -49,6 +49,7 @@ test('scene editor '+mode,async({page,context})=>{
   await expect(button('Relationships')).toBeDisabled()
   await expect(button('Contextual metadata')).toBeDisabled()
   if(mode==='m5-add'){
+    await button('Overview').click()
     await main.locator('img[src*="/performer/"]').first().evaluate(el=>(el as HTMLImageElement).decode())
     await expect(button('Add SMX Bo as character')).toHaveCount(0)
     await capture('performers')
@@ -159,16 +160,25 @@ test('scene editor '+mode,async({page,context})=>{
       await first.getByRole('button',{name:/SMX Bo · #/}).click()
       await save()
     } else if(mode==='m5-restart'){
-      await expect(first.getByText(/SMX Bo · #/)).toBeVisible()
-      await expect(second.getByText('Unknown 2')).toBeVisible()
+      await expect(main.getByText(/SMX Bo · #/)).toBeVisible()
+      await expect(button('Passenger')).toHaveAttribute('aria-pressed','true')
+      await button('Unknown 2').press('Enter')
+      await expect(second).toBeVisible()
+      await expect(first).toHaveCount(0)
+      await button('Passenger').press('Space')
       await expect(first.getByText('At the window')).toBeVisible()
-      const portrait=first.locator('img[src*="/performer/"]')
+      const portrait=button('Passenger').locator('img[src*="/performer/"]')
       await portrait.evaluate(el=>(el as HTMLImageElement).decode())
       const frame=look.getByAltText('Saved frame for Blue jacket')
       await look.scrollIntoViewIfNeeded()
       await expect(frame).toBeVisible()
       await frame.evaluate(img=>(img as HTMLImageElement).decode())
       await page.setViewportSize({width:375,height:812})
+      for(const [width,height] of [[1920,1080],[1440,900],[375,812]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await capture('detail')
+      }
       await first.scrollIntoViewIfNeeded()
       await capture('characters')
       await button('Edit scene').click()
@@ -193,6 +203,7 @@ test('scene editor '+mode,async({page,context})=>{
       await button('Discard edits').click()
       await page.reload()
       await expect(main.locator('h1')).toHaveText('Classic revision')
+      await button('Overview').click()
       await button('Edit scene').click()
       await main.getByLabel('Title',{exact:true}).fill('Night train')
       await save()
@@ -206,7 +217,7 @@ test('scene editor '+mode,async({page,context})=>{
       await button('Choose replacement').click()
       await first.getByRole('button',{name:/SMX Cy · #/}).click()
       await save()
-      await expect(first.getByText(/SMX Cy · #/)).toBeVisible()
+      await expect(main.getByText(/SMX Cy · #/)).toBeVisible()
     }
   }
   expect(errors).toEqual([])
