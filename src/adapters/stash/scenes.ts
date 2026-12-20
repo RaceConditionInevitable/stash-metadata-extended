@@ -67,3 +67,13 @@ export function media(id:string,kind:'screenshot'|'stream',raw?:string|null) {
     return local.href
   } catch { return }
 }
+
+// v0.32.1 serves an SVG with status 200 for a missing screenshot. Only render
+// native raster covers. Never interpret server-supplied SVG as the fallback.
+export async function screenshot(id:string,raw:string|null|undefined,signal:AbortSignal) {
+  const url=media(id,'screenshot',raw)
+  if(!url) return
+  const response=await fetch(url,{signal,credentials:'same-origin',redirect:'error'})
+  if(!response.ok || !/^image\/(jpeg|png|webp|gif|avif|bmp)(;|$)/i.test(response.headers.get('content-type')??'')) return
+  return response.blob()
+}

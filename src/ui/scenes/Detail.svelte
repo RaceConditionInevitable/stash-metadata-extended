@@ -50,7 +50,7 @@
           {:else if file.id!==scene.files[0].id}
             <Notice kind="missing" message="Stash v0.32.1 only streams the primary file. Select it to play this scene."/>
           {:else}
-            <Media bind:video src={media(scene.id,'stream',scene.paths.stream)} poster={media(scene.id,'screenshot',scene.paths.screenshot)}/>
+            <Media bind:video src={media(scene.id,'stream',scene.paths.stream)} sceneId={scene.id} screenshot={scene.paths.screenshot}/>
           {/if}
           <h1>{title(scene)}</h1>
           <div class="facts">

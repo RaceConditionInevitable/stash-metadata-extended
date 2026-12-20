@@ -1,7 +1,8 @@
 <script lang="ts">
   import {tick,onMount} from 'svelte'
   import {z} from 'zod'
-  import {sceneReader,media,sorts,title,type Filters} from '../../adapters/stash/scenes'
+  import {poster} from './poster'
+  import {sceneReader,sorts,title,type Filters} from '../../adapters/stash/scenes'
   import type {Scene} from '../../adapters/stash/probe'
   import {targets} from '../shared/media'
   import Card from '../shared/Card.svelte'
@@ -151,14 +152,16 @@
         {#each result.scenes as item (item.id)}
           {@const file=item.files[0]}
           <div id={'scene-'+item.id}>
-            <Card variant="scene" {list} title={title(item)} image={media(item.id,'screenshot',item.paths.screenshot)}
+            <Card variant="scene" {list} title={title(item)}
               duration={file?duration(file.duration):undefined}
               meta={[item.date,file?file.height+'p':'No file',item.performers.map(p=>p.name).join(', ')].filter(Boolean).join(' · ')}
               open={()=>{
                 if(!inspectOnClick) return details(item.id)
                 active=item.id
                 void workspace.show('Inspector')
-              }}/>
+              }}>
+              {#snippet art()}<img alt="" use:poster={{id:item.id,raw:item.paths.screenshot}}/>{/snippet}
+            </Card>
           </div>
         {/each}
       </MediaGrid>

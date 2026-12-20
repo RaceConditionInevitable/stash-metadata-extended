@@ -311,7 +311,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await button('Remove artwork').click()
     await button('Review changes').click()
     await save()
-    await expect(main.locator('.detail').getByText('No image')).toBeVisible()
+    await expect(main.locator('.detail [data-cover="tag"]')).toBeVisible()
   }
   await page.getByRole('link',{name:'Classic Stash'}).click()
   await expect(page).toHaveURL('/')

@@ -59,7 +59,7 @@ test('character gallery '+mode,async({page,context})=>{
     await search.fill('Uniform')
     await button('Uniform').press('Enter')
     await expect(page).toHaveURL(url+'#characters/'+other+'/'+id+'/appearances/'+look)
-    await expect(main.getByText('Image unavailable').first()).toBeVisible()
+    await expect(main.locator('[data-cover="character"]').first()).toBeVisible()
     await page.goBack()
     await expect(button('Uniform')).toBeFocused()
     await expect(search).toHaveValue('Uniform')

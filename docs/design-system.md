@@ -42,6 +42,8 @@ Use `MediaGrid.svelte` with the target widths from `src/ui/shared/media.ts` and 
 | Category | 1:1 | 260px | Art, label, count and short description |
 | Song | 1:1 | 180px provisional | Cover, title and recording information |
 
+When a cover is missing or fails to load, use a geometric emblem for a tag, a landscape for a scene and a stylized portrait for a character or appearance. Use the record ID to keep the illustration stable across views, filters, renames and reloads. Include the scene ID for local characters and appearances. Generated portraits are fictional and convey no identity or metadata. Keep all generated covers local to the display. Real artwork takes precedence, and reference image errors stay visible in the reference editor.
+
 On phones allow two small square tiles when they fit. In guided selection use smaller labelled tiles with a check, outline and pressed state. Keep opening distinct from toggling selection. Use `TagChip` for compact assigned summaries and `TagSelector` for small labelled option sets. Key tags by original SVG path and resolve instance mappings explicitly. Preserve duplicate names. Category illustrations in the fixture convey hierarchy only.
 
 Use `Breadcrumbs` for return paths and `Field` for labelled text inputs. Align short fields and labels in compact rows, stacking at narrow widths. `Review` shows before and after values. `Confirm` provides modal keyboard containment, Escape, cancellation and focus return. `Notice` announces status or urgent errors. Provide permission, loading, empty, missing, partial, validation, unsaved, conflict, retry and success states as applicable.

@@ -133,7 +133,8 @@
     {#snippet inspector()}
       {#if inspected}
         {@const row=inspected}
-        {#if row.src}<Picture src={row.src}/>{:else}<p>No image</p>{/if}
+        {#if folders && !row.src}<p>No image</p>
+        {:else}<Picture src={row.src} fallback={folders?undefined:{kind:'tag',id:row.id}}/>{/if}
         <h2>{row.title}</h2><p>{row.meta}</p><p>{row.description}</p>
         <a class="action" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
         <a class="action" href={row.href} onclick={()=>remember(row)}>Open details →</a>
@@ -193,11 +194,11 @@
         {#if items.length}
           <MediaGrid size={sizes[kind]} list={current.list}>
             {#each visible as row (row.id)}
-              {#snippet art()}{#if row.src}<Picture src={row.src}/>{/if}{/snippet}
+              {#snippet art()}<Picture src={row.src} fallback={folders?undefined:{kind:'tag',id:row.id}}/>{/snippet}
               <Card variant={kind} title={row.title} meta={row.meta} description={row.description}
                 href={row.href} open={()=>remember(row)} list={current.list} select={()=>select(row.id)}
                 selected={bulk?chosen.includes(row.id):current.selected===row.id}
-                art={row.src?art:undefined}/>
+                art={row.src || !folders?art:undefined}/>
             {/each}
           </MediaGrid>
         {:else}

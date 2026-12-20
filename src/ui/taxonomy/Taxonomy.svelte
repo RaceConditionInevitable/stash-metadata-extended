@@ -197,7 +197,7 @@
               <a href={origin}>← Back to {index.byId.get(detailId(origin,categories+'/view')??'')?.label??
                 (origin===unclassified?'Uncategorized tags':'All Tags')}</a>
               <div class="detail">
-                {#if src}<Picture alt={tag.name} {src}/>{:else}<div class="missing">No image</div>{/if}
+                <Picture alt={tag.name} {src} fallback={{kind:'tag',id:tag.id}}/>
                 <div>
                   <h1 tabindex="-1">{tag.name}</h1>
                   <p>{tag.description||'No description'}</p>
@@ -253,8 +253,6 @@
   .page { padding:var(--margin); display:grid; gap:12px; grid-template-columns:minmax(0,1fr); justify-items:start }
   .page :global(form) { width:100% }
   .detail { display:grid; grid-template-columns:min(35%,300px) minmax(0,1fr); width:100%; gap:16px }
-  .missing { width:100%; aspect-ratio:1 }
-  .missing { display:grid; place-items:center; background:var(--raised); color:var(--sub) }
   .action { display:inline-block; padding:6px 12px; border:1px solid var(--edge); text-decoration:none }
   .detail h2 { margin-top:16px }
   p { color:var(--sub); margin:8px 0 }

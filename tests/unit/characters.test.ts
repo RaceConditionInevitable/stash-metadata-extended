@@ -53,7 +53,7 @@ test('a variant never borrows a sibling frame and unsafe artwork is ignored',asy
   expect(frameFor(item)).toBeUndefined()
   let opened=false
   const screen=render(Portrait,{entry:item,open:()=>opened=true})
-  expect(screen.getByText('No portrait')).toBeTruthy()
+  expect(screen.container.querySelector('[data-cover="character"]')).toBeTruthy()
   await fireEvent.click(screen.getByRole('button',{name:'Blue'}))
   expect(opened).toBe(true)
   cleanup()

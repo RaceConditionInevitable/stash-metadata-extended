@@ -11,6 +11,7 @@
   import Review from '../shared/Review.svelte'
   import Confirm from '../shared/Confirm.svelte'
   import Metadata from './Metadata.svelte'
+  import Cover from '../shared/Cover.svelte'
   import Card from '../shared/Card.svelte'
   import SceneTags from './SceneTags.svelte'
   import Facts from './Facts.svelte'
@@ -246,7 +247,9 @@
               {@const linked=document?.characters.filter(c=>c.performerId===person.id)??[]}
               <div class="performer">
                 <Card variant="character" list title={person.name} image={portrait(person)}
-                  meta={'#'+person.id+' · '+(linked.map(c=>c.label).join(', ')||'No local character')}/>
+                  meta={'#'+person.id+' · '+(linked.map(c=>c.label).join(', ')||'No local character')}>
+                  {#snippet art()}<Cover kind="character" id={'performer/'+person.id}/>{/snippet}
+                </Card>
                 {#if !linked.length && stored!==undefined}
                   <button disabled={!primary} aria-label={'Add '+person.name+' as character'}
                     onclick={()=>characterAction(view=>view.create(person))}>Add as character</button>

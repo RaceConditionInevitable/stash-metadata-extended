@@ -1,7 +1,9 @@
 <script lang="ts">
+  import Cover from '../shared/Cover.svelte'
+  import type {CoverKind} from '../shared/covers'
   import {assets} from '../../adapters/stash/artwork'
   import {stashTransport} from '../../adapters/stash/taxonomy'
-  let {src,alt=''}:{src:string,alt?:string}=$props()
+  let {src='',alt='',fallback}:{src?:string,alt?:string,fallback?:{kind:CoverKind,id:string}}=$props()
   let host:HTMLSpanElement
   let loaded=$state('')
   let failed=$state(false)
@@ -24,7 +26,9 @@
   const url=$derived(src.startsWith('png:')?loaded:src)
 </script>
 <span bind:this={host}>
-  {#if failed}Image unavailable
+  {#if (!src || failed) && fallback}
+    <Cover {...fallback}/>
+  {:else if failed || !src}Image unavailable
   {:else if url}<img src={url} {alt} onerror={()=>failed=true}/>
   {:else}Loading image…{/if}
 </span>

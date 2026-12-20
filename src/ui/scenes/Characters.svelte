@@ -3,14 +3,12 @@
   import {newCharacter,linkPerformer,type Scene,type Character,type Appearance} from '../../core/model'
   import {removal} from '../../core/sceneEdit'
   import type {Named} from '../../adapters/stash/probe'
-  import {portrait} from '../../adapters/stash/sceneEdit'
+  import Portrait from '../characters/Portrait.svelte'
   import type {Upload} from '../../adapters/stash/artwork'
   import Choices from './Choices.svelte'
   import References from './References.svelte'
   import Confirm from '../shared/Confirm.svelte'
   import Field from '../shared/Field.svelte'
-  import Picture from '../taxonomy/Picture.svelte'
-  import Card from '../shared/Card.svelte'
 
   let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,video,working}:{
     doc:Scene,people:Named[],uploads:Upload[],editing:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void
@@ -76,20 +74,13 @@
 {/if}
 {#if !editing && active}
   <div class="portraits">
-    {#each doc.characters as character,index (character.id)}
+    {#each doc.characters as character (character.id)}
       {@const person=people.find(p=>p.id===character.performerId)}
       {@const variants=doc.appearances.filter(a=>a.characterId===character.id)}
-      {@const frame=character.references?.find(r=>r.assetId)?.assetId ??
-        variants.flatMap(a=>a.references??[]).find(r=>r.assetId)?.assetId}
-      <Card variant="character" title={character.label} image={person?portrait(person):undefined}
+      <Portrait entry={{scene:doc.sceneId,title:'',character,person,variants}}
         select={()=>selected=character.id} selected={active.id===character.id}
-        meta={(person?person.name+' · #'+person.id:character.performerId?'Missing performer':'Local unknown')+
-          ' · '+variants.length+(variants.length===1?' appearance':' appearances')}>
-        {#snippet art()}
-          {#if frame && /^png:[a-f0-9]{64}$/.test(frame)}<Picture src={frame}/>
-          {:else}<span class="fallback">#{index+1}</span>{/if}
-        {/snippet}
-      </Card>
+        caption={(person?person.name+' · #'+person.id:character.performerId?'Missing performer':'Local unknown')+
+          ' · '+variants.length+(variants.length===1?' appearance':' appearances')}/>
     {/each}
   </div>
   <h3>Appearance metadata · {active.label}</h3>
@@ -101,8 +92,8 @@
   {@const variants=doc.appearances.filter(a=>a.characterId===character.id)}
   <article aria-label={'Character '+(index+1)} class:editing>
     {#if editing}
-      <Card variant="character" list title={character.label} image={person?portrait(person):undefined}
-        meta={(person?person.name+' · #'+person.id:character.performerId?'Missing performer':'Local unknown')+
+      <Portrait list {uploads} entry={{scene:doc.sceneId,title:'',character,person,variants}}
+        caption={(person?person.name+' · #'+person.id:character.performerId?'Missing performer':'Local unknown')+
           ' · '+variants.length+(variants.length===1?' appearance':' appearances')}/>
       <Field label="Character label" bind:value={character.label} required/>
       <label>Notes<textarea bind:value={character.notes} rows="2"></textarea></label>
@@ -115,10 +106,8 @@
     {@render references(character)}
     {#each variants as look,i (look.id)}
       <section aria-label={'Appearance '+(i+1)}>
-        <Card variant="character" list title={look.label}
-          meta={look.intervals.map(t=>t.start+'–'+t.end+' s').join(', ') || (look.timing==='whole-file'?'Whole file':'Timing unknown')}>
-          {#snippet art()}<span aria-hidden="true">{i+1}</span>{/snippet}
-        </Card>
+        <Portrait list {uploads} entry={{scene:doc.sceneId,title:'',character,person,variants,look}}
+          caption={look.intervals.map(t=>t.start+'–'+t.end+' s').join(', ') || (look.timing==='whole-file'?'Whole file':'Timing unknown')}/>
         {#if editing}
           <Field label="Appearance label" bind:value={look.label} required/>
           {#each look.intervals as interval,j}
@@ -159,7 +148,6 @@
 <style>
   a {color:var(--accent)}
   .portraits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px var(--gap)}
-  .fallback {font-size:32px;font-weight:600}
   h3 {font-size:15px;margin:20px 0 8px}
   @media(max-width:540px){.portraits {grid-template-columns:repeat(2,minmax(0,1fr))}}
   article.editing {border-top:1px solid var(--edge);margin:12px 0;padding-top:8px}
