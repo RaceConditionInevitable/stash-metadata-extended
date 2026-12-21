@@ -1,8 +1,33 @@
 # Implementation and verification history
 
-**Complete through M8.** [M9 contextual scene search](search.md) is next. The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
+**Approved through M9.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
 
 For detailed runs through M8, use `git show 00cf410:docs/progress.md`.
+
+## M9 contextual scene search · 21 December 2026
+
+The [search guide](search.md#m9-search-behavior) and README cover the workflow. M9 was approved for commit on 21 December 2026. M10 is the next gated milestone.
+
+- `src/core/search.ts` evaluates one quantified group with three-valued logic, role counts, overlap and the taxonomy membership index. `questionnaire.ts` snapshots offered tag keys on new explicit None answers. Historical blanket answers without exclusions remain insufficient for tag-specific negatives.
+- `src/adapters/stash/search.ts`, `probe.graphql`, `probe.ts` and regenerated `generated.ts` use the pinned schema and full native candidate superset. No contextual projection is assumed fresh. Only the match window survives each scan. `plugin/taxonomy.py` stores versioned searches in row 2 of the existing registry with independent revision checks. The adapter validates query structure before writes and on reads.
+- `Shell.svelte`, `scenes/Browser.svelte`, `Advanced.svelte` and `Saved.svelte` add scoped criteria, incomplete counts, history restoration and saved search management. `m9_probe.py`, Playwright search and shell specs, Vitest search, search-pages and questionnaire tests and `test_saved_searches.py` exercise these paths.
+
+CachyOS x64, Ryzen 7 5825U, Python 3.12.15, Node 24.18.0, local Chromium in `.dev/browsers`. Python lab commands used `uv run --locked` and only disposable synthetic data.
+
+| Check | Evidence |
+|---|---|
+| `npm run check`, local `tsc -p tsconfig.core.json` and `tsc -p tsconfig.json` | Passed, zero Svelte warnings or errors. |
+| `npm test` | 166 passed in 18 files. Includes a three-batch scan of 83 records, ten matches, one malformed document, exact second page and cancellation. |
+| Ruff and mypy on changed Python files, `python -m unittest -q` and `python -m unittest -q test_saved_searches` | Passed 13 existing tests and the added stale revision, future version and independent taxonomy write test. |
+| `smx-dev deploy`, `python -m m9_probe` | Verified pinned schema and live plugin. Three same-appearance matches, four across variants and five scene-wide despite absent projection. Reversed roles, explicit exclusions, missing evidence, save and fresh browser after restart, rename, update, delete, two-page result IDs, playback return and a simulated deleted reference. |
+| `smx-dev test`, `python -m m8_probe`, `python -m m4a_probe` | Shell passed 6 playground, 3 normal, 1 disabled and 1 authenticated. M8 passed all four stages including fixture creation. M4A passed the authenticated native workflow after lazy loading contextual controls. |
+| `npm run build` twice | All six relative paths and SHA-256 digests matched. Existing Rollup Zod annotation and bundle size warnings remain. |
+
+Review captures in `.dev/run/m9-review/` cover docked 1920×1080, overlay 1440×900 and 375×900 without horizontal overflow. The long form scrolls with sticky Apply and Clear controls. Linux only. No live proxy or Windows run. The same registry backup mechanism applies, but this run verified restart only.
+
+The first browser launch missed the local Chromium path. The Python guards required loopback access. Fixed Svelte naming and syntax errors, a Python type error, a select locator and the old shell placeholder expectation. M4A initially detected two registry reads sent as GraphQL mutations when using native filters. Loading definitions only on contextual expansion restored the original no-mutation assertion.
+
+Measurements for M12A are single runs. `vitest run tests/unit/search.test.ts --reporter=verbose --silent=false` took 1.05, 7.33 and 27.17 ms for 100, 1,000 and 5,000 lightweight records respectively, excluding decoding, validation and network. The live nine-scene candidate request measured 6.797 and 8.006 ms in two runs, each with 11,222 decoded bytes. Each contextual page rescans all native candidates. Concurrent same-count library changes across pages cannot be ruled out by the pinned API.
 
 ## Playground fixtures
 

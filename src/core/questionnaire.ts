@@ -53,7 +53,8 @@ export function answer(doc:Scene,step:Step,value:Answer) {
     const ref={questionId:step.id,entity:{...step.entity}}
     remaining.splice(at<0?remaining.length:at,0,value==='answered' || value==='none'
       ? {...ref,status:'answered',explicitNone:value==='none',
-        excludedTagKeys:step.answer?.status==='answered'?step.answer.excludedTagKeys:[]}
+        excludedTagKeys:value==='none'?[...new Set(step.options.map(o=>o.definition.key))]:
+          step.answer?.status==='answered' && !step.answer.explicitNone?step.answer.excludedTagKeys:[]}
       : {...ref,status:value})
   }
   doc.reviewStates=remaining

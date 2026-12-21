@@ -2,6 +2,7 @@
   import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
   import Gallery from "./characters/Gallery.svelte";
   import CharacterDetail from "./characters/Detail.svelte";
+  import Saved from "./scenes/Saved.svelte";
   import Scenes from "./scenes/Scenes.svelte";
   import Taxonomy from "./taxonomy/Taxonomy.svelte";
   import Theme from "./shared/Theme.svelte";
@@ -110,6 +111,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
+    {:else if current.id==="saved-filters"}
+      <Saved/>
     {:else if current.id==="scenes" || current.id==="guided-tagger"}
       {#key sceneKey(hash)}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="characters" || current.id==="unknown-characters"}

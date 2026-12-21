@@ -11,14 +11,20 @@
   import Workspace from '../shared/Workspace.svelte'
   import Toolbar from '../shared/Toolbar.svelte'
   import Choices from './Choices.svelte'
+  import Advanced from './Advanced.svelte'
+  import Saved from './Saved.svelte'
+  import {paths} from '../taxonomy/catalog'
+  import {exactPage,MissingFilter,querySchema} from '../../adapters/stash/search'
+  import {blank,describeCondition,expression,type Index} from '../../core/search'
   import Metadata from './Metadata.svelte'
 
   let {guided=false}:{guided?:boolean}=$props()
   let profile=$state(history.state?.profile==='detailed'?'detailed':'quick')
   const names=z.array(z.object({id:z.string().regex(/^[1-9]\d*$/),name:z.string()}))
-  const filters=z.object({tags:names,performers:names})
+  const nativeFilters=z.object({tags:names,performers:names})
   const saved=z.object({
-    search:z.string(),sort:z.enum(sorts),applied:filters,draft:filters,page:z.int().positive().max(100000000),
+    advanced:expression.optional(),editing:expression.optional(),fromSaved:z.boolean().optional(),
+    search:z.string(),sort:z.enum(sorts),applied:nativeFilters,draft:nativeFilters,page:z.int().positive().max(100000000),
     limit:z.union([z.literal(2),z.literal(5),z.literal(20),z.literal(50)]),
     size:z.number().min(100).max(460),list:z.boolean(),inspectOnClick:z.boolean().default(false),y:z.number(),focus:z.string()
   }).safeParse(history.state?.scenes).data
@@ -27,17 +33,20 @@
   let list=$state(saved?.list??false),size=$state(saved?.size??targets.scene)
   let draft=$state<Filters>(saved?.draft??{tags:[],performers:[]})
   let applied=$state<Filters>(saved?.applied??{tags:[],performers:[]})
-  let result=$state<{count:number,scenes:Scene[]}>(),error=$state(''),retry=$state(0)
+  let advanced=$state(saved?.advanced??blank()),editing=$state(saved?.editing??blank())
+  let showAdvanced=$state(!!saved?.editing?.terms.length)
+  let fromSaved=$state(saved?.fromSaved??false),saving=$state(false),progress=$state('')
+  let result=$state.raw<{count:number,scenes:Scene[],incomplete?:number,index?:Index}>(),error=$state(''),retry=$state(0)
   let workspace:Workspace,heading:HTMLHeadingElement
   let active=$state(''),inspectOnClick=$state(saved?.inspectOnClick??false)
   const row=$derived(result?.scenes.find(r=>r.id===active)??result?.scenes[0])
-  const count=$derived(applied.tags.length+applied.performers.length)
+  const count=$derived(applied.tags.length+applied.performers.length+advanced.terms.length)
   const kinds=['tags','performers'] as const
   let restore=saved
   onMount(()=>heading.focus({preventScroll:true}))
 
   function remember(focus:string,y:number) {
-    const scenes=$state.snapshot({search,sort,applied,draft,page,limit,size,list,inspectOnClick,y,focus})
+    const scenes=$state.snapshot({advanced,editing,fromSaved,search,sort,applied,draft,page,limit,size,list,inspectOnClick,y,focus})
     history.replaceState({...history.state,scenes,profile},'')
   }
   // Persist controls on refresh. Capture exact scroll and focus before opening details.
@@ -50,6 +59,7 @@
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function clear(){
+    advanced=blank();editing=blank();fromSaved=false
     search=''
     draft={tags:[],performers:[]}
     applied={tags:[],performers:[]}
@@ -62,17 +72,21 @@
 
   let previous=''
   $effect(()=>{
-    const key=JSON.stringify([search,sort,applied,limit])
+    const key=JSON.stringify([search,sort,applied,limit,advanced,fromSaved])
     if(previous && previous!==key) {page=1; restore=undefined}
     previous=key
     const criteria={search,sort,page,limit,...applied}
+    const query=$state.snapshot(advanced),verify=fromSaved
+    progress=''
     retry
     const controller=new AbortController()
     error=''
     result=undefined
     const timer=setTimeout(async()=>{
       try {
-        const data=await sceneReader(controller.signal).page(criteria)
+        const data=query.terms.length||verify?
+          await exactPage(criteria,query,paths,controller.signal,(n,total)=>progress='Checked '+n+' of '+total):
+          await sceneReader(controller.signal).page(criteria)
         if(controller.signal.aborted) return
         result=data
         const back=restore
@@ -85,7 +99,7 @@
           window.scrollTo(0,back.y)
         }
       } catch(e) {
-        if(!controller.signal.aborted) error=e instanceof Error && e.message.startsWith('Permission')?e.message:'Unable to load scenes.'
+        if(!controller.signal.aborted) error=e instanceof MissingFilter?'Missing tag, role, category or performer. Remove the condition or clear filters.':e instanceof Error && e.message.startsWith('Permission')?e.message:'Unable to load scenes.'
       }
     },search?220:0)
     return ()=>{clearTimeout(timer);controller.abort()}
@@ -94,13 +108,17 @@
 
 <Workspace bind:this={workspace}>
   {#snippet filters()}
+    {#if !guided}
+      <button aria-expanded={showAdvanced} onclick={()=>showAdvanced=!showAdvanced}>Contextual search ({editing.terms.length})</button>
+      {#if showAdvanced}<Advanced bind:query={editing}/>{/if}
+    {/if}
     <p>Match every selected native tag and performer.</p>
     {#each kinds as kind}
       <Choices {kind} bind:selected={draft[kind]}/>
     {/each}
-    <div class="row">
-      <button data-primary onclick={()=>{applied=$state.snapshot(draft);void workspace.close()}}>Apply filters</button>
-      <button onclick={()=>draft={tags:[],performers:[]}}>Clear draft</button>
+    <div class="row actions">
+      <button data-primary onclick={()=>{advanced=$state.snapshot(editing);applied=$state.snapshot(draft);void workspace.close()}}>Apply filters</button>
+      <button onclick={()=>{editing=blank();draft={tags:[],performers:[]}}}>Clear draft</button>
     </div>
   {/snippet}
   {#snippet inspector()}
@@ -136,6 +154,17 @@
           }}>{kind==='tags'?'Tag':'Performer'} · {item.name} ×</button>
         {/each}
       {/each}
+      {#if advanced.terms.length}
+        <span>{advanced.scope} · {advanced.quantifier} · {advanced.op.toUpperCase()}</span>
+        {#each advanced.terms as t,i}
+          <button onclick={()=>{
+            const at=editing.terms.findIndex(x=>JSON.stringify(x)===JSON.stringify(t))
+            if(at>=0) editing.terms.splice(at,1)
+            advanced.terms.splice(i,1)
+          }}>{describeCondition(t,result?.index)} ×</button>
+        {/each}
+      {/if}
+      {#if !guided}<button aria-expanded={saving} onclick={()=>saving=!saving}>Save search</button>{/if}
       {#if search||count}<button onclick={clear}>Clear all</button>{/if}
       <select aria-label="Scenes per page" bind:value={limit}>
         {#each [2,5,20,50] as n}<option value={n}>{n} per page</option>{/each}
@@ -144,10 +173,17 @@
       <span>Page {page}{result?' of '+Math.max(page,Math.ceil(result.count/limit)):''}</span>
       <button disabled={!result||page*limit>=result.count} onclick={()=>page++}>Next</button>
     </div>
+    {#if saving}
+      <Saved query={querySchema.parse({version:1,search,sort,advanced,...nativeFilters.parse(applied)})}/>
+    {/if}
+    {#if result?.incomplete!==undefined}
+      <Notice kind={result.incomplete?'partial':'success'} message={result.incomplete?
+        'Incomplete · '+result.incomplete+' scenes with missing, invalid or unknown evidence.':'Exact results'}/>
+    {/if}
     {#if error}
       <Notice kind="error" message={error} retry={()=>retry++}/>
     {:else if !result}
-      <Notice kind="loading" message="Loading scenes…"/>
+      <Notice kind="loading" message={progress||'Loading scenes…'}/>
     {:else if !result.scenes.length}
       <Notice kind="empty" message={page>1?'No scenes on this page. Try the previous page.':'No scenes found.'}/>
     {:else}
@@ -177,6 +213,7 @@
 <style>
   section {padding:var(--margin)}
   .row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .actions {position:sticky;bottom:0;background:var(--panel);padding:8px 0;border-top:1px solid var(--line)}
   label {display:flex;align-items:center;gap:8px;min-height:var(--control);font-size:13px;cursor:pointer}
   h2 {margin-bottom:12px}
   span,p {color:var(--sub);font-size:13px}

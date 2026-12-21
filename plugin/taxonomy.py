@@ -1,4 +1,4 @@
-"""Stash raw operation. Only the SMX taxonomy and its pending change set live here."""
+"""Stash raw operation. SMX taxonomy, artwork and saved searches."""
 
 import base64
 import hashlib
@@ -145,7 +145,50 @@ def artwork(args):
         return {"key": key} if write else {"data": base64.b64encode(stored).decode()}
 
 
+def searches(args):
+    read = args == {"mode": "search.read"}
+    if not read and (
+        set(args) != {"mode", "document"}
+        or args["mode"] != "search.commit"
+        or len(args["document"].encode("utf-8")) > LIMIT
+    ):
+        raise ValueError()
+    empty: dict[str, Any] = {"version": 1, "revision": 0, "items": []}
+    path = registry_path()
+    if read and not path.exists():
+        return empty
+    with sqlite3.connect(path, timeout=3) as db:
+        db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+        if not read:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)"
+            )
+        row = db.execute("SELECT body FROM taxonomy WHERE id = 2").fetchone()
+        current = json.loads(row[0]) if row else empty
+        if read:
+            return current
+        new = json.loads(args["document"])
+        for doc in (current, new):
+            if (set(doc) != set(empty) or doc["version"] != 1
+                    or type(doc["revision"]) is not int or doc["revision"] < 0
+                    or not isinstance(doc["items"], list) or len(doc["items"]) > 256):
+                raise ValueError()
+            ids = set()
+            for item in doc["items"]:
+                if (set(item) != {"id", "name", "query"} or not item["name"].strip()
+                        or item["id"] in ids or str(UUID(item["id"])) != item["id"]
+                        or item["query"]["version"] != 1):
+                    raise ValueError()
+                ids.add(item["id"])
+        if new["revision"] != current["revision"] + 1:
+            return {"conflict": True}
+        db.execute("INSERT OR REPLACE INTO taxonomy VALUES (2, ?)", (args["document"],))
+        return new
+
+
 def operation(args):
+    if args.get("mode") in ("search.read", "search.commit"):
+        return searches(args)
     if args.get("mode") in ("artwork.put", "artwork.get"):
         return artwork(args)
     read = args == {"mode": "taxonomy.read"}

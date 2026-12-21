@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(['m4','m5','m6','m8'].some(prefix=>mode?.startsWith(prefix)))
+  test.skip(['m4','m5','m6','m8','m9'].some(prefix=>mode?.startsWith(prefix)))
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -64,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','guided-tagger'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','guided-tagger','saved-filters'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()

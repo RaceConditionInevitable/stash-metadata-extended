@@ -2,7 +2,7 @@
 
 Each milestone delivers a tested feature and ends with review. Lettered milestones are required. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M8
+## Completed and approved through M9
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -19,6 +19,7 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | [M6 Contextual assignments](docs/ui.md#m6-contextual-assignments) | One Relationships tab for scene and appearance assignments, multi-participant roles, directional and symmetric relationships, inverse views and timed events | Use tags without catalog mappings. Select multiple characters in one role. Edit or delete the same fact from either perspective. Verify repeatable events and native tag ownership after removal. |
 | M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
 | [M8 Guided and free-form editing](docs/ui.md#m8-guided-and-free-form-editing) | Guided questionnaire and free-form metadata editor sharing one draft, validation and review | Verify context deduplication, skip, resume, back, mode switching, retained hidden answers, diff and explicit save. |
+| [M9 Contextual scene search](docs/ui.md#m9-contextual-scene-search) | Extend the M4A browser with contextual filters, roles, intervals, category queries and saved searches | Verify same-entity semantics, explicit negatives, safe candidate selection, exact pagination and durable saved filters reopening the same list. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
@@ -26,7 +27,6 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| [M9 Contextual scene search](docs/ui.md#m9-contextual-scene-search) | Extend the M4A browser with contextual filters, roles, intervals, category queries and saved searches | Verify same-entity semantics, explicit negatives, safe candidate selection, exact pagination and durable saved filters reopening the same list. |
 | [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Visual conditions and actions, ordered questions, preview and diagnostics | Round-trip valid configurations. Block invalid rules and preserve existing draft references. |
 | [M11 Soundtrack](docs/ui.md#m11-soundtrack) | Song browser and detail, recording management, usage editor and unidentified-song gallery | Verify overlapping and repeated usages, identification without tag loss, catalog reuse, scene and search integration, export and durable restore. |
 | [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |

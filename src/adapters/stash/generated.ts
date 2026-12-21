@@ -22,7 +22,8 @@ export const queries = {
   "SceneTags": "query SceneTags($filter: FindFilterType!) {\n  findTags(filter: $filter) {\n    count\n    tags {\n      id\n      name\n    }\n  }\n}",
   "ScenePerformers": "query ScenePerformers($filter: FindFilterType!) {\n  findPerformers(filter: $filter) {\n    count\n    performers {\n      id\n      name\n      image_path\n    }\n  }\n}",
   "ScenePerformer": "query ScenePerformer($id: ID!) {\n  findPerformer(id: $id) {\n    id\n    name\n    image_path\n  }\n}",
-  "CharacterPage": "query CharacterPage($filter: FindFilterType!) {\n  findScenes(filter: $filter) {\n    count\n    scenes {\n      id\n      title\n      custom_fields\n      files {\n        id\n        basename\n      }\n      performers {\n        id\n        name\n        image_path\n      }\n    }\n  }\n}"
+  "CharacterPage": "query CharacterPage($filter: FindFilterType!) {\n  findScenes(filter: $filter) {\n    count\n    scenes {\n      id\n      title\n      custom_fields\n      files {\n        id\n        basename\n      }\n      performers {\n        id\n        name\n        image_path\n      }\n    }\n  }\n}",
+  "SearchPage": "query SearchPage($filter: FindFilterType!, $criteria: SceneFilterType!) {\n  findScenes(filter: $filter, scene_filter: $criteria) {\n    count\n    scenes {\n      custom_fields\n      id\n      title\n      date\n      files {\n        id\n        basename\n        duration\n        width\n        height\n      }\n      tags {\n        id\n        name\n      }\n      performers {\n        id\n        name\n      }\n      paths {\n        screenshot\n      }\n    }\n  }\n}"
 } as const
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -2140,3 +2141,11 @@ export type CharacterPageQueryVariables = Exact<{
 
 
 export type CharacterPageQuery = { __typename?: 'Query', findScenes: { __typename?: 'FindScenesResultType', count: number, scenes: Array<{ __typename?: 'Scene', id: string, title?: string | null, custom_fields: Record<string, unknown>, files: Array<{ __typename?: 'VideoFile', id: string, basename: string }>, performers: Array<{ __typename?: 'Performer', id: string, name: string, image_path?: string | null }> }> } };
+
+export type SearchPageQueryVariables = Exact<{
+  filter: FindFilterType;
+  criteria: SceneFilterType;
+}>;
+
+
+export type SearchPageQuery = { __typename?: 'Query', findScenes: { __typename?: 'FindScenesResultType', count: number, scenes: Array<{ __typename?: 'Scene', custom_fields: Record<string, unknown>, id: string, title?: string | null, date?: string | null, files: Array<{ __typename?: 'VideoFile', id: string, basename: string, duration: number, width: number, height: number }>, tags: Array<{ __typename?: 'Tag', id: string, name: string }>, performers: Array<{ __typename?: 'Performer', id: string, name: string }>, paths: { __typename?: 'ScenePathsType', screenshot?: string | null } }> } };

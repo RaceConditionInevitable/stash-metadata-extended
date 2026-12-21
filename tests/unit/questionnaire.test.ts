@@ -57,6 +57,7 @@ test('guided and free-form edits give the same validation, review and M3 project
   expect(planSave(base,base,guided)).toEqual(planSave(base,base,free))
   expect(planSave(base,base,guided).status).toBe('ready')
   answer(guided,first,'none')
+  expect(read(guided).visible[1].answer).toMatchObject({excludedTagKeys:[...new Set(first.options.map(o=>o.definition.key))]})
   expect(read(guided).conflicts).toHaveLength(1)
   expect(guided.assignments).toHaveLength(2)
 })

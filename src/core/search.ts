@@ -1,0 +1,109 @@
+import {z} from 'zod'
+import type {EntityRef,Scene} from './model'
+import {relationshipKeys} from './facts'
+import {intervalSchema,overlap} from './time'
+import {indexLibrary,type Library} from './taxonomy'
+
+const id=z.string().trim().min(1).max(512)
+const native=z.string().regex(/^[1-9]\d*$/)
+export const condition=z.discriminatedUnion('kind',[
+  z.strictObject({kind:z.literal('gender'),value:id}),
+  z.strictObject({kind:z.literal('unknown')}),
+  z.strictObject({kind:z.literal('performer'),value:native}),
+  z.strictObject({kind:z.literal('category'),value:id}),
+  z.strictObject({kind:z.literal('without'),value:native}),
+  z.strictObject({kind:z.literal('missing'),value:native}),
+  z.strictObject({kind:z.literal('tag'),value:native,role:id.optional(),
+    minimum:z.int().positive().optional(),during:intervalSchema.optional()})
+])
+export const expression=z.strictObject({
+  scope:z.enum(['scene','character','appearance']),
+  quantifier:z.enum(['some','every','none']),
+  op:z.enum(['and','or']),terms:z.array(condition).max(32)
+})
+export type Expression=z.infer<typeof expression>
+export type Condition=z.infer<typeof condition>
+export const blank=():Expression=>({scope:'appearance',quantifier:'some',op:'and',terms:[]})
+type Truth=boolean|'unknown'
+function combine(values:Truth[],all:boolean):Truth {
+  if(values.includes(!all)) return !all
+  return values.includes('unknown')?'unknown':all
+}
+
+export function searchIndex(library:Library,instance:string|null,paths:ReadonlySet<string>) {
+  const tags=new Map(library.tags.map(t=>[t.id,t]))
+  const {members,byId}=indexLibrary(library,instance,paths)
+  return {tags,categories:members,byId}
+}
+export type Index=ReturnType<typeof searchIndex>
+export function describeCondition(term:Condition,index?:Index) {
+  switch(term.kind) {
+    case 'unknown': return 'Unidentified character'
+    case 'gender': return 'Gender · '+term.value
+    case 'performer': return 'Linked performer #'+term.value
+    case 'category': return 'Subtree · '+(index?.byId.get(term.value)?.label??term.value)
+    default: {
+      const tag=index?.tags.get(term.value)?.name??'#'+term.value
+      if(term.kind==='missing') return 'No recorded '+tag
+      if(term.kind==='without') return 'Explicitly without '+tag
+      return [tag,term.role,term.minimum?'≥ '+term.minimum+' characters':'',
+        term.during?term.during.start+'–'+term.during.end+' s':''].filter(Boolean).join(' · ')
+    }
+  }
+}
+
+export function missingReference(index:Index,term:Condition) {
+  if(term.kind==='category') return !index.categories.has(term.value)
+  if(term.kind==='gender'||term.kind==='unknown'||term.kind==='performer') return false
+  const ext=index.tags.get(term.value)?.extension
+  return !ext || (term.kind==='tag' && !!term.role &&
+    !ext.signatures.some(s=>s.slots.some(r=>r.id===term.role)))
+}
+
+// The scene scope aggregates independent witnesses. Other scopes bind one local
+// identity for the whole Boolean group. Never join through a shared performer.
+export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
+  const key=relationshipKeys(doc)
+  const tagId=new Map<string,string>()
+  for(const [id,t] of index.tags) if(t.extension) tagId.set(key(id,t.extension.catalogKey),id)
+  const facts=doc.assignments.filter(f=>f.status==='confirmed')
+  const owners=new Map(doc.appearances.map(a=>[a.id,a.characterId]))
+  const owner=(r:EntityRef)=>r.type==='appearance'?owners.get(r.id):r.type==='character'?r.id:undefined
+  const contexts:EntityRef[]=query.scope==='scene'?[{type:'scene',id:doc.sceneId}]:
+    query.scope==='appearance'?doc.appearances.map(a=>({type:'appearance',id:a.id})):
+    doc.characters.map(c=>({type:'character',id:c.id}))
+  if(!contexts.length) return false
+  function test(ctx:EntityRef,t:Condition):Truth {
+    const scene=ctx.type==='scene'
+    const accepts=(r:EntityRef)=>scene || (ctx.type==='appearance'
+      ? r.type==='appearance' && r.id===ctx.id : owner(r)===ctx.id)
+    if(t.kind==='unknown'||t.kind==='gender'||t.kind==='performer') {
+      return combine(doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>
+        t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:
+        c.gender?c.gender.toLowerCase()===t.value.toLowerCase():'unknown'),false)
+    }
+    const matches=combine(facts.map((f):Truth=>{
+      const id=tagId.get(f.tagKey)
+      if(!id) return 'unknown'
+      if(t.kind==='category'?!index.categories.get(t.value)?.has(id):id!==t.value) return false
+      const refs=t.kind==='tag' && t.role?f.slots[t.role]??[]:Object.values(f.slots).flat()
+      if(!refs.some(accepts)) return false
+      if(t.kind==='tag') {
+        if(t.minimum && new Set(refs.map(owner).filter(Boolean)).size<t.minimum) return false
+        if(t.during) {
+          if(doc.durationSeconds && t.during.start>=doc.durationSeconds) return false
+          return overlap(f,{intervals:[t.during]})
+        }
+      }
+      return true
+    }),false)
+    if(t.kind==='missing') return matches==='unknown'?'unknown':!matches
+    if(t.kind!=='without') return matches
+    if(matches!==false) return matches===true?false:'unknown'
+    return doc.reviewStates.some(r=>r.status==='answered' && r.entity.type===ctx.type &&
+      r.entity.id===ctx.id && r.excludedTagKeys.some(k=>tagId.get(k)===t.value))?true:'unknown'
+  }
+  const results=contexts.map(ctx=>combine(query.terms.map(t=>test(ctx,t)),query.op==='and'))
+  const result=combine(results,query.quantifier==='every')
+  return query.quantifier==='none' && result!=='unknown'?!result:result
+}

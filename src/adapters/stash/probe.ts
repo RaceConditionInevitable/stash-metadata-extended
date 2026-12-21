@@ -5,6 +5,7 @@ import type * as G from './generated.ts'
 
 type Variables = {
   CharacterPage: G.CharacterPageQueryVariables
+  SearchPage: G.SearchPageQueryVariables
   ScenePage: G.ScenePageQueryVariables
   SceneDetail: G.SceneDetailQueryVariables
   SceneTags: G.SceneTagsQueryVariables
@@ -52,6 +53,7 @@ const characterSource=native.extend({
 export type CharacterSource=z.infer<typeof characterSource>
 const result = {
   CharacterPage:z.object({findScenes:z.object({count,scenes:characterSource.array()})}),
+  SearchPage:z.object({findScenes:z.object({count,scenes:scene.extend({custom_fields:fields}).array()})}),
   ScenePage:z.object({findScenes:z.object({count,scenes:scene.array()})}),
   SceneDetail:z.object({findScene:sceneDetail.nullable()}),
   SceneTags:z.object({findTags:z.object({count,tags:named.array()})}),

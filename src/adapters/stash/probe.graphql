@@ -94,3 +94,13 @@ query CharacterPage($filter: FindFilterType!) {
     }
   }
 }
+query SearchPage($filter: FindFilterType!, $criteria: SceneFilterType!) {
+  findScenes(filter: $filter, scene_filter: $criteria) {
+    count
+    scenes {
+      custom_fields id title date files { id basename duration width height }
+      tags { id name } performers { id name }
+      paths { screenshot }
+    }
+  }
+}
