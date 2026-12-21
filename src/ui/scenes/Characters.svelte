@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GenderField from "../shared/GenderField.svelte"
   import {characterLink} from '../../plugin/routes'
   import {newCharacter,linkPerformer,type Scene,type Character,type Appearance} from '../../core/model'
   import {removal} from '../../core/sceneEdit'
@@ -96,6 +97,7 @@
         caption={(person?person.name+' · #'+person.id:character.performerId?'Missing performer':'Local unknown')+
           ' · '+variants.length+(variants.length===1?' appearance':' appearances')}/>
       <Field label="Character label" bind:value={character.label} required/>
+      <GenderField label="Character gender" value={character.gender} allowUnknown change={gender=>character.gender=gender||undefined}/>
       <label>Notes<textarea bind:value={character.notes} rows="2"></textarea></label>
       <div class="row">
         <button onclick={()=>target=character.id}>{character.performerId?'Change performer':'Identify'}</button>

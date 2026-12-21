@@ -1,4 +1,8 @@
 <script lang="ts">
+  import {diagnosticText} from "../rules/diagnostics"
+  import {readRules,ruleLibrary,rulesForScene} from "../../adapters/stash/rules"
+  import {builtInConfig} from "../../core/questionnaire"
+  import type {RuleConfig,RuleCategory} from "../../core/rules/config"
   import {onDestroy,tick,untrack} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
   import {safeSceneUrl,type TagEdits,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
@@ -57,13 +61,14 @@
     return n?n+' '+status.replaceAll('-',' '):''
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
-  let profile=$state<Profile>(history.state?.profile==='detailed'?'detailed':'quick')
+  let profile=$state<Profile>(typeof history.state?.profile==='string'?history.state.profile:'quick')
+  let configuration=$state<RuleConfig>(builtInConfig),categories=$state<(RuleCategory&{label?:string})[]>([])
   let cursor=$state(''),recovered=$state(false),stale=$state(false),uncached=$state(false)
   let changedProfile=$state(false)
   let previous:WorkflowMode='edit'
   let workflowHeading=$state<HTMLHeadingElement>()
   const guided=$derived(mode==='guided')
-  const plan=$derived(session && questionnaire(session.draft,session.context,profile))
+  const plan=$derived(session && questionnaire(session.draft,session.context,profile,configuration,categories,!!mode))
   let priorFacts:EditSession['draft']['assignments']|undefined
   $effect(()=>{
     const draft=session?.draft
@@ -108,7 +113,7 @@
     if(!session || stale || !mode) return
     try {
       cache({base:session.baseline,profile,cursor,draft:session.draft,metadata:session.metadata,
-        uploads,restore,people,tagEdits})
+        uploads,restore,people,tagEdits},configuration.revision)
       uncached=false
     } catch {uncached=true}
   })
@@ -149,6 +154,8 @@
   async function startEdit(migrate=false){
     if(session) return
     const next=await beginEdit(row,paths,controller.signal)
+    configuration=rulesForScene(await readRules(controller.signal),next.mappings)
+    categories=(await ruleLibrary(paths,controller.signal)).categories
     if(controller.signal.aborted) return
     people=$state.snapshot(row.performers)
     if(!mode && hasRecovery(row.id)) {
@@ -156,7 +163,7 @@
     }
     if(mode) {
       try {
-        const copy=recover(next,migrate)
+        const copy=recover(next,migrate,configuration.revision)
         if(copy) {
           profile=copy.profile
           cursor=copy.cursor
@@ -208,8 +215,9 @@
   function review(remove:string[]=[]){
     return run(async()=>{
       if(!session) return
-      if(plan?.limit) throw Error('Rule evaluation could not finish. Reduce the draft size and review again.')
-      if(plan?.blocked) throw Error('Conflicting evidence. Resolve exclusions and assignments before saving.')
+      if((await readRules(controller.signal)).revision!==configuration.revision) throw Error('Rules or profiles changed. Pause and resume to migrate this draft.')
+      if(plan?.limit) throw Error('Rule configuration or evaluation is invalid. Review Rules & Profiles before saving.')
+      if(plan?.blocked) throw Error('Hard rule validation or conflicting evidence blocks saving. Review diagnostics and correct the draft.')
       if(plan?.conflicts.length) throw Error('Clear explicit none or correct the selection for '+plan.conflicts.map(s=>s.id+' · '+s.label).join(', '))
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
@@ -225,6 +233,7 @@
       const reviewed=proposal
       proposal=undefined
       if(!reviewed) return
+      if((await readRules(controller.signal)).revision!==configuration.revision) throw Error("Rules or profiles changed. Pause and resume to migrate this draft.")
       await reviewed.save()
       const current=await sceneReader(controller.signal).detail(row.id).catch(()=>null)
       if(!current) throw Error('Scene saved but no longer available. Reload before editing.')
@@ -343,6 +352,16 @@
           <small>Unsaved draft</small>
         </div>
       {/if}
+      {#if session && plan?.result}
+        {#each plan.result.diagnostics as diagnostic (diagnostic.id)}
+          <Notice kind={diagnostic.severity==='hard'?'error':'partial'} message={diagnosticText(diagnostic,configuration,categories)}/>
+        {/each}
+        {#each plan.result.proposals as proposal}
+          {@const tagKey='tagKey' in proposal.action?proposal.action.tagKey:''}
+          {@const categoryId='categoryId' in proposal.action?proposal.action.categoryId:''}
+          <p>Suggestion · {proposal.action.type} · {categoryId ? categories.find(c=>c.id===categoryId)?.label??categoryId : session.context.definitions.definitions.find(d=>d.key===tagKey)?.displayName??tagKey} · {proposal.entity.type} {proposal.entity.id}</p>
+        {/each}
+      {/if}
       {#if session && plan && mode}
         <Guidance {session} {plan} bind:profile bind:cursor {guided} review={()=>review()}/>
       {/if}
@@ -350,7 +369,7 @@
         {#if !primary}<p>Select the primary file to begin tagging.</p>{/if}
       {:else if guided && (step?.id==='appearance' || step?.id==='character')}
         <p>Use Free-form for identification, variants, frames and timing.</p>
-      {:else if guided ? step?.id==='relationships' : panel==='Relationships'}
+      {:else if guided ? step?.kind==='relationship-editor' : panel==='Relationships'}
         {#key panel+(session?'edit':'view')}
           <Facts {row} {session} focusId={selectedFact??focusId}
             open={primary? id=>run(async()=>{
@@ -411,11 +430,11 @@
             {:else}<p>None listed</p>{/each}
           {/snippet}
         </Metadata>
-      {:else if session}
+      {:else if session && (!guided || step?.kind==='roster')}
         <Characters compactLooks={guided} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
-      {:else if stored}
+      {:else if !guided && stored}
         <Characters doc={stored} people={row.performers} {uploads} editing={false} {video} working={()=>{}}/>
-      {:else if stored===null}
+      {:else if !guided && stored===null}
         <p>No local characters yet. Choose Edit scene to add one.</p>
       {/if}
     {/if}

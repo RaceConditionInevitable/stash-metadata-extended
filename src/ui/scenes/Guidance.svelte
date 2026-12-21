@@ -1,7 +1,8 @@
 <script lang="ts">
+  import GenderField from "../shared/GenderField.svelte"
   import {tick} from 'svelte'
   import type {EditSession} from '../../adapters/stash/sceneEdit'
-  import {answer,progress,prompts,selected,toggleOption,
+  import {answer,progress,selected,toggleOption,
     type Answer,type Profile,type questionnaire} from '../../core/questionnaire'
   import QuestionStrip from './QuestionStrip.svelte'
   import Field from '../shared/Field.svelte'
@@ -18,10 +19,10 @@
   const steps=$derived(plan.visible)
   const index=$derived(Math.max(0,steps.findIndex(s=>s.key===cursor)))
   const step=$derived(steps[index])
-  const character=$derived(doc.characters.find(c=>c.id===step.entity.id && step.id==='character'))
-  const appearance=$derived(doc.appearances.find(a=>a.id===step.entity.id && step.id==='appearance'))
+  const character=$derived(doc.characters.find(c=>c.id===step?.entity.id && step?.id==='character'))
+  const appearance=$derived(doc.appearances.find(a=>a.id===step?.entity.id && step?.id==='appearance'))
   const summary=$derived(plan.progress)
-  let heading:HTMLHeadingElement,error=$state('')
+  let heading=$state<HTMLHeadingElement>(),error=$state('')
   async function go(i:number,focusHeading=true) {
     cursor=steps[i].key
     error=''
@@ -29,14 +30,15 @@
     if(focusHeading) heading?.focus()
   }
   function mark(value:Answer) {
-    answer(doc,step,value)
+    if(step) answer(doc,step,value)
   }
 </script>
 
 <div class="line">
-  <label>Profile <select bind:value={profile}><option value="quick">Quick</option><option value="detailed">Detailed</option></select></label>
+  <label>Profile <select aria-label="Profile" bind:value={profile} onchange={()=>cursor=''}>{#each plan.profiles as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
   <span role="status">{summary.reviewed} of {summary.total} reviewed · {summary.percent===null?'N/A':summary.percent+'%'}</span>
 </div>
+{#if step}
 <QuestionStrip {steps} {index} select={i=>go(i,false)}/>
 <details>
   <summary>Questions by context</summary>
@@ -49,11 +51,12 @@
     </button>
   {/each}
 </details>
-<h2 tabindex="-1" bind:this={heading}>{prompts[step.id]}</h2>
+<h2 tabindex="-1" bind:this={heading}>{step.prompt??step.id}</h2>
 <p>Step {index+1} of {steps.length} · {step.label} · {answerLabel(step.answer)}</p>
 {#if guided && character}
   <Field label="Character label" bind:value={character.label}/>
-  <label>Notes<textarea bind:value={character.notes}></textarea></label>
+  <GenderField label="Character gender" value={character.gender} allowUnknown change={gender=>character.gender=gender||undefined}/>
+      <label>Notes<textarea bind:value={character.notes}></textarea></label>
 {:else if guided && appearance}
   <Field label="Appearance label" bind:value={appearance.label}/>
 {/if}
@@ -75,11 +78,12 @@
     {/each}
   </div>
 {/if}
+{#if step.kind==='tag-selection' && !step.options.length}<Notice kind="empty" message="No selectable tags are currently applicable to this question."/>{/if}
 {#if error}<Notice kind="error" message={error}/>{/if}
 <div class="line">
   <button aria-pressed={step.answer?.status==='reviewed-unknown'} onclick={()=>mark('reviewed-unknown')}>Unknown</button>
   <button aria-pressed={step.answer?.status==='not-applicable'} onclick={()=>mark('not-applicable')}>N/A</button>
-  <button aria-pressed={step.answer?.status==='answered' && step.answer.explicitNone} onclick={()=>mark('none')}>Explicit none</button>
+  <button disabled={step.kind==='tag-selection'&&!step.options.length} aria-pressed={step.answer?.status==='answered' && step.answer.explicitNone} onclick={()=>mark('none')}>Explicit none</button>
   {#if step.answer}<button onclick={()=>mark('unreviewed')}>Clear review</button>{/if}
   <button onclick={()=>mark('answered')}>Mark answered</button>
   <button onclick={()=>index+1<steps.length?go(index+1):review()}>Skip</button>
@@ -88,8 +92,11 @@
 {#if plan.conflicts.length}
   <Notice kind="error" message="Explicit none conflicts with existing selections. Clear the review or correct the selections."/>
 {/if}
-{#if step.id==='relationships' && doc.characters.length<2}
+{#if step.kind==='relationship-editor' && doc.characters.length<2}
   <p>Review the roster first. Pair relationships need two characters.</p>
+{/if}
+{:else}
+  <Notice kind="empty" message="No applicable questions. Choose another profile or review in Free-form."/>
 {/if}
 <style>
   .line,.jump {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}

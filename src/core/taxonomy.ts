@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { signature } from './model'
+import { signature, type Definition } from './model'
 import { validTemplate } from './relationships'
 
 const id = z.string().regex(/\S/)
@@ -35,6 +35,24 @@ export type Journal = z.infer<typeof journalSchema>
 export const equal = (a:unknown,b:unknown) => JSON.stringify(a)===JSON.stringify(b)
 export const links = (row:Pick<Category,'primary'|'secondary'>) =>
   row.primary===null ? row.secondary : [row.primary,...row.secondary]
+
+// Availability is computed from compatible canonical tags, including both
+// membership paths. Walk upwards once so empty branches stay visible but
+// cannot be selected, even in arbitrarily deep taxonomies.
+export function compatibleCategories(categories:Pick<Category,'id'|'primary'|'secondary'>[],
+  definitions:Pick<Definition,'key'|'primaryCategoryId'|'secondaryCategoryIds'>[],eligible:ReadonlySet<string>,includeDescendants=true) {
+  const available=new Set<string>()
+  const byId=new Map(categories.map(c=>[c.id,c]))
+  for(const d of definitions) if(eligible.has(d.key)) {
+    available.add(d.primaryCategoryId)
+    for(const id of d.secondaryCategoryIds) available.add(id)
+  }
+  if(includeDescendants) for(const id of available) {
+    const row=byId.get(id)
+    if(row) for(const parent of links(row)) available.add(parent)
+  }
+  return available
+}
 
 export function newExtension(instanceId:string, tagId:string):Extension {
   return extensionSchema.parse({version:1,instanceId,tagId,revision:1,definitionRevision:1,

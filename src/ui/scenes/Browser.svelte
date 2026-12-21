@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {readRules} from "../../adapters/stash/rules"
+  import {builtInConfig} from "../../core/questionnaire"
   import {tick,onMount} from 'svelte'
   import {z} from 'zod'
   import {poster} from './poster'
@@ -19,7 +21,9 @@
   import Metadata from './Metadata.svelte'
 
   let {guided=false}:{guided?:boolean}=$props()
-  let profile=$state(history.state?.profile==='detailed'?'detailed':'quick')
+  let profile=$state(typeof history.state?.profile==='string'?history.state.profile:'quick')
+  let available=$state(builtInConfig.profiles)
+  $effect(()=>{if(guided){const c=new AbortController();void readRules(c.signal).then(config=>{available=config.profiles}).catch(()=>{});return ()=>c.abort()}})
   const names=z.array(z.object({id:z.string().regex(/^[1-9]\d*$/),name:z.string()}))
   const nativeFilters=z.object({tags:names,performers:names})
   const saved=z.object({
@@ -134,7 +138,7 @@
     <div class="row">
       <h1 bind:this={heading} tabindex="-1">{guided?'Guided Tagger':'Scenes'}</h1>
       {#if guided}
-        <label>Profile <select bind:value={profile}><option value="quick">Quick</option><option value="detailed">Detailed</option></select></label>
+        <label>Profile <select bind:value={profile}>{#each available as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
         <span>Choose a scene to start or resume.</span>
       {/if}
       {#if result}<span role="status">{result.count} {result.count===1?'result':'results'}</span>{/if}

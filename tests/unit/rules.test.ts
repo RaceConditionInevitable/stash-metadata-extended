@@ -224,3 +224,31 @@ test('secondary category paths expand once and category cycles fail',()=>{
   parent.secondary.push(leaf.id)
   expect(read).toThrow(/cycle/)
 })
+
+test('ground rules apply independently of profile membership and profile rules are scoped',()=>{
+  const parsed=parse(config)
+  const ground={...rule(yes,[show],'scene','ground'),activation:'ground'}
+  const guidance={...rule(yes,[hide],'scene','guidance'),activation:'profile'}
+  const profiles=parsed.profiles.map((p,i)=>({...p,ruleIds:i===0?['guidance']:[]}))
+  const input={...config,profiles,rules:[ground,guidance]}
+  const evaluate=(profile?:string)=>evaluateRules(input,scene(),context,categories,[],profile)
+  expect(evaluate().decisions.map(d=>d.ruleId)).toEqual(['ground'])
+  expect(evaluate(profiles[0].id).decisions.map(d=>d.ruleId).sort()).toEqual(['ground','guidance'])
+  expect(evaluate(profiles[0].id).blocked).toBe(true)
+  expect(evaluate(profiles[1].id).decisions.map(d=>d.ruleId)).toEqual(['ground'])
+  expect(evaluate(profiles[1].id).blocked).toBe(false)
+  expect(()=>parse({...input,profiles:[{...profiles[0],ruleIds:['ground']}]})).toThrow(/profile rule reference/)
+  expect(()=>parse({...input,profiles:[{...profiles[0],ruleIds:['missing']}]})).toThrow(/profile rule reference/)
+})
+
+test('gender comparisons accept pinned enum values and legacy display labels and preserve unknown evidence',()=>{
+  const doc=scene()
+  // Use a scene rule with a bound character predicate to avoid depending on a particular question.
+  const truthFor=(value:string)=>truth({op:'exists',entityType:'character',as:'c',
+    where:{op:'equals',field:'gender',target:'c',value}},doc)
+  doc.characters[0].gender='Transgender Male'
+  expect(truthFor('TRANSGENDER_MALE')).toBe(true)
+  doc.characters[0].gender='non-binary'
+  expect(truthFor('NON_BINARY')).toBe(true)
+  expect(()=>truthFor('1')).toThrow(/gender value/)
+})

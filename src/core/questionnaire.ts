@@ -2,12 +2,13 @@ import {answerKey} from './sceneEdit'
 import type {Assignment,Context,Definition,EntityRef,ReviewState,Scene,Signature} from './model'
 import {newFact,participants} from './facts'
 import {refKey} from './relationships'
-import {parseRules} from './rules/config'
+import {parseRules,ruleSchema,type RuleConfig,type RuleCategory} from './rules/config'
 import {evaluateRules} from './rules/evaluate'
 import {validateDomain} from './validate'
+import {links} from './taxonomy'
 
 export const profiles = ['quick','detailed'] as const
-export type Profile = typeof profiles[number]
+export type Profile = string
 export const profileRevision = 1
 export const prompts = {
   roster:'Who appears in this scene?',
@@ -16,19 +17,23 @@ export const prompts = {
   relationships:'Which relationships occur?',
   scene:'Review scene details and tags'
 }
-export type Question = keyof typeof prompts
+export type Question = string
 export type Step = {
-  id:Question, key:string, entity:EntityRef, label:string, hidden:boolean,
+  id:Question, prompt?:string, kind?:string, key:string, entity:EntityRef, label:string, hidden:boolean,
   answer?:ReviewState, options:Option[]
 }
 type Option = {definition:Definition, signature:Signature}
 export type Answer = ReviewState['status']|'none'
 
+export function isGuidedSignature(s:Signature) {
+  return s.slots.length===1 && s.slots[0].max===1 && s.intervalPolicy!=='required' && !s.repeatable
+}
+
 const config = {
   schema_version:1, revision:profileRevision,
   profiles:[
     {id:'quick',label:'Quick',questions:['roster','appearance','scene']},
-    {id:'detailed',label:'Detailed',questions:Object.keys(prompts)}
+    {id:'detailed',label:'Detailed',questions:Object.keys(prompts),ruleIds:['pair-required']}
   ],
   questions:[
     {id:'roster',kind:'roster',context:'scene'},
@@ -38,12 +43,21 @@ const config = {
     {id:'scene',kind:'review',context:'scene'}
   ],
   rules:[{
-    id:'pair-required',context:'scene',severity:'soft',
+    id:'pair-required',activation:'profile',context:'scene',severity:'soft',
     when:{op:'count',entityType:'character',comparison:'lt',value:2},
     actions:[{type:'hideQuestion',questionId:'relationships'}]
   }]
 }
-const validated = parseRules(config,[],[])
+export const builtInConfig = ruleSchema.parse(config)
+
+export function compatibleQuestions(before:RuleConfig, after:RuleConfig) {
+  for(const old of before.questions) {
+    const next=after.questions.find(q=>q.id===old.id)
+    const identity=(q:typeof old)=>JSON.stringify({...q,label:undefined,archived:undefined})
+    if(!next || identity(old)!==identity(next)) throw Error("Existing question "+old.id+" is referenced by saved answers or drafts. Create a new question and change profile membership instead.")
+  }
+  for(const old of before.profiles) if(!after.profiles.some(p=>p.id===old.id)) throw Error("Keep existing profile "+old.id+" for draft recovery.")
+}
 
 export function answer(doc:Scene,step:Step,value:Answer) {
   const at=doc.reviewStates.findIndex(r=>answerKey(r.questionId,r.entity)===step.key)
@@ -104,7 +118,10 @@ export function progress(steps:Step[]) {
   return {reviewed,total:applicable.length,percent:applicable.length?Math.round(100*reviewed/applicable.length):null}
 }
 
-export function questionnaire(doc:Scene,context:Context,profile:Profile) {
+export function questionnaire(doc:Scene,context:Context,profile:Profile, configuration:RuleConfig=builtInConfig,categories:RuleCategory[]=[],useProfileRules=true) {
+  let validated:RuleConfig
+  try {validated=parseRules(configuration,context.definitions.definitions,categories)}
+  catch {return {all:[],complete:[],visible:[],progress:progress([]),conflicts:[],blocked:true,limit:true,valid:false,result:undefined,profiles:configuration.profiles}}
   const ctx={...context,performerIds:[...new Set([...context.performerIds,
     ...doc.characters.flatMap(c=>c.performerId?[c.performerId]:[])])]}
   // An incomplete role or interval is editable. Never infer absence from an invalid draft.
@@ -112,18 +129,38 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile) {
   let result:ReturnType<typeof evaluateRules>|undefined
   let limit=false
   if(check.ok) {
-    try {result=evaluateRules(config,doc,ctx,[])}
+    try {result=evaluateRules(configuration,doc,ctx,categories,[],useProfileRules?(validated.profiles.find(p=>p.id===profile)??validated.profiles[0])?.id:undefined)}
     catch {limit=true}
   }
-  const hidden=new Set(result?.applicability.flatMap(d=>d.action.type==='hideQuestion'
-    ?[answerKey(d.action.questionId,d.entity)]:[]))
+  const visibility=new Map(result?.applicability.flatMap(d=>d.action.type==='hideQuestion'||d.action.type==='showQuestion'
+    ?[[answerKey(d.action.questionId,d.entity),d.action.type==='showQuestion'] as const]:[]))
+  const categoryVisibility=new Map(result?.applicability.flatMap(d=>d.action.type==='hideCategory'||d.action.type==='showCategory'
+    ?[[answerKey(d.action.categoryId,d.entity),d.action.type==='showCategory'] as const]:[]))
+  const tree=new Map(categories.map(c=>[c.id,c]))
+  const categoryCache=new Map<string,boolean>()
+  function categoryVisible(id:string,entity:EntityRef):boolean {
+    if(!categoryVisibility.size) return true
+    const pending=[id]
+    while(pending.length) {
+      const current=pending[pending.length-1],key=answerKey(current,entity)
+      if(categoryCache.has(key)) {pending.pop();continue}
+      const direct=categoryVisibility.get(key),category=tree.get(current)
+      const parents=category?links(category):[]
+      const missing=parents.filter(parent=>!categoryCache.has(answerKey(parent,entity)))
+      if(direct!==undefined || !missing.length) {
+        categoryCache.set(key,direct??(!parents.length||parents.some(parent=>categoryCache.get(answerKey(parent,entity)))))
+        pending.pop()
+      } else pending.push(...missing)
+    }
+    return categoryCache.get(answerKey(id,entity))??true
+  }
   const answers=new Map(doc.reviewStates.map(r=>[answerKey(r.questionId,r.entity),r]))
   const options=context.definitions.definitions.flatMap(definition=>definition.signatures
-    .filter(s=>s.slots.length===1 && s.slots[0].max===1 && s.intervalPolicy!=='required' && !s.repeatable)
+    .filter(isGuidedSignature)
     .map(signature=>({definition,signature})))
-  const entities=participants(doc,[]).options
+  const entities=participants(doc,doc.characters.flatMap(c=>c.performerId?[{id:c.performerId,name:c.label}]:[]).filter((p,i,a)=>a.findIndex(v=>v.id===p.id)===i)).options
   const steps=new Map<string,Step>()
-  const order=validated.profiles.find(p=>p.id===profile)!.questions
+  const order=(validated.profiles.find(p=>p.id===profile)??validated.profiles[0])?.questions??[]
   // Definitions are canonical, independent of all primary and secondary category paths.
   for(const question of validated.questions) {
     const id=question.id as Question
@@ -131,17 +168,18 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile) {
     for(const {ref:entity,label} of entities) {
       if(entity.type!==scope) continue
       const key=answerKey(id,entity)
-      steps.set(key,{id,key,entity,label,hidden:hidden.has(key),answer:answers.get(key),
-        options:id==='roster'||id==='relationships'?[]:
-          options.filter(o=>o.signature.slots[0].allowedTypes.includes(scope))})
+      steps.set(key,{id,key,entity,label,prompt:question.label??prompts[id as keyof typeof prompts]??id,kind:question.kind,hidden:!!question.archived||!(visibility.get(key)??(question.defaultVisible||!!result?.unresolved.some(d=>'questionId' in d.action && d.action.questionId===id && answerKey(id,d.entity)===key))),answer:answers.get(key),
+        options:question.archived||question.kind==='roster'||question.kind==='relationship-editor'?[]:
+          options.filter(o=>o.signature.slots[0].allowedTypes.includes(scope) && (question.kind!=='tag-selection'||question.tagKeys.includes(o.definition.key)) &&
+            [o.definition.primaryCategoryId,...o.definition.secondaryCategoryIds].some(category=>categoryVisible(category,entity)))})
     }
   }
   const complete=[...steps.values()]
   const all=order.flatMap(id=>complete.filter(step=>step.id===id))
   const visible=all.filter(s=>!s.hidden)
   const conflicts=complete.filter(s=>s.answer?.status==='answered' && s.answer.explicitNone &&
-    (s.id==='roster'?doc.characters.length:s.id==='relationships'?
+    (s.kind==='roster'?doc.characters.length:s.kind==='relationship-editor'?
       doc.assignments.some(f=>f.status==='confirmed' && Object.values(f.slots).flat().length>1):
-      s.options.some(o=>selected(doc,s,o).some(f=>f.status==='confirmed'))))
-  return {all,complete,visible,progress:progress(all),conflicts,blocked:limit || !!result?.blocked,limit,valid:check.ok}
+      s.options.some(o=>s.answer?.status==='answered' && s.answer.excludedTagKeys.includes(o.definition.key) && selected(doc,s,o).some(f=>f.status==='confirmed'))))
+  return {all,complete,visible,progress:progress(all),conflicts,blocked:limit || !!result?.blocked,limit,valid:check.ok,result,profiles:validated.profiles}
 }

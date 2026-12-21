@@ -6,7 +6,7 @@
   let {steps,index,select}:{steps:Step[],index:number,select:(i:number)=>void}=$props()
   let track:HTMLDivElement
   let width=$state(0)
-  const names={roster:'Roster',character:'Character',appearance:'Appearance',relationships:'Relationships',scene:'Scene'}
+  const names:Record<string,string>={roster:'Roster',character:'Character',appearance:'Appearance',relationships:'Relationships',scene:'Scene'}
 
   // Only scroll the strip. Changing questions must not move the page or player.
   $effect(()=>{
@@ -34,11 +34,11 @@
   <div class="track" role="toolbar" aria-label="Guided steps" bind:this={track} bind:clientWidth={width}>
     {#each steps as item,i (item.key)}
       {@const reviewed=item.answer && item.answer.status!=='unreviewed'}
-      {@const label=names[item.id]+' · '+item.label+' · '+answerLabel(item.answer)}
+      {@const label=(names[item.id]??item.prompt??item.id)+' · '+item.label+' · '+answerLabel(item.answer)}
       <button class="step" class:reviewed aria-current={index===i?'step':undefined}
         aria-label={'Step '+(i+1)+' of '+steps.length+' · '+label} title={label}
         tabindex={index===i?0:-1} onclick={()=>select(i)} onkeydown={e=>move(e,i)}>
-        <span class="top"><b>{i+1}</b>{names[item.id]}{#if reviewed}<strong>✓</strong>{/if}</span>
+        <span class="top"><b>{i+1}</b>{names[item.id]??item.prompt??item.id}{#if reviewed}<strong>✓</strong>{/if}</span>
         <span class="subject">{item.label}</span>
       </button>
     {/each}

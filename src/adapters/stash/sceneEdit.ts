@@ -8,6 +8,9 @@ import {assets,nativeImage,type Upload} from './artwork'
 import {adapter,type SceneDetail,type Named} from './probe'
 import {stashTransport,taxonomyRepository} from './taxonomy'
 import {synchronizer} from './sync'
+import {readRules,rulesForScene} from './rules'
+import {evaluateRules} from '../../core/rules/evaluate'
+import type {Category} from '../../core/taxonomy'
 
 const key='smx.scene.v1'
 
@@ -88,9 +91,11 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     if(existing && !state.instanceId) throw Error('Scene registry missing. Restore the matching registry before editing.')
     return state
   }
+  let categories:Category[]=[]
   const artwork=new Map<string,{id:string,native?:string,key:string|null}>()
   async function catalog():Promise<Catalog> {
     const entries=await taxonomy.read()
+    categories=entries.categories
     if(selected.length) {
       const current=sceneOptions(entries)
       for(const tag of selected) {
@@ -175,10 +180,14 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       throw Error([...plan.conflicts,...fields,'Resolve conflicts or reload before saving.'].join(' '))
     }
     if(plan.status==='noop') throw Error('No changes to save.')
+    const ruleConfig=await readRules(signal)
+    const ground=evaluateRules(rulesForScene(ruleConfig,base.mappings),plan.next,snapshot.context,categories)
+    if(ground.blocked) throw Error('Ground rule validation blocks saving. Review the scene or run a ground-rule preview in Rules & Profiles.')
     const ids=new Set([...draft.characters,...draft.appearances].flatMap(c=>c.references?.map(r=>r.assetId)??[]))
     const pending=uploads.filter(u=>ids.has(u.key))
     const initialize=initialId===proposed && plan.writeDocument
     async function save(){
+      if((await readRules(signal)).revision!==ruleConfig.revision) throw Error('Rules or profiles changed. Review the scene again.')
       if(initialize) {
         const state=await registry()
         if(!state.instanceId) {

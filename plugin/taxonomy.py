@@ -186,7 +186,59 @@ def searches(args):
         return new
 
 
+def rules(args):
+    read = args == {"mode": "rules.read"}
+    if not read and (
+        set(args) != {"mode", "document"}
+        or args["mode"] != "rules.commit"
+        or len(args["document"].encode("utf-8")) > LIMIT
+    ):
+        raise ValueError()
+    path = registry_path()
+    if read and not path.exists():
+        return {"builtin": True}
+    with sqlite3.connect(path, timeout=3) as db:
+        db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+        if not read:
+            db.execute("CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)")
+        row = db.execute("SELECT body FROM taxonomy WHERE id = 3").fetchone()
+        current = json.loads(row[0]) if row else None
+        if read:
+            return current or {"builtin": True}
+        new = json.loads(args["document"])
+        if (new.get("schema_version") != 1 or type(new.get("revision")) is not int
+                or any(not isinstance(new.get(key), list) for key in ("questions", "profiles", "rules"))):
+            raise ValueError()
+        if new["revision"] != (current["revision"] if current else 1) + 1:
+            return {"conflict": True}
+        for key in ("questions", "profiles", "rules"):
+            ids = [item["id"] for item in new[key]]
+            if any(not isinstance(identifier, str) or not identifier.strip() for identifier in ids) or len(ids) != len(set(ids)):
+                raise ValueError()
+        rule_ids = {rule["id"]: rule.get("activation", "ground") for rule in new["rules"]}
+        if any(activation not in ("ground", "profile") for activation in rule_ids.values()):
+            raise ValueError()
+        for profile in new["profiles"]:
+            members = profile.get("ruleIds", [])
+            if (not isinstance(members, list) or len(members) != len(set(members))
+                    or any(rule_ids.get(member) != "profile" for member in members)):
+                raise ValueError()
+        if current:
+            questions = {q["id"]: q for q in new["questions"]}
+            for old in current["questions"]:
+                replacement = questions.get(old["id"], {})
+                if ({k: v for k, v in old.items() if k not in ("label", "archived")}
+                        != {k: v for k, v in replacement.items() if k not in ("label", "archived")}):
+                    raise ValueError()
+            if not {p["id"] for p in current["profiles"]} <= {p["id"] for p in new["profiles"]}:
+                raise ValueError()
+        db.execute("INSERT OR REPLACE INTO taxonomy VALUES (3, ?)", (args["document"],))
+        return new
+
+
 def operation(args):
+    if args.get("mode") in ("rules.read", "rules.commit"):
+        return rules(args)
     if args.get("mode") in ("search.read", "search.commit"):
         return searches(args)
     if args.get("mode") in ("artwork.put", "artwork.get"):

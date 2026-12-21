@@ -1,7 +1,8 @@
 import type { EntityRef, ReviewState } from '../model'
+import {normalizeGender} from '../gender'
 import { refKey } from '../relationships'
 import { validateDomain } from '../validate'
-import { parseRules, type RuleCategory, type TagFilter, type Expression, type Scope } from './config'
+import { parseRules, activeRules, categoryTagKeys, categorySubjectTypes, type RuleCategory, type CountFilter, type CategoryFilter, type Expression, type Scope } from './config'
 import { resolveActions, type Decision } from './resolve'
 
 export type Truth = boolean | 'unknown'
@@ -25,7 +26,7 @@ function range(low: number, high: number, op: string, value: number): Truth {
 }
 
 export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unknown,
-  categories: RuleCategory[], overrides: readonly string[] = []) {
+  categories: RuleCategory[], overrides: readonly string[] = [], profileId?:string) {
   const validated = validateDomain(rawScene, rawContext)
   if (!validated.ok) throw new Error(JSON.stringify(validated.issues))
   const { scene, context } = validated
@@ -39,6 +40,16 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
     id:scene.sceneId, durationSeconds:context.durationSeconds ?? scene.durationSeconds
   } }
   const performers = new Set(scene.characters.map(c => c.performerId))
+  // A performer can also be explicitly referenced by an assignment or review
+  // even before a local character has been identified.
+  for(const fact of scene.assignments) for(const refs of Object.values(fact.slots)) for(const ref of refs) {
+    spend()
+    if(ref.type==='performer') performers.add(ref.id)
+  }
+  for(const review of scene.reviewStates) {
+    spend()
+    if(review.entity.type==='performer') performers.add(review.entity.id)
+  }
   const recordings = new Set(scene.songUsages.map(u => u.recordingId))
   function entities(type: Scope, rows: {id:string}[]): Entity[] {
     return rows.map(data => ({type,id:data.id,data}))
@@ -60,23 +71,60 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
     return reviews.get(refKey(entity))?.get(id)?.status ?? 'unreviewed'
   }
   function complete(kind: 'roster'|'song-usages') {
-    return config.questions.some(q => q.kind === kind && status(root,q.id) === 'answered')
+    return config.questions.some(q => !q.archived && q.kind === kind && status(root,q.id) === 'answered')
   }
   const rosterComplete = complete('roster')
   const usagesComplete = complete('song-usages')
-  function count(entity: EntityRef, filter: TagFilter) {
-    let n = 0
+  const definitions=context.definitions.definitions
+  const byTag=new Map(definitions.map(d=>[d.key,d]))
+  const categoryKeys=new Map<string,Set<string>>()
+  function keysFor(filter:CategoryFilter) {
+    const key=JSON.stringify([filter.categoryId,filter.includeDescendants!==false])
+    let keys=categoryKeys.get(key)
+    if(!keys) {
+      // The taxonomy traversal and definition scan are bounded by the same budget.
+      for(const row of categories) spend()
+      for(const row of definitions) spend()
+      keys=categoryTagKeys(filter,definitions,categories)
+      categoryKeys.set(key,keys)
+    }
+    return keys
+  }
+  function related(entity:EntityRef,filter:CategoryFilter):EntityRef[] {
+    const subjects:EntityRef[]=[entity]
+    if(categorySubjectTypes(entity.type,filter.includeLinked).length===1) return subjects
+    const characters=scene.characters.filter(c=>{
+      spend()
+      return entity.type==='performer'?c.performerId===entity.id:c.id===entity.id
+    })
+    const ids=new Set(characters.map(c=>c.id))
+    if(entity.type==='performer') for(const c of characters) subjects.push({type:'character',id:c.id})
+    for(const a of scene.appearances) {
+      spend()
+      if(ids.has(a.characterId)) subjects.push({type:'appearance',id:a.id})
+    }
+    return subjects
+  }
+  function count(entity: EntityRef, filter: CountFilter) {
+    const category='categoryId' in filter
+    const keys=category?keysFor(filter):new Set([filter.tagKey])
+    const subjects=new Set((category?related(entity,filter):[entity]).map(refKey))
+    let n=0
+    const distinct=new Set<string>()
     for (const fact of scene.assignments) {
       spend()
-      if (fact.status !== 'confirmed' || fact.tagKey !== filter.tagKey ||
-        (filter.signatureId && fact.signatureId !== filter.signatureId)) continue
+      if (fact.status !== 'confirmed' || !keys.has(fact.tagKey) ||
+        (!category && filter.signatureId && fact.signatureId !== filter.signatureId)) continue
       if (Object.entries(fact.slots).some(([slot,refs]) =>
-        (!filter.slotId || filter.slotId === slot) && refs.some(ref => {
+        (category || !filter.slotId || filter.slotId === slot) && refs.some(ref => {
           spend()
-          return ref.type === entity.type && ref.id === entity.id
-        }))) n++
+          return subjects.has(refKey(ref))
+        }))) {
+        n++
+        distinct.add(fact.tagKey)
+      }
     }
-    return n
+    return category && filter.countBy!=='assignments'?distinct.size:n
   }
   const questions = new Map(config.questions.map(q => [q.id,q]))
   function excluded(entity: EntityRef, key: string) {
@@ -85,7 +133,7 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
       if (review.status !== 'answered') continue
       if (review.excludedTagKeys.includes(key)) return true
       const q = questions.get(review.questionId)
-      if (q?.context === entity.type && q.closedWorld && review.explicitNone && q.tagKeys.includes(key)) return true
+      if (q?.context === entity.type && !q.archived && q.closedWorld && review.explicitNone && !review.excludedTagKeys.length && q.tagKeys.includes(key)) return true
     }
     return false
   }
@@ -106,6 +154,7 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
 
   function evaluate(node: Expression, env: Map<string, Entity>): Truth {
     spend()
+    if(node.op==='always') return true
     if ('args' in node) {
       const decisive = node.op === 'any'
       let result: Truth = !decisive
@@ -138,6 +187,25 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
       return node.op === 'exists' ? range(low,high,'gte',1) : range(low,high,node.comparison,node.value)
     }
     const entity = env.get(node.target)!
+    if ('categoryId' in node) {
+      const n=count(entity,node)
+      if(node.op==='categoryCount') return compare(n,node.comparison,node.value)
+      const subjects=related(entity,node)
+      let allExcluded=true,eligible=false
+      for(const key of keysFor(node)) {
+        const definition=byTag.get(key)!
+        for(const subject of subjects) {
+          spend()
+          if(!definition.signatures.some(s=>s.slots.some(slot=>slot.allowedTypes.includes(subject.type)))) continue
+          eligible=true
+          if(contradictions.has(JSON.stringify([refKey(subject),key]))) return 'unknown'
+          if(!excluded(subject,key)) allExcluded=false
+        }
+      }
+      const absent=eligible&&allExcluded&&((node.includeLinked===false)||entity.type!=='performer'||rosterComplete)
+      if(node.op==='explicitAbsentCategory') return absent
+      return n>0?true:absent?false:'unknown'
+    }
     if ('tagKey' in node) {
       const present = count(entity,node) > 0
       const absent = excluded(entity,node.tagKey)
@@ -150,12 +218,16 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
       return node.status ? state === node.status : state !== 'unreviewed'
     }
     const actual = Reflect.get(entity.data,node.field)
-    if (actual == null || (node.field === 'gender' && String(actual).trim().toLowerCase() === 'unknown')) return 'unknown'
+    if(node.op==='equals'&&node.field==='gender') {
+      const gender=normalizeGender(actual)
+      return gender?gender===normalizeGender(node.value):'unknown'
+    }
+    if (actual == null) return 'unknown'
     return node.op === 'equals' ? actual === node.value : compare(actual,node.comparison,node.value)
   }
 
   const decisions: Decision[] = []
-  for (const rule of config.rules) {
+  for (const rule of activeRules(config,profileId)) {
     for (const entity of groups[rule.context]) {
       const truth = evaluate(rule.when,new Map([['current',entity],['scene',root]]))
       for (const action of rule.actions) {

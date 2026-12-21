@@ -1,12 +1,91 @@
 # Implementation and verification history
 
-**Approved through M9.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
+**Approved through M10.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
 
 For detailed runs through M8, use `git show 00cf410:docs/progress.md`.
 
+## M10 rule and profile editors · 21 December 2026
+
+M10 was approved for commit on 21 December 2026 after the acceptance feedback recorded below. M11 is the next gated milestone. The final pre-commit rerun passed Svelte and both TypeScript checks and all 175 Vitest tests. See the [authoring workflow](rules-and-questionnaires.md#m10-authoring).
+
+- `src/ui/rules/Library.svelte` and `Node.svelte` provide rule and profile lists, deep-link editors, conditional trees, grouped operation choices, separate IF and THEN cards, scoped numeric controls, numbered question order and keyboard-operable move actions, tag selection, scene preview and explicit review. `Shell.svelte` and `routes.ts` integrate navigation and unsaved authoring protection.
+- `src/core/rules/config.ts`, `evaluate.ts` and `questionnaire.ts` use the M7 validation and evaluation engine. Question IDs and semantic fields remain stable. Labels and profile membership can change. Unused questions can be archived without dropping their recorded answers. Category visibility applies to selectable options, and hidden choices retain their existing facts. Explicit negative snapshots take precedence over legacy blanket None inference.
+- `src/adapters/stash/rules.ts` uses instance-scoped native tag IDs and the verified legacy scene mapping. `plugin/taxonomy.py` stores versioned configurations in independent registry row 3 using an atomic revision comparison. The adapter checks configuration references and compatibility against the current library before commit and verifies the returned document. The helper also checks revision, unique IDs and preservation of existing question semantics.
+- `src/ui/scenes/Browser.svelte`, `Editor.svelte`, `Guidance.svelte`, `QuestionStrip.svelte` and `draft.ts` load persisted profiles, apply authored rules and expose diagnostics and proposals. Hard validation blocks review. Recovery retains prior answers and requires explicit revision migration. Review displays the current tab's affected recovery copies. Existing M8 tab-local recovery constraints continue to apply.
+
+CachyOS x64, Ryzen 7 5825U, Python 3.12.15, Node 24.18.0, local Chromium in `.dev/browsers`. Official Stash v0.32.1 schema SHA-256 `a11f38d2ef5f74e22161f6daabd28bbec9df3b50f2885b57a6656ad1b07e5a22`. Live tests used guarded isolated synthetic data.
+
+| Check | Evidence |
+|---|---|
+| `npm run check`, local `tsc -p tsconfig.core.json`, `tsc -p tsconfig.json` | Passed, zero Svelte warnings or errors. |
+| `npm test` | 168 passed in 18 files, including authored question order, stable identity, category visibility and archival. |
+| `uv --no-cache run --locked ruff check plugin/taxonomy.py m10_probe.py test_rules_registry.py`, `mypy --explicit-package-bases` on those files, `python -m unittest -q` | Ruff and mypy passed. Python suite passed 15 tests, including independent registry revisions and stale configuration writes. |
+| `smx-dev deploy`, `python -m m10_probe` | Live probe created and reordered a profile, added an eyewear question, rejected a derivation cycle and mismatched question reference, evaluated a scene, reviewed and saved, then migrated an older draft with the original answer retained. A fresh browser after restart reopened the saved order and question. |
+| `python -m m8_probe`, `smx-dev test` | Passed M5 fixture setup and M8 cancellation, save, restart stages. Shell suite passed 6 playground, 3 normal, 1 disabled and 1 authenticated cases. |
+| `npm run build` twice, final `smx-dev status` | All six relative output paths and SHA-256 digests matched. The development server was stopped. |
+
+Captures in `.dev/run/m10-rule-*.png` and `.dev/run/m10-profile-*.png` cover 1920×1080, 1440×900 and 375×900 with no document horizontal overflow. Both Graphite and a simulated light token state were reviewed. Comparison operators use pressed buttons, distinct IF/THEN borders label condition versus action, and ordered questions have move and removal controls. The first Chromium attempt lacked `PLAYWRIGHT_BROWSERS_PATH`; reran with the repository-local path. Fixed implicit-label locators, the rule detail route, a type-narrowing error, a mypy namespace invocation, and profile sequence alignment and numbering. The existing Rollup annotation and large-bundle warnings persist.
+
+**Review limits.** Configuration review can inspect only recovery copies in the current tab. Other tabs and future resumes detect revision mismatch. Existing question selection semantics are deliberately immutable, so semantic changes require replacement membership and, when unused, archival. M10 verified restart of the existing registry, with no separate M10 backup/restore run. Real proxy, Windows, physical touch and screen reader checks remain untested. No M11 work was started.
+
+### M10 acceptance feedback — rule activation and visual category picker
+
+- `src/core/rules/config.ts`, `evaluate.ts` and `questionnaire.ts` add optional rule activation and profile membership IDs. Legacy rules remain Ground rules. New rules default to profile-specific activation, and the built-in pair question rule belongs to Detailed. Validate membership references and cycles within each effective rule set. Ground-only evaluation is available without a profile. No full-library scan was added.
+- `src/adapters/stash/sceneEdit.ts` checks ground rules at scene review and the configuration revision at save, covering scene editing and identification via the shared save entry point. `plugin/taxonomy.py` rejects missing or ground-rule membership IDs.
+- `src/ui/rules/Library.svelte` separates Rules and Profiles into route tabs with independent lists while preserving the shared draft. Ground and Profile activation cards explain scope, and membership can be changed from either editor. Preview offers ground-only or profile plus ground.
+- `src/ui/rules/CategoryPicker.svelte` and `src/adapters/stash/rules.ts` browse roots, branches and leaves through actual primary and secondary links. Select a whole category with descendants or individual tags across leaves. Use existing category/tag art, explicit catalog mappings, shared Picture and MediaGrid. Unclassified tags have a separate entry. Preserve stable keys and show selected items with individual removal.
+- Updated `m10_probe.py` and `tests/e2e/rules.spec.ts` to seed a two-level category with real local catalog artwork, drill down to a leaf, select an illustrated tag, assign a profile rule, compare ground-only and profile previews and reopen memberships after restart. An initial run reached both previews but filled the previous rule name during hash navigation. The test now waits for the new editor before filling its name.
+
+| Check | Result |
+|---|---|
+| `npm run check`, both local TypeScript compilation commands | Passed with zero Svelte errors or warnings. |
+| `npm test` | 170 passed in 18 files, including scoped activation, ground validation and invalid profile membership tests. |
+| Ruff and mypy on changed Python files, `uv --no-cache run --locked python -m unittest -q` | Passed, including 15 Python unit tests. |
+| `smx-dev deploy`, `python -m m10_probe` | Both live stages passed, including profile assignment persistence, invalid reference/cycle rejection, ground-only preview, profile preview, visual category drill-down, artwork and draft migration. |
+| `python -m m8_probe`, `smx-dev status` | Passed M5 fixture setup, guided cancellation, save and restart. Server stopped. |
+
+Inspected captures at 1920×1080, 1440×900 and 375×900 in `.dev/run/m10-rule-*.png`, `m10-profile-*.png` and `m10-category-picker-*.png`. No horizontal overflow. Existing bundle warnings persist. Linux synthetic data only. M11 remains unstarted.
+
+### M10 acceptance feedback — unconditional rules, category criteria and gender
+
+- The pinned generated GraphQL schema lists six GenderEnum values. Added a shared GenderField and pure canonical normalization in src/core/gender.ts. The rule editor uses named choices instead of its previous generic identifier input. Character editing uses the same choices, retaining local identity and unknown evidence.
+- src/core/rules/config.ts adds the always expression, category presence and explicit absence, recorded-category-count comparisons, and category limit, disallow and suggestion actions. Category references include descendant membership and optional linked subjects. Validate category IDs, numeric bounds, scope and derivation dependencies. Legacy tag conditions and actions retain their original semantics. src/core/rules/evaluate.ts counts canonical distinct tags by default or confirmed assignments when requested. A performer can aggregate explicit performer references, linked characters and appearances within the scene. The resolver exposes observed counts for limit violations.
+- src/ui/rules/ReferenceTree.svelte supplies expandable category branches and leaf tags for rule references, with a selected primary path and keyboard-operable controls. Library.svelte exposes Always or Conditional execution, with the IF editor absent for Always. Node.svelte provides category count settings and category actions. Diagnostics in the editor and preview identify the category, entity and observed/allowed count.
+- m10_probe.py seeds two outfit tags on two appearances belonging to the same linked performer. tests/e2e/rules.spec.ts authors the unconditional hard Ground rule, selects Clothing / Outfits from the tree, confirms the linked-appearance and distinct-tag settings and previews two distinct tags against a maximum of one. Saves the configuration, migrates the paused draft, verifies scene review is blocked, and reopens the configuration in a fresh browser after restart. Also verifies all six gender choices and category-based derivation-cycle rejection.
+
+| Check | Result |
+|---|---|
+| npm run check and both TypeScript compilation commands | Passed with zero Svelte errors or warnings. |
+| npm test | 174 passed in 18 files, including category evidence, secondary path deduplication, distinct tags versus facts, direct and linked performer contexts, and gender normalization. |
+| Ruff and mypy on m10_probe.py, plugin/taxonomy.py and test_rules_registry.py | Passed. |
+| uv --no-cache run --locked python -m unittest -q | 15 passed. |
+| smx-dev deploy and python -m m10_probe | Passed creation and restart stages with pinned schema. Verified outfit violation and persisted rule. |
+| python -m m8_probe | Passed M5 setup and guided cancellation, save and restart after the gender editor and category rule changes. |
+| npm run build twice and final smx-dev status | All six relative output paths and SHA-256 digests matched. Development server stopped. |
+
+The browser captures in .dev/run/m10-rule-tree-*.png, m10-outfit-limit-1440.png and m10-rule-gender-1440.png show the new controls. Reviewed 1920×1080, 1440×900 and 375×900 without horizontal overflow. Existing Rollup warnings remain. Linux synthetic data only. Rule counting is scene-local. M11 remains unstarted.
+
+### M10 acceptance feedback — shared profile and rule reference tree
+
+Moved ReferenceTree.svelte into src/ui/shared and reused it from Node.svelte and CategoryPicker.svelte. The profile question picker uses the same expandable primary/secondary category hierarchy as the single-reference rule controls, with an inline multiple-selection mode and category/tag thumbnails. Selecting a category and selecting individual compatible tags remain independent. Existing category descendant behavior, explicit tag IDs, removal summary and context filtering are preserved. Expanded branches and selected tag state survive subsequent category/tag selections.
+
+Updated tests/e2e/rules.spec.ts to select an entire category and tags in two different leaves, collapse/reopen branches, toggle tags and verify the saved selections after a Stash restart. The existing rule tree and outfit-limit tests ran in the same journey.
+
+- npm run check and both TypeScript compilation commands passed with zero Svelte errors or warnings. npm test passed all 174 tests.
+- smx-dev deploy and python -m m10_probe passed both live stages. The isolated development server was stopped. Two production builds reproduced all six output paths and SHA-256 digests.
+- Reviewed the profile tree captures in .dev/run/m10-category-picker-*.png at 1920×1080, 1440×900 and 375×900 without horizontal overflow. Existing bundle warnings remain. Linux synthetic data only. M11 remains unstarted.
+
+### M10 acceptance feedback — matching artwork trees and contextual availability
+
+- The shared src/ui/shared/ReferenceTree.svelte renders the same small category/tag artworks in single-reference and multiple-selection modes. Rule nodes pass the instance artwork map through nested conditions. The showArtwork property defaults to true and can be disabled. Selection rows share the same indicators.
+- src/core/taxonomy.ts computes availability from eligible tag memberships and their ancestors through primary and secondary links. Categories without eligible tags and incompatible tag rows remain visible but disabled. Disclosure controls remain usable to inspect their contents. Profile eligibility reuses the direct guided-signature predicate from questionnaire.ts. Rule category availability uses the same linked-subject types as the evaluator, so per-performer outfit limits remain selectable when linked appearances are included. The unsaved question composer removes incompatible selections on context changes. Existing rule references remain visible with an incompatibility notice.
+- tests/unit/reference-tree.test.ts verifies enabled and disabled secondary paths, expansion of incompatible branches, selection and the artwork toggle. The M10 lab now includes a scene-only category and an empty category. The live journey verifies scene versus appearance in profile creation, artwork in both rule selectors, disabled tags and categories, and the per-performer linked-scope toggle.
+
+npm run check and both TypeScript compilation commands passed with zero Svelte warnings or errors. npm test passed 175 tests in 19 files. Ruff and mypy passed for the changed M10 fixture. Both stages of smx-dev deploy and python -m m10_probe passed against the pinned isolated Stash instance; the server was stopped. Two production builds reproduced all six output paths and SHA-256 digests. Captures in .dev/run/m10-rule-tree-*.png and m10-category-picker-*.png were checked at 1920×1080, 1440×900 and 375×900 without horizontal overflow. Existing bundle warnings remain. Linux synthetic data only. M11 remains unstarted.
+
 ## M9 contextual scene search · 21 December 2026
 
-The [search guide](search.md#m9-search-behavior) and README cover the workflow. M9 was approved for commit on 21 December 2026. M10 is the next gated milestone.
+The [search guide](search.md#m9-search-behavior) and README cover the workflow. M9 was approved for commit on 21 December 2026.
 
 - `src/core/search.ts` evaluates one quantified group with three-valued logic, role counts, overlap and the taxonomy membership index. `questionnaire.ts` snapshots offered tag keys on new explicit None answers. Historical blanket answers without exclusions remain insufficient for tag-specific negatives.
 - `src/adapters/stash/search.ts`, `probe.graphql`, `probe.ts` and regenerated `generated.ts` use the pinned schema and full native candidate superset. No contextual projection is assumed fresh. Only the match window survives each scan. `plugin/taxonomy.py` stores versioned searches in row 2 of the existing registry with independent revision checks. The adapter validates query structure before writes and on reads.
@@ -35,7 +114,7 @@ Measurements for M12A are single runs. `vitest run tests/unit/search.test.ts --r
 
 ## M8 verification · 20 December 2026
 
-Commit `00cf410` added [Quick and Detailed profiles](rules-and-questionnaires.md#m8-built-in-profiles), the guided step carousel, collapsed appearance rows and a shared draft for guided and free-form editing. The [questionnaire](../src/core/questionnaire.ts) uses the M7 evaluator and instance definitions. Both modes show one diff and save through M3. Profile authoring is scheduled for M10.
+Commit `00cf410` added [Quick and Detailed profiles](rules-and-questionnaires.md#m8-built-in-profiles), the guided step carousel, collapsed appearance rows and a shared draft for guided and free-form editing. The [questionnaire](../src/core/questionnaire.ts) uses the M7 evaluator and instance definitions. Both modes show one diff and save through M3. Profile authoring was added in M10.
 
 | Check | Result |
 |---|---|

@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M9 complete.** Categories and tags were tested on Windows and Linux x64 with synthetic data on Stash v0.32.1. Linux verification also covers galleries, scene tag search, URL editing, contextual assignments, both tagging workflows and contextual search with persistent saved filters. Rules have offline tests. See the [roadmap](ROADMAP.md) for upcoming work.
+**Development preview · M10 complete.** Categories and tags were tested on Windows and Linux x64 with synthetic data on Stash v0.32.1. Linux verification also covers galleries, scene tag search, URL editing, contextual assignments, both tagging workflows, contextual search with persistent saved filters, rule and profile authoring, category constraints and draft migration. See the [roadmap](ROADMAP.md) for upcoming work.
 
 > Use the isolated development instance only. SMX writes native scene and tag data, performer links and images. Installation against a personal or production library has not been validated.
 
@@ -11,7 +11,8 @@ SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV co
 - **Browse scenes.** Search native metadata, combine tags and performers, and open a result directly in the player. Enable **Inspect on click** to review metadata first. Stash v0.32.1 streams only the primary file. [See the playback limits](docs/dev-environment.md#m4a-scene-browser-and-playback).
 - **Search contextual metadata.** In Scenes → Filters → Contextual search, add conditions and choose whether they must match one appearance, one character across variants or the whole scene. Combine category descendants, named roles, participant counts, reviewed exclusions and known time ranges with native filters. Apply the filters to see matching scenes and incomplete evidence counts. Use **Save search** to create or update a saved filter, then apply, rename or delete it under **Saved Filters**. [Search semantics](docs/search.md#m9-search-behavior).
 - **Browse characters.** Open **Characters** or **Unknown Characters** and switch to **Appearances** to browse variants. Open a portrait to see references or follow its source scene. Use **Identify** to link an existing performer after review. [See how the galleries work](docs/dev-environment.md#m5a-character-galleries).
-- **Tag with guidance.** Choose **Guided Tagger**, select Quick or Detailed and open a scene. Switch to Free-form for corrections, pause and resume in the same tab, then review and save once. [Try the guided workflow](docs/dev-environment.md#m8-guided-and-free-form-editing).
+- **Author rules and profiles.** Open **Rules & Profiles** to create library-wide ground rules and profile-specific rules, with unconditional or conditional actions. For example, limit the Outfits category to one distinct tag per linked performer in a scene. Use the same illustrated taxonomy tree for rules and tag-selection questions. Incompatible references remain visible and disabled. Order shared questions, preview diagnostics against a scene and review before saving. Paused scene drafts migrate explicitly and retain their answers. [Authoring workflow](docs/rules-and-questionnaires.md#m10-authoring).
+- **Tag with guidance.** Choose **Guided Tagger**, select Quick, Detailed or an authored profile and open a scene. Switch to Free-form for corrections, pause and resume in the same tab, then review and save once. [Try the guided workflow](docs/dev-environment.md#m8-guided-and-free-form-editing).
 - **Edit a scene.** Choose **Edit scene** to update native details, URLs and scene tags or add local characters, appearances and frame references. Identify a character by linking an existing performer. Review all changes before saving. Keep one editing tab per scene.
 - **Edit relationships.** Choose a tag and signature, assign one or more characters to each role and add timing when known. Open the same fact from either perspective. [Try the Relationships tab](docs/dev-environment.md#m6-contextual-assignments).
 - **Organize tags visually.** Create branches for related categories and leaves for tags. A tag can appear in several leaves while keeping one primary home. Counts include each tag only once per subtree.
@@ -57,7 +58,7 @@ uv --no-cache run --locked smx-dev stop
 
 ## How SMX stores data
 
-SMX uses Stash's GraphQL API for native metadata and stores versioned scene metadata and tag extensions in custom fields. An on-demand Python helper stores saved searches, categories, artwork and pending changes in a separate SQLite file. The plugin requires no Stash fork or additional background server.
+SMX uses Stash's GraphQL API for native metadata and stores versioned scene metadata and tag extensions in custom fields. An on-demand Python helper stores saved searches, rule and profile definitions, categories, artwork and pending changes in a separate SQLite file. The plugin requires no Stash fork or additional background server.
 
 Keep the Stash database, blobs and SMX registry together when backing up. On Windows, Stash can temporarily lock a recently saved image. If replacement fails, check the tag and review the pending operation after restarting the development instance. See the [development guide](docs/dev-environment.md) for backup, recovery and local development commands.
 
@@ -77,8 +78,9 @@ uv --no-cache run --locked python -m m4a_probe
 uv --no-cache run --locked python -m m5_probe
 uv --no-cache run --locked python -m m8_probe
 uv --no-cache run --locked python -m m9_probe
+uv --no-cache run --locked python -m m10_probe
 ```
 
-The browser suite checks the plugin shell and component gallery. The M4 probe exercises tag and category writes, restart and backup restoration. The M9 probe checks contextual matching, exact pagination and saved searches across a Stash restart. Both use temporary instances with synthetic data.
+The browser suite checks the plugin shell and component gallery. The M4 probe exercises tag and category writes, restart and backup restoration. The M9 probe checks contextual matching, exact pagination and saved searches across a Stash restart. The M10 probe checks scoped rules, category limits, shared tree selection, persisted profiles and draft migration. These probes use temporary instances with synthetic data.
 
 For more detail, see the [architecture](ARCHITECTURE.md), [category model](docs/categories.md), [UI design system](docs/design-system.md), [acceptance criteria](docs/acceptance.md) and [verification history](docs/progress.md).

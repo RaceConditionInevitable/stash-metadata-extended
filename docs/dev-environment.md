@@ -211,3 +211,20 @@ Open [Guided Tagger](http://127.0.0.1:9998/plugin/smx/assets/index.html#guided-t
 5. **Pause** retains the draft for this tab. Choose the same scene again to resume. Reloading an editor or review also checks for recovery. The recovery copy includes unsaved metadata and staged frames. Use a private development session and discard drafts before leaving a shared device. Closing the tab can lose this copy. Invalid fields, disabled storage and quota limits can prevent caching. A warning identifies when to keep the current page open. A compatible older profile can be migrated after confirmation. This retains answers and returns to the first prompt. If the scene, primary file, definitions or instance changed, or the version is unsupported, export the recovery copy for manual reconciliation before discarding it. Never treat this copy as a backup of saved data.
 
 With the guarded server stopped and the release staged under `.dev`, run `uv run --locked python -m m8_probe`. The probe starts its own disposable lab, checks cancellation, role changes, draft recovery, review and save failure, and verifies a successful write after restart. On Linux set `PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"` first. Synthetic screenshots are under `.dev/run/m8-review/`.
+
+## M10 rule and profile authoring
+
+With the development instance running and the optional synthetic tags seeded, open [Rules & Profiles](http://127.0.0.1:9998/plugin/smx/assets/index.html#rules-profiles). The Rules and Profiles tabs share one configuration draft. Create a Ground or Profile rule, choose Always or Conditional execution and add actions. Use the shared illustrated tree to browse category and tag references. Incompatible categories and tags remain visible with disabled selection controls.
+
+For an outfit constraint, create a Ground rule, choose performer for Evaluate for, choose Hard and Always, then choose Limit category count. Select Clothing → Outfits, include linked appearances, choose Distinct tags and set Minimum to 0 and Maximum to 1. This limits distinct confirmed outfit tags per linked performer in each scene. Select a scene in Diagnostic preview to inspect the rule's outcome. Use ground-only or a selected profile rule set.
+
+On the Profiles tab, create or reorder a profile, select its Profile rules and add tag-selection questions using the same artwork tree. Validate and review the configuration before saving. The server registry retains its revision across restarts. A paused scene draft from an earlier revision requires explicit migration and retains its answers.
+
+With the release deployed and the guarded development instance stopped, run the disposable browser probe using the established local browser environment. On Linux, set the repository-local Chromium path first.
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+uv --no-cache run --locked python -m m10_probe
+```
+
+The probe verifies the pinned schema, rule scopes, category and tag availability, gender choices, invalid references, derivation cycles, a hard outfit limit, profile ordering and membership, multi-selection, draft migration and restart persistence. Desktop and mobile screenshots are stored in .dev/run/m10-rule-*.png, m10-profile-*.png and m10-category-picker-*.png. It uses synthetic data in a separate disposable instance.

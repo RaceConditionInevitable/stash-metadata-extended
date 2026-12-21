@@ -2,7 +2,7 @@
 
 Each milestone delivers a tested feature and ends with review. Lettered milestones are required. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M9
+## Completed and approved through M10
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -20,6 +20,7 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | M7 Rules engine | Pure AST evaluator, diagnostic actions and validated configuration | Test unknown versus false, conflicts, cycles, non-destructive visibility, hard and soft rules and quantified contexts offline. |
 | [M8 Guided and free-form editing](docs/ui.md#m8-guided-and-free-form-editing) | Guided questionnaire and free-form metadata editor sharing one draft, validation and review | Verify context deduplication, skip, resume, back, mode switching, retained hidden answers, diff and explicit save. |
 | [M9 Contextual scene search](docs/ui.md#m9-contextual-scene-search) | Extend the M4A browser with contextual filters, roles, intervals, category queries and saved searches | Verify same-entity semantics, explicit negatives, safe candidate selection, exact pagination and durable saved filters reopening the same list. |
+| [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Ground and profile-specific rules, unconditional or conditional actions, category constraints, shared artwork tree, ordered questions and diagnostic previews | Round-trip valid configurations and profile memberships. Block invalid references, derivation cycles and hard limit violations. Verify compatible tree selection and preserved draft answers. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
@@ -27,7 +28,6 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Visual conditions and actions, ordered questions, preview and diagnostics | Round-trip valid configurations. Block invalid rules and preserve existing draft references. |
 | [M11 Soundtrack](docs/ui.md#m11-soundtrack) | Song browser and detail, recording management, usage editor and unidentified-song gallery | Verify overlapping and repeated usages, identification without tag loss, catalog reuse, scene and search integration, export and durable restore. |
 | [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |
 | [M12A Settings and complete UI review](docs/ui.md#m12a-settings-and-complete-ui-review) | SMX preferences and full daily-workflow review across all delivered views | Verify settings durability, integration, design consistency, usability, responsiveness, accessibility and measured performance. Resolve blocking defects before migration. |
@@ -36,6 +36,6 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 
 ## Dependencies and review
 
-Each row depends on acceptance of the preceding milestone. M3 defines the shared save contract. M8 uses built-in profiles until M10 adds authoring. M11 extends M2 soundtrack identities and M9 search. M12A reviews the complete daily workflow before migration and Analyzer integration.
+Each row depends on acceptance of the preceding milestone. M3 defines the shared save contract. M10 adds authoring to the M8 tagging workflow. M11 extends M2 soundtrack identities and M9 search. M12A reviews the complete daily workflow before migration and Analyzer integration.
 
 Each gate verifies [storage feasibility](docs/persistence.md) and [scope](docs/decisions.md). An unsupported capability blocks dependent work pending review. Evidence includes relevant unit and isolated integration tests, lint and type checks, reproducible builds, environment, commands, results, changed files, limitations and next steps. UI gates include browser review. Commits require diff review and authorization.

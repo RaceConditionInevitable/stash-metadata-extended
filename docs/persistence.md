@@ -5,9 +5,11 @@
 | Scene document and projections | Stash `smx.scene.v1` and native links | One reviewed [scene update](synchronization.md#m3-caller-contract), 256 KiB document limit |
 | Tag definitions and memberships | Stash `smx.tag.v1` | Partial custom-field update with definition revision checks |
 | Categories, pending batches and PNGs | [On-demand helper](../plugin/taxonomy.py), separate `config/smx-taxonomy.sqlite` | Revision-checked registry, 2,000,000 UTF-8 bytes including pending operations. Images stored separately. |
+| Saved contextual searches | On-demand helper, row 2 of the registry | Independent version and atomic revision comparison. Verified across restart in M9. |
+| Rules, profiles and questions | On-demand helper, row 3 of the registry | Independent version and atomic revision comparison. Validate references and compatibility before commit. Verified across restart in M10. |
 | Preferences and recovery drafts | Browser | Disposable. [Recovery checks](rules-and-questionnaires.md#m8-built-in-profiles) precede any new save preview. |
 
-Keep malformed or unknown document versions read-only. Reserve plugin settings for small, infrequent changes. Shared rules, saved filters, songs and recordings need verified durable storage before their respective features ship. Never hide registry records in native descriptive fields or genre relationships.
+Keep malformed or unknown document versions read-only. Reserve plugin settings for small, infrequent changes. Saved filters and shared rules/profiles use the existing helper database. Songs and recordings need verified durable storage before M11 ships. Never hide registry records in native descriptive fields or genre relationships.
 
 **Back up the complete stopped instance.** Native object exports can retain an asset ID without the image. Keep the helper database, blobs, Stash database, media and configuration together. See [backup and recovery](dev-environment.md#backup-and-recovery) and [pending batches](dev-environment.md#m4-browser-and-storage-checks).
 

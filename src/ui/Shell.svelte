@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
+  import RuleLibrary from "./rules/Library.svelte";
   import Gallery from "./characters/Gallery.svelte";
   import CharacterDetail from "./characters/Detail.svelte";
   import Saved from "./scenes/Saved.svelte";
@@ -47,8 +48,8 @@
   async function navigate() {
     const next=window.location.hash
     const switching=workflow(next) && sceneKey(next)===sceneKey(hash)
-    if(editingScene && next!==hash && !switching) {
-      if(!window.confirm(workflow(hash)?'Leave editing? Keep the recovery copy in this tab.':'Discard unsaved scene edits?')) {
+    if(editingScene && next!==hash && !switching && !(hash.startsWith("#rules-profiles") && next.startsWith("#rules-profiles"))) {
+      if(!window.confirm(workflow(hash)?'Leave editing? Keep the recovery copy in this tab.':'Discard unsaved edits?')) {
         history.pushState(sceneEntry,'',hash)
         return
       }
@@ -58,7 +59,7 @@
     hash = window.location.hash;
     if (preview && hash.startsWith("#"+preview.id+"/")) example="Components"
     await tick();
-    if (current !== preview) heading?.focus();
+    if (current !== preview) (heading??document.querySelector<HTMLElement>('main h1'))?.focus();
   }
 </script>
 
@@ -111,6 +112,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
+    {:else if current.id==="rules-profiles"}
+      <RuleLibrary {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
     {:else if current.id==="saved-filters"}
       <Saved/>
     {:else if current.id==="scenes" || current.id==="guided-tagger"}

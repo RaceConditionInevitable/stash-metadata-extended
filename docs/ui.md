@@ -113,9 +113,9 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 ## M10 Rule and profile editors
 
-**Routes and views** — `#rules-profiles`, `#rules-profiles/rules/{ruleId}` and `#rules-profiles/profiles/{profileId}`. Include lists, visual editors and a diagnostic preview.
+**Routes and views** — `#rules-profiles` opens Rules. Separate tabs use `#rules-profiles/rules` and `#rules-profiles/profiles` with detail routes `#rules-profiles/rules/{ruleId}` and `#rules-profiles/profiles/{profileId}`. Include lists, visual editors and a diagnostic preview. Keep the shared configuration draft when moving between tabs.
 
-**Actions** — Create and edit declarative conditions, actions, question order and profile membership. Preview applicability against examples, resolve invalid references and inspect affected drafts before changes.
+**Actions** — Create and edit declarative conditions, actions, question order and profile membership. Choose Ground or Profile activation and assign Profile rules to profiles. Choose Always or Conditional execution, use an expandable taxonomy tree for tag and category references, and configure category count limits and named gender comparisons. Show inherited Ground rules in profiles. Preview using ground-only or a selected profile rule set. Create tag-selection questions through the shared expandable taxonomy tree, with category and leaf tag artwork, independent selection of a category and multiple tags, and a selection summary. Both authoring trees disable incompatible categories and tags while retaining their hierarchy. The shared tree supports hiding artwork through its component property. Resolve invalid references and inspect affected drafts before changes.
 
 **Persistence** — Save versioned definitions with stable question IDs in the server registry. Preserve references held by existing drafts and block incompatible changes pending resolution.
 

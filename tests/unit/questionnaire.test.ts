@@ -145,3 +145,151 @@ test('migration requires an explicit decision and retains answers outside the se
   expect(migrated.draft.reviewStates).toEqual(draft.reviewStates)
   expect(JSON.parse(sessionStorage.getItem(key)!).revision).toBe(0)
 })
+
+test('authored profile order and canonical question identity survive revision changes',async()=>{
+  const {builtInConfig,compatibleQuestions}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=twoWearers(base)
+  const config=structuredClone(builtInConfig)
+  config.revision++
+  config.profiles.push({id:'custom',label:'Custom',questions:['appearance','roster']})
+  compatibleQuestions(builtInConfig,config)
+  const initial=questionnaire(doc,base.context,'custom',config)
+  expect(initial.visible[0].id).toBe('appearance')
+  answer(doc,initial.visible[0],'reviewed-unknown')
+  config.profiles[2].questions.reverse()
+  const changed=questionnaire(doc,base.context,'custom',config)
+  expect(changed.visible[0].id).toBe('roster')
+  expect(changed.visible.find(s=>s.key===initial.visible[0].key)?.answer?.status).toBe('reviewed-unknown')
+  config.questions[2].context='scene'
+  expect(()=>compatibleQuestions(builtInConfig,config)).toThrow(/Existing question/)
+})
+
+test('category actions hide choices per entity and archived questions retain answers',async()=>{
+  const {builtInConfig,compatibleQuestions}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=twoWearers(base)
+  const config=structuredClone(builtInConfig)
+  const category=[{id:'root',primary:null,secondary:[]},{id:'leaf',primary:'root',secondary:[]}]
+  config.questions.push({id:'eyewear',label:'Eyewear',kind:'tag-selection',context:'appearance',
+    tagKeys:['fixture/glasses.svg'],closedWorld:false,defaultVisible:true,includeDescendants:false})
+  config.profiles[0].questions.push('eyewear')
+  const before=questionnaire(doc,base.context,'quick',config,category)
+  const step=before.visible.find(s=>s.id==='eyewear')!
+  answer(doc,step,'answered')
+  config.rules.push({id:'hide-art',context:'appearance',severity:'soft',priority:0,
+    when:{op:'equals',target:'current',field:'id',value:step.entity.id},
+    actions:[{type:'hideCategory',categoryId:'root'}]})
+  const hidden=questionnaire(doc,base.context,'quick',config,category)
+  expect(hidden.visible.find(s=>s.key===step.key)?.options).toHaveLength(0)
+  expect(hidden.visible.find(s=>s.id==='eyewear'&&s.key!==step.key)?.options).toHaveLength(1)
+  const archived=structuredClone(config)
+  archived.questions.find(q=>q.id==='eyewear')!.archived=true
+  archived.profiles[0].questions=archived.profiles[0].questions.filter(id=>id!=='eyewear')
+  compatibleQuestions(config,archived)
+  const after=questionnaire(doc,base.context,'quick',archived,category)
+  expect(after.visible.some(s=>s.id==='eyewear')).toBe(false)
+  expect(after.complete.find(s=>s.key===step.key)?.answer?.status).toBe('answered')
+})
+
+test('profile-specific guidance and ground validation share the active profile in the questionnaire',async()=>{
+  const {builtInConfig}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=twoWearers(base)
+  const config=structuredClone(builtInConfig)
+  config.rules.push({id:'ground',activation:'ground',context:'scene',severity:'hard',priority:0,
+    when:{op:'count',entityType:'character',comparison:'gte',value:1},actions:[{type:'require',questionId:'roster'}]},
+    {id:'custom-hide',activation:'profile',context:'appearance',severity:'soft',priority:0,
+      when:{op:'equals',target:'current',field:'id',value:'lookA'},actions:[{type:'hideQuestion',questionId:'appearance'}]})
+  config.profiles.push({id:'custom',label:'Custom',questions:['roster','appearance','scene'],ruleIds:['custom-hide']})
+  const quick=questionnaire(doc,base.context,'quick',config)
+  const custom=questionnaire(doc,base.context,'custom',config)
+  const outsideProfile=questionnaire(doc,base.context,'custom',config,[],false)
+  expect(quick.blocked).toBe(true)
+  expect(custom.blocked).toBe(true)
+  expect(outsideProfile.blocked).toBe(true)
+  expect(quick.visible.filter(s=>s.id==='appearance')).toHaveLength(2)
+  expect(custom.visible.filter(s=>s.id==='appearance')).toHaveLength(1)
+  expect(outsideProfile.visible.filter(s=>s.id==='appearance')).toHaveLength(2)
+})
+
+test('unconditional outfit category limits count linked performers once and distinguish tags from assignments',async()=>{
+  const {evaluateRules}=await import('../../src/core/rules/evaluate')
+  const {builtInConfig}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=twoWearers(base)
+  const first=base.context.definitions.definitions[0]
+  first.primaryCategoryId='primary-outfit'
+  first.secondaryCategoryIds=['secondary']
+  const second=structuredClone(first)
+  second.key='native:9';second.displayName='Suit';second.primaryCategoryId='secondary'
+  base.context.definitions.definitions.push(second)
+  const tree=[{id:'clothing',primary:null,secondary:[]},{id:'outfits',primary:'clothing',secondary:[]},
+    {id:'primary-outfit',primary:'outfits',secondary:[]},{id:'secondary',primary:'clothing',secondary:['outfits']}]
+  const config=structuredClone(builtInConfig)
+  config.rules.push({id:'outfit-limit',activation:'ground',context:'performer',severity:'hard',priority:0,
+    when:{op:'always'},actions:[{type:'categoryCardinality',categoryId:'outfits',min:0,max:1}]})
+  const read=()=>evaluateRules(config,doc,base.context,tree)
+  expect(read().blocked).toBe(false)
+  doc.appearances.push({...doc.appearances[0],id:'alternate'})
+  doc.assignments.push({...doc.assignments[0],id:'same-outfit',slots:{subject:[{type:'appearance',id:'alternate'}]}})
+  expect(read().blocked).toBe(false)
+  const action=config.rules.at(-1)!.actions[0]
+  if(action.type!=='categoryCardinality') throw Error('Expected category limit')
+  action.countBy='assignments'
+  expect(read().diagnostics[0].observed).toBe(2)
+  action.countBy='tags'
+  doc.assignments.push({...doc.assignments[0],id:'suit',tagKey:second.key,slots:{subject:[{type:'appearance',id:'alternate'}]}})
+  expect(read().blocked).toBe(true)
+  expect(read().diagnostics[0].observed).toBe(2)
+  action.includeLinked=false
+  expect(read().blocked).toBe(false)
+  action.includeLinked=true
+  action.includeDescendants=false
+  // Both tags are in descendant leaves, including a secondary link.
+  // The first tag's two memberships never duplicate its count.
+  expect(read().blocked).toBe(false)
+  action.includeDescendants=true
+  expect(read().blocked).toBe(true)
+})
+
+test('category conditions distinguish confirmed facts, recorded counts and explicit exclusion',async()=>{
+  const {evaluateRules}=await import('../../src/core/rules/evaluate')
+  const {builtInConfig}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=twoWearers(base)
+  const tree=[{id:'root',primary:null,secondary:[]},{id:'leaf',primary:'root',secondary:[]}]
+  const config=structuredClone(builtInConfig)
+  const condition={op:'hasCategory' as const,target:'current',categoryId:'root'}
+  config.rules.push({id:'category',context:'appearance',severity:'soft',priority:0,when:condition,
+    actions:[{type:'suggestCategory',categoryId:'root'}]})
+  const evaluate=()=>evaluateRules(config,doc,base.context,tree)
+  const state=()=>evaluate().decisions.find(d=>d.ruleId==='category'&&d.entity.id==='lookA')?.truth
+  expect(state()).toBe(true)
+  doc.assignments=doc.assignments.filter(f=>f.id!=='A')
+  expect(state()).toBe('unknown')
+  doc.reviewStates.push({questionId:'appearance',entity:{type:'appearance',id:'lookA'},status:'answered',
+    explicitNone:false,excludedTagKeys:['fixture/glasses.svg']})
+  expect(state()).toBe(false)
+  config.rules.at(-1)!.when={...condition,op:'explicitAbsentCategory'}
+  expect(state()).toBe(true)
+  config.rules.at(-1)!.when={...condition,op:'categoryCount',comparison:'eq',value:0}
+  expect(state()).toBe(true)
+  config.rules.at(-1)!.when={...condition,categoryId:'missing'}
+  expect(()=>evaluate()).toThrow(/missing/)
+})
+
+test('category limit also evaluates explicitly referenced performers without linked characters',async()=>{
+  const {evaluateRules}=await import('../../src/core/rules/evaluate')
+  const {builtInConfig}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=openScene(base)
+  const first=base.context.definitions.definitions[0]
+  first.signatures[0].slots[0].allowedTypes=['performer']
+  first.signatures[0].id='performer'
+  const second=structuredClone(first)
+  second.key='native:9'
+  base.context.definitions.definitions.push(second)
+  for(const definition of [first,second]) doc.assignments.push({id:definition.key,tagKey:definition.key,signatureId:'performer',
+    slots:{subject:[{type:'performer',id:base.context.performerIds[0]}]},origin:'manual',status:'confirmed',intervals:[]})
+  const config=structuredClone(builtInConfig)
+  config.rules.push({id:'limit',context:'performer',severity:'hard',priority:0,when:{op:'always'},
+    actions:[{type:'categoryCardinality',categoryId:'leaf',min:0,max:1}]})
+  const result=evaluateRules(config,doc,base.context,[{id:'root',primary:null,secondary:[]},{id:'leaf',primary:'root',secondary:[]}])
+  expect(result.blocked).toBe(true)
+  expect(result.diagnostics[0].observed).toBe(2)
+})
