@@ -8,6 +8,7 @@
 | Saved contextual searches | On-demand helper, row 2 of the registry | Independent version and atomic revision comparison. Verified across restart in M9. |
 | Rules, profiles and questions | On-demand helper, row 3 of the registry | Independent version and atomic revision comparison. Validate references and compatibility before commit. Verified across restart in M10. |
 | Songs and recordings | On-demand helper, row 4 of the registry | Independent revision and atomic comparison, 2,000,000 UTF-8 bytes. PNG artwork stored by content hash. Scene-local usages use the scene document. |
+| Tagging queue | On-demand helper, row 5 of the registry | Independent version and atomic revision comparison, up to 20,000 ordered scene IDs, a profile and a cursor within the 2,000,000-byte registry limit. |
 | Preferences and recovery drafts | Browser | Disposable. [Recovery checks](rules-and-questionnaires.md#m8-built-in-profiles) precede any new save preview. |
 
 Keep malformed or unknown document versions read-only. Reserve plugin settings for small, infrequent changes. Saved filters and shared rules/profiles use the existing helper database. Songs and recordings use the same helper database and content-addressed artwork store. Never hide registry records in native descriptive fields or genre relationships.

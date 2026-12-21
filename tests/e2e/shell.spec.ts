@@ -3,7 +3,7 @@ const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
 
 test.beforeEach(async ({context}) => {
-  test.skip(['m4','m5','m6','m8','m9','m10','m11'].some(prefix=>mode?.startsWith(prefix)))
+  test.skip(['m4','m5','m6','m8','m9','m10','m11','m12'].some(prefix=>mode?.startsWith(prefix)))
   if (!mode) throw Error('Run via smx-dev test')
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === 'http://127.0.0.1:9998'
@@ -48,13 +48,13 @@ test('Stash loader and shell', async ({page}) => {
   await expect(page).toHaveURL(path)
   await expect(heading).toBeVisible()
   const nav = page.getByRole('navigation', {name:'SMX'})
-  await expect(nav.getByRole('link')).toHaveCount(11)
+  await expect(nav.getByRole('link')).toHaveCount(12)
   const original = await nav.elementHandle()
   const routes = [
     ['scenes', 'Scenes'], ['characters', 'Characters'],
     ['unknown-characters', 'Unknown Characters'], ['categories', 'Categories'],
     ['all-tags', 'All Tags'], ['songs', 'Songs'], ['unknown-songs','Unidentified Songs'], ['guided-tagger', 'Guided Tagger'],
-    ['rules-profiles', 'Rules & Profiles'], ['saved-filters', 'Saved Filters'],
+    ['rules-profiles', 'Rules & Profiles'], ['queue','Tagging queue'], ['saved-filters', 'Saved Filters'],
     ['dashboard', 'Dashboard']
   ]
   for (const [slug, title] of routes) {
@@ -64,7 +64,7 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs','guided-tagger','rules-profiles','saved-filters'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs','guided-tagger','rules-profiles','queue','saved-filters'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()

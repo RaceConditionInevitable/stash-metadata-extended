@@ -139,6 +139,14 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 **Persistence** — Derive completeness from applicable review states. Persist resumable queue membership, order and cursor in server-backed SMX state. Keep staged drafts separate from confirmed data. Verify each scene independently.
 
+**M12 workflow** — The selected profile supplies the ordered required questions. Active requirement and completeness rules add applicable question/context pairs. Hidden questions retain answers but do not contribute. A reviewed unknown and an explicit N/A review count as reviewed. A context with no applicable required questions displays N/A. Unsupported or conflicting scene documents appear under Unavailable evidence. Use the context counts to see the individual unanswered questions in the queue.
+
+Save a selection to establish queue membership and order. The cursor is saved when opening a queue item or using Previous scene and Skip / next scene. Return from the guided editor to refresh confirmed progress, then advance or revisit a scene. Queue state is independent of the scene draft and survives a server restart. Replacing an existing queue requires confirmation.
+
+Batch edits currently support the native Organized field. Choose a value, stage selected scenes, inspect each before/after value and select the changes to save. Each item is re-read before its individual write and verified afterwards. Failed items can be re-staged against current evidence and reviewed independently. Successful items are excluded from subsequent attempts. Staging is transient, and the navigation guard protects staged changes.
+
+The dashboard is driven by an ordered, runtime-validated section configuration in `src/ui/dashboard/config.ts`. Adding, removing and reordering supported sections and adjusting their bounded options can be exposed in a later preference editor. M12 uses the hardcoded configuration.
+
 **Playwright** — Follow a dashboard count into the queue, resume after restart, save and observe updated counts. Check zero applicable questions, unknown versus unreviewed and a failed batch item. Verify successful items are not applied twice.
 
 ## M12A Settings and complete UI review

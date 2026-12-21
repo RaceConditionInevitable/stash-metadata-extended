@@ -168,7 +168,15 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
   const options=context.definitions.definitions.flatMap(definition=>definition.signatures
     .filter(isGuidedSignature)
     .map(signature=>({definition,signature})))
-  const entities=participants(doc,doc.characters.flatMap(c=>c.performerId?[{id:c.performerId,name:c.label}]:[]).filter((p,i,a)=>a.findIndex(v=>v.id===p.id)===i)).options
+  const people=new Map(doc.characters.flatMap(c=>c.performerId?[[c.performerId,c.label] as const]:[]))
+  for(const ref of [...doc.assignments.flatMap(f=>Object.values(f.slots).flat()),...doc.reviewStates.map(r=>r.entity)]) {
+    if(ref.type==='performer' && !people.has(ref.id)) people.set(ref.id,'Performer')
+  }
+  const entities=participants(doc,[...people].map(([id,name])=>({id,name}))).options
+  const recordings=new Set(doc.songUsages.map(u=>u.recordingId))
+  for(const recording of context.registry.recordings) {
+    if(recordings.has(recording.id)) entities.push({ref:{type:'recording',id:recording.id},label:recording.version})
+  }
   const steps=new Map<string,Step>()
   const order=(validated.profiles.find(p=>p.id===profile)??validated.profiles[0])?.questions??[]
   // Definitions are canonical, independent of all primary and secondary category paths.
@@ -186,6 +194,11 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
   }
   const complete=[...steps.values()]
   const all=order.flatMap(id=>complete.filter(step=>step.id===id))
+  const enrolled=new Set(all.map(step=>step.key))
+  // Active requirement rules can add a specific question/context to a profile.
+  const required=new Set(result?.validation.flatMap(d=>d.action.type==='require'||d.action.type==='completeness'
+    ?[answerKey(d.action.questionId,d.entity)]:[]))
+  all.push(...complete.filter(step=>required.has(step.key)&&!enrolled.has(step.key)))
   const visible=all.filter(s=>!s.hidden)
   const conflicts=complete.filter(s=>s.answer?.status==='answered' && s.answer.explicitNone &&
     (s.kind==='roster'?doc.characters.length:s.kind==='song-usages'?doc.songUsages.length:s.kind==='relationship-editor'?

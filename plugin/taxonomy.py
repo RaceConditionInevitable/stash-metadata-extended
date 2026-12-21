@@ -292,7 +292,45 @@ def soundtrack(args):
         return new
 
 
+def queue(args):
+    read = args == {"mode": "queue.read"}
+    if not read and (
+        set(args) != {"mode", "document"}
+        or args["mode"] != "queue.commit"
+        or len(args["document"].encode("utf-8")) > LIMIT
+    ):
+        raise ValueError()
+    empty: dict[str, Any] = {"version": 1, "revision": 0, "profile": "quick", "ids": [], "cursor": 0}
+    path = registry_path()
+    if read and not path.exists():
+        return empty
+    with sqlite3.connect(path, timeout=3) as db:
+        db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+        if not read:
+            db.execute("CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)")
+        row = db.execute("SELECT body FROM taxonomy WHERE id = 5").fetchone()
+        current = json.loads(row[0]) if row else empty
+        if read:
+            return current
+        new = json.loads(args["document"])
+        ids = new["ids"]
+        if (set(new) != set(empty) or new["version"] != 1
+                or type(new["revision"]) is not int or new["revision"] < 0
+                or not isinstance(new["profile"], str) or not 1 <= len(new["profile"]) <= 512
+                or not isinstance(ids, list) or len(ids) > 20000
+                or any(not isinstance(i, str) or not re.fullmatch(r"[1-9][0-9]*", i) for i in ids)
+                or len(set(ids)) != len(ids)
+                or type(new["cursor"]) is not int or not 0 <= new["cursor"] <= len(ids)):
+            raise ValueError()
+        if new["revision"] != current["revision"] + 1:
+            return {"conflict": True}
+        db.execute("INSERT OR REPLACE INTO taxonomy VALUES (5, ?)", (args["document"],))
+        return new
+
+
 def operation(args):
+    if args.get("mode") in ("queue.read", "queue.commit"):
+        return queue(args)
     if args.get("mode") in ("songs.read", "songs.commit"):
         return soundtrack(args)
     if args.get("mode") in ("rules.read", "rules.commit"):

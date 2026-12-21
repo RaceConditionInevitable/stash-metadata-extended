@@ -2,7 +2,7 @@
 
 Each milestone delivers a tested feature and ends with review. Lettered milestones are required. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M11
+## Completed and approved through M12
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -22,6 +22,7 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | [M9 Contextual scene search](docs/ui.md#m9-contextual-scene-search) | Extend the M4A browser with contextual filters, roles, intervals, category queries and saved searches | Verify same-entity semantics, explicit negatives, safe candidate selection, exact pagination and durable saved filters reopening the same list. |
 | [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Ground and profile-specific rules, unconditional or conditional actions, category constraints, shared artwork tree, ordered questions and diagnostic previews | Round-trip valid configurations and profile memberships. Block invalid references, derivation cycles and hard limit violations. Verify compatible tree selection and preserved draft answers. |
 | [M11 Soundtrack](docs/ui.md#m11-soundtrack) | Song browser and detail, recording management, usage editor and unidentified-song gallery | Verify overlapping and repeated usages, identification without tag loss, catalog reuse, scene and search integration, export and durable restore. |
+| [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
@@ -29,7 +30,6 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |
 | [M12A Settings and complete UI review](docs/ui.md#m12a-settings-and-complete-ui-review) | SMX preferences and full daily-workflow review across all delivered views | Verify settings durability, integration, design consistency, usability, responsiveness, accessibility and measured performance. Resolve blocking defects before migration. |
 | [M13 Migration](docs/ui.md#m13-migration) | Power Tagger and Tag Categories importer with mapping review, backups, dry run and rollback | Report unsupported rules. Preserve native IDs and tags. Verify idempotence, conflict-aware rollback and explicit batch approval. |
 | [M14 Analyzer adapter](docs/ui.md#m14-analyzer-adapter) | Optional local proposal import, review and feedback export | Validate version and identity. Apply accepted suggestions only. Verify independent operation without Analyzer or remote inference. |

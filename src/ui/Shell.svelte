@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
+  import Dashboard from "./dashboard/Workspace.svelte";
   import Songs from "./songs/Library.svelte";
   import RuleLibrary from "./rules/Library.svelte";
   import Gallery from "./characters/Gallery.svelte";
@@ -15,7 +16,6 @@
   let sceneEntry:unknown
   let hash = $state(window.location.hash);
   let current = $derived(resolveRoute(hash));
-  let heading = $state<HTMLHeadingElement>();
   let nav: HTMLElement;
   let toggle: HTMLButtonElement;
   let example = $state(preview && window.location.hash.startsWith('#'+preview.id+'/')?'Components':'Scenes')
@@ -49,7 +49,7 @@
   async function navigate() {
     const next=window.location.hash
     const switching=workflow(next) && sceneKey(next)===sceneKey(hash)
-    if(editingScene && next!==hash && !switching && !(hash.startsWith("#rules-profiles") && next.startsWith("#rules-profiles"))) {
+    if(editingScene && next!==hash && !switching && !(hash.startsWith("#rules-profiles") && next.startsWith("#rules-profiles")) && !(hash.startsWith("#queue") && next.startsWith("#queue"))) {
       if(!window.confirm(workflow(hash)?'Leave editing? Keep the recovery copy in this tab.':'Discard unsaved edits?')) {
         history.pushState(sceneEntry,'',hash)
         return
@@ -60,7 +60,7 @@
     hash = window.location.hash;
     if (preview && hash.startsWith("#"+preview.id+"/")) example="Components"
     await tick();
-    if (current !== preview) (heading??document.querySelector<HTMLElement>('main h1'))?.focus();
+    if (current !== preview) document.querySelector<HTMLElement>('main h1')?.focus();
   }
 </script>
 
@@ -132,17 +132,7 @@
     {:else if current.id==="categories" || current.id==="all-tags"}
       <Taxonomy {hash}/>
     {:else}
-      <section>
-        <h1 bind:this={heading} tabindex="-1">{current.title}</h1>
-        {#if current.id === "dashboard"}
-          <h2>Explore the SMX preview</h2>
-          <p>Choose a section to explore the layout. Browse scenes, categories and tags. Open Guided Tagger to review a scene.</p>
-          <p>Use <b>Classic Stash</b> to open your library or manage your server.</p>
-        {:else}
-          <h2>Not yet available</h2>
-          <p>This section is planned for a later release.</p>
-        {/if}
-      </section>
+      {#key current.id}<Dashboard {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {/if}
   </main>
 </Theme>
@@ -177,9 +167,6 @@
   svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round }
   main { margin-left:var(--rail); padding-top:var(--bar); min-height:100dvh; overflow-wrap:anywhere }
   main.wide { margin-left:var(--expanded) }
-  section { padding:var(--margin); max-width:70ch }
-  h2 { margin-top:24px }
-  p { color:var(--sub) }
   @media(max-width:700px) {
     header>span,header:has(select) strong,header select+select,nav:not(.open) { display:none }
     nav div a { min-height:44px }

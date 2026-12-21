@@ -241,3 +241,18 @@ uv --no-cache run --locked python -m m11_probe
 ```
 
 On Windows use the established Edge setup. The Linux probe verifies catalog artwork, overlapping and repeated ranges, usage identification and native projection, reviewed export/import, optional profile membership, saved usage filters, stopped backup restore and mode switching. Captures under `.dev/run/m11-*.png` show the song browser, Overview and guided and free-form soundtrack panels at desktop and phone widths.
+
+## M12 dashboard and tagging queue verification
+
+Open [Dashboard](http://127.0.0.1:9998/plugin/smx/assets/index.html#dashboard), select a tagging profile and follow a completeness count into Tagging queue. Select scenes and save the queue. Open or resume an item to tag in the guided editor, then return to the queue after saving to see updated progress. Use Previous scene or Skip / next scene to change the persisted cursor.
+
+For a staged batch, select synthetic scenes, choose an Organized value and stage the changes. Review each before/after value, approve the intended scenes and commit. Re-stage an unresolved scene after reviewing any intervening changes.
+
+With the release deployed and the guarded development instance stopped, run the disposable M12 probe. On Linux, set the repository-local browser path.
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+uv --no-cache run --locked python -m m12_probe
+```
+
+The probe checks applicable denominators, reviewed unknown versus unanswered, progress after save, server-backed queue resume after restart, selective batch approval and conflict recovery. Captures under `.dev/run/m12-dashboard-*.png` and `.dev/run/m12-queue-*.png` show both desktop widths and a narrow viewport.
