@@ -1,3 +1,4 @@
+import {songs} from './songs'
 import {z} from 'zod'
 import {expression,evaluateSearch,missingReference,searchIndex,type Expression} from '../../core/search'
 import {validateDomain} from '../../core/validate'
@@ -30,7 +31,8 @@ export async function savedSearches(value?:Saved,signal?:AbortSignal) {
 export async function searchLibrary(paths:ReadonlySet<string>,signal:AbortSignal) {
   const library=await taxonomyRepository(stashTransport(signal),paths).read()
   if(library.registry.pending) throw Error('Pending taxonomy change')
-  return {...library,index:searchIndex(library,library.registry.instanceId,paths)}
+  const soundtrack=await songs(signal)
+  return {...library,soundtrack,index:searchIndex(library,library.registry.instanceId,paths,soundtrack)}
 }
 export class MissingFilter extends Error {}
 
@@ -38,7 +40,7 @@ export class MissingFilter extends Error {}
 // a native filter, even for positive terms (the native projection can drift).
 export async function exactPage(criteria:Criteria,query:Expression,paths:ReadonlySet<string>,
   signal:AbortSignal,progress:(loaded:number,total:number)=>void) {
-  const {index,registry,tags}=await searchLibrary(paths,signal)
+  const {index,registry,tags,soundtrack}=await searchLibrary(paths,signal)
   const api=adapter(stashTransport(signal))
   if(query.terms.some(t=>missingReference(index,t))||criteria.tags.some(t=>!index.tags.has(t.id)))
     throw new MissingFilter()
@@ -64,7 +66,7 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
           const key=relationshipKeys(doc)
           const checked=validateDomain(doc,{sceneId:row.id,fileId:doc.fileId,instanceId:registry.instanceId,
             durationSeconds:row.files[0]?.duration||undefined,performerIds:row.performers.map(p=>p.id),
-            registry:{schema_version:1,songs:[],recordings:[]},
+            registry:soundtrack,
             definitions:{schema_version:1,definitions:definitions.map(({id,name,ext})=>({
               key:key(id,ext.catalogKey),displayName:name,revision:ext.definitionRevision,
               primaryCategoryId:ext.primary??'uncategorized',secondaryCategoryIds:ext.secondary,

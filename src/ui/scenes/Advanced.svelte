@@ -12,7 +12,7 @@
   const tags=$derived(library?.tags.filter(t=>t.extension)??[])
   const roles=$derived(new Map(tags.find(t=>t.id===value)?.extension?.signatures.flatMap(s=>
     s.slots.map(r=>[r.id,r.label] as const))))
-  const candidate=$derived(condition.safeParse(kind==='unknown'?{kind}:kind==='tag'?
+  const candidate=$derived(condition.safeParse(kind==='unknown'||kind==='unknown-song'||kind==='no-soundtrack'?{kind}:kind==='usage-time'?{kind,during:{start,end}}:kind==='tag'?
     {kind,value,role:role||undefined,minimum,during:start===undefined&&end===undefined?undefined:{start,end}}:{kind,value}))
   onMount(()=>{
     const controller=new AbortController()
@@ -25,7 +25,7 @@
   <select bind:value={query.scope}>
     <option value="appearance">Same appearance</option>
     <option value="character">Same character across variants</option>
-    <option value="scene">Scene · any characters</option>
+    <option value="scene">Whole scene</option><option value="song_usage">Same song usage</option>
   </select>
 </label>
 <label>Contexts
@@ -44,19 +44,28 @@
     <option value="tag">Confirmed tag or role</option><option value="category">Category subtree</option>
     <option value="gender">Character gender</option><option value="unknown">Unidentified character</option>
     <option value="performer">Linked performer ID</option>
-    <option value="without">Explicitly without</option><option value="missing">No recorded tag</option>
+    <option value="song">Linked song</option><option value="song-tag">Linked song tag</option><option value="recording-tag">Linked recording tag</option><option value="recording">Linked recording</option><option value="unknown-song">Unidentified music</option><option value="no-soundtrack">No soundtrack (reviewed)</option><option value="usage-time">Music timing overlap</option><option value="without">Explicitly without</option><option value="missing">No recorded tag</option>
   </select>
 </label>
 {#if kind==='gender'||kind==='performer'}
   <label>{kind==='gender'?'Gender':'Performer ID'}<input bind:value/></label>
-{:else if kind!=='unknown'}
+{:else if kind==='song'||kind==='recording'}
+  <label>{kind==='song'?'Song':'Recording'}<select bind:value><option value="">Choose…</option>
+    {#each kind==='song'?library?.soundtrack?.songs??[]:library?.soundtrack?.recordings??[] as r}
+      <option value={r.id}>{'title' in r?r.title:(library?.soundtrack?.songs.find(s=>s.id===r.songId)?.title??'')+' · '+r.version}</option>
+    {/each}
+  </select></label>
+{:else if kind==='usage-time'}
+  <label>Start (s)<input type="number" min="0" step="any" bind:value={start}/></label>
+  <label>End (s)<input type="number" min="0" step="any" bind:value={end}/></label>
+{:else if kind!=='unknown'&&kind!=='unknown-song'&&kind!=='no-soundtrack'}
   <label>{kind==='category'?'Category':'Contextual tag'}
     <select bind:value onchange={()=>role=''}>
       <option value="">Choose…</option>
       {#if kind==='category'}
         {#each library?.categories??[] as c}<option value={c.id}>{c.label} · {c.id}</option>{/each}
       {:else}
-        {#each tags as tag}<option value={tag.id}>{tag.name} · #{tag.id}</option>{/each}
+        {#each tags.filter(t=>kind!=='song-tag'&&kind!=='recording-tag'||t.extension?.signatures.some(s=>s.slots.some(r=>r.allowedTypes.includes(kind==='song-tag'?'song':'recording')))) as tag}<option value={tag.id}>{tag.name} · #{tag.id}</option>{/each}
       {/if}
     </select>
   </label>

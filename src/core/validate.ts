@@ -184,6 +184,7 @@ export function validateDomain(rawScene: unknown, rawContext: unknown): Validati
     if (reviewed.has(key)) report('duplicate-review', path, key)
     reviewed.add(key)
     if (review.status === 'answered') {
+      if(review.questionId==='soundtrack'&&review.entity.type==='scene'&&review.explicitNone&&scene.songUsages.length) report('conflicting-review',path,'Soundtrack usages exist')
       unique(review.excludedTagKeys, [...path,'excludedTagKeys'], report)
       review.excludedTagKeys.forEach((tag,j) => checkTag(tag,[...path,'excludedTagKeys',j]))
     }

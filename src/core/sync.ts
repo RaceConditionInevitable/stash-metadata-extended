@@ -53,6 +53,7 @@ function project(scene:Scene, catalog:Catalog):Owner[] {
     const nativeId = lookup(fact.tagKey)
     if (fact.status !== 'confirmed') continue
     const refs = Object.values(fact.slots).flat()
+    if(refs.length && refs.every(ref=>ref.type==='song'||ref.type==='recording')) continue
     const source = fact.origin === 'derived' ? 'rule' : fact.origin === 'external' ? 'external'
       : refs.length && refs.every(ref => ref.type === 'scene') ? 'direct' : 'context'
     owners.push({kind:'tag',nativeId,source,localId:fact.id})

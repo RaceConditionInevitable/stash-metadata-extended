@@ -11,9 +11,9 @@
   import Picture from '../taxonomy/Picture.svelte'
   import Notice from '../shared/Notice.svelte'
 
-  let {session,plan,cursor=$bindable(),profile=$bindable(),guided,review}:{
+  let {session,plan,cursor=$bindable(),profile=$bindable(),guided,review,soundtrack}:{
     session:EditSession,plan:ReturnType<typeof questionnaire>,cursor:string,profile:Profile,
-    guided:boolean,review:()=>void
+    guided:boolean,review:()=>void,soundtrack?:import("svelte").Snippet
   }=$props()
   const doc=$derived(session.draft)
   const steps=$derived(plan.visible)
@@ -60,7 +60,9 @@
 {:else if guided && appearance}
   <Field label="Appearance label" bind:value={appearance.label}/>
 {/if}
-{#if step.options.length}
+{#if step.kind==='song-usages'}
+  {@render soundtrack?.()}
+{:else if step.options.length}
   <div class="tiles">
     {#each step.options as option}
       {@const matches=selected(doc,step,option)}
@@ -81,11 +83,13 @@
 {#if step.kind==='tag-selection' && !step.options.length}<Notice kind="empty" message="No selectable tags are currently applicable to this question."/>{/if}
 {#if error}<Notice kind="error" message={error}/>{/if}
 <div class="line">
+  {#if step.kind!=='song-usages'}
   <button aria-pressed={step.answer?.status==='reviewed-unknown'} onclick={()=>mark('reviewed-unknown')}>Unknown</button>
   <button aria-pressed={step.answer?.status==='not-applicable'} onclick={()=>mark('not-applicable')}>N/A</button>
   <button disabled={step.kind==='tag-selection'&&!step.options.length} aria-pressed={step.answer?.status==='answered' && step.answer.explicitNone} onclick={()=>mark('none')}>Explicit none</button>
   {#if step.answer}<button onclick={()=>mark('unreviewed')}>Clear review</button>{/if}
   <button onclick={()=>mark('answered')}>Mark answered</button>
+  {/if}
   <button onclick={()=>index+1<steps.length?go(index+1):review()}>Skip</button>
   <button data-primary onclick={()=>index+1<steps.length?go(index+1):review()}>{index+1<steps.length?'Next':'Finish and review'}</button>
 </div>

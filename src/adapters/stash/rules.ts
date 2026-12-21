@@ -1,13 +1,13 @@
 import {nativeImage} from './artwork'
 import {adapter} from './probe'
 import {stashTransport,taxonomyRepository} from './taxonomy'
-import {builtInConfig,compatibleQuestions} from '../../core/questionnaire'
+import {builtInConfig,compatibleQuestions,withSoundtrackQuestion} from '../../core/questionnaire'
 import {parseRules,ruleSchema,type RuleConfig,type Expression} from '../../core/rules/config'
 
 export async function readRules(signal?:AbortSignal):Promise<RuleConfig> {
   const api=adapter(stashTransport(signal))
   const result=(await api('Operation',{plugin:'smx',args:{mode:'rules.read'}})).runPluginOperation
-  return result && typeof result==='object' && 'builtin' in result?structuredClone(builtInConfig):ruleSchema.parse(result)
+  return result && typeof result==='object' && 'builtin' in result?structuredClone(builtInConfig):withSoundtrackQuestion(ruleSchema.parse(result))
 }
 
 export async function ruleLibrary(paths:ReadonlySet<string>,signal?:AbortSignal) {

@@ -7,6 +7,7 @@
   const fact=$derived(parts.length===2?detailId('/'+parts[1],''):undefined)
   const route=$derived(workflow(hash))
   const guided=$derived(hash.startsWith('#guided-tagger'))
-  const id=$derived(route?.id??detailId(fact?parts[0]:hash,guided?'#guided-tagger':'#scenes'))
+  const soundtrack=$derived(hash.endsWith('/soundtrack'))
+  const id=$derived(soundtrack?hash.split('/')[1]:route?.id??detailId(fact?parts[0]:hash,guided?'#guided-tagger':'#scenes'))
 </script>
-{#if id===undefined}<Browser {guided}/>{:else}<Detail {id} mode={route?.mode} {guard} focusId={fact??undefined}/>{/if}
+{#if id===undefined}<Browser {guided}/>{:else}<Detail {id} mode={route?.mode} {guard} focusId={soundtrack?'soundtrack':fact??undefined}/>{/if}

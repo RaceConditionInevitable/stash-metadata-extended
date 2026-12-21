@@ -293,3 +293,28 @@ test('category limit also evaluates explicitly referenced performers without lin
   expect(result.blocked).toBe(true)
   expect(result.diagnostics[0].observed).toBe(2)
 })
+
+test('soundtrack is an opt-in canonical profile question and rules may hide it without losing review',async()=>{
+  const {builtInConfig,withSoundtrackQuestion}=await import('../../src/core/questionnaire')
+  const base=sample(),doc=openScene(base)
+  const legacy=structuredClone(builtInConfig)
+  legacy.questions=legacy.questions.filter(q=>q.id!=='soundtrack')
+  const config=withSoundtrackQuestion(legacy)
+  expect(config.revision).toBe(legacy.revision)
+  expect(config.profiles).toEqual(legacy.profiles)
+  expect(questionnaire(doc,base.context,'quick',config).visible.some(s=>s.id==='soundtrack')).toBe(false)
+  config.profiles[0].questions.push('soundtrack')
+  const read=()=>questionnaire(doc,base.context,'quick',config)
+  const step=read().visible.find(s=>s.id==='soundtrack')!
+  expect(step.kind).toBe('song-usages')
+  expect(step.options).toEqual([])
+  answer(doc,step,'none')
+  expect(read().visible.find(s=>s.id==='soundtrack')?.answer).toMatchObject({status:'answered',explicitNone:true})
+  config.rules.push({id:'hide-soundtrack',context:'scene',severity:'soft',priority:0,activation:'profile',
+    when:{op:'always'},actions:[{type:'hideQuestion',questionId:'soundtrack'}]})
+  config.profiles[0].ruleIds=['hide-soundtrack']
+  expect(read().visible.some(s=>s.id==='soundtrack')).toBe(false)
+  expect(read().complete.find(s=>s.id==='soundtrack')?.answer).toMatchObject({status:'answered',explicitNone:true})
+  config.profiles[0].ruleIds=[]
+  expect(read().visible.find(s=>s.id==='soundtrack')?.answer).toMatchObject({status:'answered',explicitNone:true})
+})

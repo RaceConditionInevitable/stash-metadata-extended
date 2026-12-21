@@ -1,3 +1,4 @@
+import {songs} from './songs'
 import {factView,participants,relationshipKeys} from '../../core/facts'
 import {sceneSchema,type Scene,type Definition} from '../../core/model'
 import {validateDomain} from '../../core/validate'
@@ -122,7 +123,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     }
     return {mappings,context:{instanceId,sceneId:row.id,fileId:file.id,
       durationSeconds:file.duration||undefined,performerIds:people,
-      registry:{schema_version:1,songs:[],recordings:[]},definitions:{schema_version:1,definitions}}}
+      registry:await songs(signal),definitions:{schema_version:1,definitions}}}
   }
   const sync=synchronizer(api,catalog)
   const base=await sync.read()
@@ -226,7 +227,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
   }
   // Keep the stale check independent of temporary IDs for an uninitialized library.
   const signature=JSON.stringify([initialId===proposed?null:initialId,row.id,file.id,base.stamp,
-    base.native,base.tags,base.performers,base.field,base.context.definitions])
+    base.native,base.tags,base.performers,base.field,base.context.definitions,base.context.registry])
   const baseline=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature)))).join('.')
   return {artwork,baseline,context:base.context,mappings:base.mappings,draft:openScene(base,detached),metadata:{...native,urls:[...native.urls]},tagOptions,review}
 }

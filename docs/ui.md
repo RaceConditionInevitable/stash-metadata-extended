@@ -97,7 +97,7 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 **Actions** — Start with a validated profile, navigate applicable questions, go back, skip, resume and mark unknown, N/A or explicit none. Switch to free-form editing to add, change or remove supported scene, character, appearance and relationship metadata directly. Return to guidance with answers intact. Review progress by context, resolve errors, cancel or explicitly save. Guidance stays primary.
 
-**Persistence** — One staged draft per scene edit, shared rules and validation, recoverable draft state and one reviewed M3 commit. Preserve hidden answers. Use validated profiles before M10 adds authoring. Soundtrack editing waits for M11.
+**Persistence** — One staged draft per scene edit, shared rules and validation, recoverable draft state and one reviewed M3 commit. Preserve hidden answers. Validated profiles use the M10 authoring workflow. The M11 optional soundtrack question shares the same scene draft and review.
 
 **Playwright** — Start in guidance, correct a role in free-form mode, return, skip and resume. Verify question deduplication, retained hidden answers and a single diff. Confirm cancellation leaves Stash unchanged, a failed save retains work and a successful save survives restart.
 
@@ -123,7 +123,7 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 ## M11 Soundtrack
 
-**Routes and views** — `#songs`, `#songs/{songId}`, `#songs/{songId}/recordings/{recordingId}` and `#unknown-songs`. Add the soundtrack panel to scene detail, usage editing to both M8 modes and usage filters to M9.
+**Routes and views** — `#songs`, `#songs/{songId}`, `#songs/{songId}/recordings/{recordingId}` and `#unknown-songs`. Add the soundtrack panel and summary in scene Overview, usage editing to the Free-form Soundtrack tab and the optional profile-managed guided soundtrack question, and usage filters to M9.
 
 **Actions** — Search and page through songs, inspect linked scenes, create or edit a song, manage recordings and versions, and review reassignment before removal. Add, repeat, time, overlap and identify local usages. Open an unidentified usage in its source scene. Distinguish no soundtrack from unreviewed and unidentified music.
 

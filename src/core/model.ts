@@ -115,8 +115,14 @@ export const sceneSchema = z.strictObject({
 
 export const registrySchema = z.strictObject({
   schema_version: version, revision: revision.optional(),
-  songs: z.array(z.strictObject({ id, title: id, artists: z.array(id), aliases: z.array(id).optional() })),
-  recordings: z.array(z.strictObject({ id, songId: id, version: id }))
+  songs: z.array(z.strictObject({ id, archived:z.boolean().optional(), title: id, artists: z.array(id), aliases: z.array(id).optional(),
+    description:z.string().optional(), links:z.array(z.url({protocol:/^https?$/})).optional(),
+    artwork:z.string().regex(/^png:[a-f0-9]{64}$/).nullable().optional(), release:z.string().optional(),
+    rating:z.int().min(1).max(100).optional(), tags:z.array(id).optional() })),
+  recordings: z.array(z.strictObject({ id, archived:z.boolean().optional(), songId: id, version: id, artists:z.array(id).optional(),
+    musicBrainzId:z.uuid().optional(), isrc:z.string().optional(), bpm:z.number().positive().optional(),
+    key:z.string().optional(), release:z.string().optional(),
+    artwork:z.string().regex(/^png:[a-f0-9]{64}$/).nullable().optional(), tags:z.array(id).optional() }))
 })
 
 export const contextSchema = z.strictObject({

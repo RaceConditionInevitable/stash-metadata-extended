@@ -16,7 +16,7 @@ function mock() {
     if(query===queries.Version) return ok({version:{version:'v0.32.1',hash:'297623e8a'},
       systemStatus:{appSchema:86,databaseSchema:86,databasePath:'lab'}})
     if(query===queries.Operation) return ok({runPluginOperation: variables.args.mode==='taxonomy.read'?
-      {version:1,instanceId,revision:1,categories:[],pending:null}:{version:2,revision:0,items:[]}})
+      {version:1,instanceId,revision:1,categories:[],pending:null}:variables.args.mode==='songs.read'?{schema_version:1,revision:0,songs:[],recordings:[]}:{version:2,revision:0,items:[]}})
     if(query===queries.TaxonomyTags) return ok({findTags:{count:0,tags:[]}})
     expect(query).toBe(queries.SearchPage)
     expect(variables.criteria).toEqual({})

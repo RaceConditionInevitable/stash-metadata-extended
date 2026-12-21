@@ -236,7 +236,65 @@ def rules(args):
         return new
 
 
+def soundtrack(args):
+    read = args == {"mode": "songs.read"}
+    if not read and (
+        set(args) != {"mode", "document"}
+        or args["mode"] != "songs.commit"
+        or len(args["document"].encode("utf-8")) > LIMIT
+    ):
+        raise ValueError()
+    empty: dict[str, Any] = {"schema_version": 1, "revision": 0, "songs": [], "recordings": []}
+    path = registry_path()
+    if read and not path.exists():
+        return empty
+    with sqlite3.connect(path, timeout=3) as db:
+        db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+        if not read:
+            db.execute("CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)")
+        row = db.execute("SELECT body FROM taxonomy WHERE id = 4").fetchone()
+        current = json.loads(row[0]) if row else empty
+        if read:
+            return current
+        new = json.loads(args["document"])
+        for value in (current, new):
+            if (set(value) != set(empty) or value["schema_version"] != 1
+                    or type(value["revision"]) is not int or value["revision"] < 0
+                    or not isinstance(value["songs"], list) or not isinstance(value["recordings"], list)):
+                raise ValueError()
+        if new["revision"] != current["revision"] + 1:
+            return {"conflict": True}
+        for key in ("songs", "recordings"):
+            ids = [item["id"] for item in new[key]]
+            if len(ids) != len(set(ids)) or any(not isinstance(i, str) or not i.strip() for i in ids):
+                raise ValueError()
+            required = "title" if key == "songs" else "version"
+            if any(not isinstance(item.get(required), str) or not item[required].strip() for item in new[key]):
+                raise ValueError()
+            # Preserve referenced identities even when a recording is archived.
+            if not {item["id"] for item in current[key]} <= set(ids):
+                raise ValueError()
+        song_ids = {s["id"] for s in new["songs"]}
+        if any(r["songId"] not in song_ids for r in new["recordings"]):
+            raise ValueError()
+        old_links = {r["id"]: r["songId"] for r in current["recordings"]}
+        if any(old_links.get(r["id"], r["songId"]) != r["songId"] for r in new["recordings"]):
+            raise ValueError()
+        for item in new["songs"] + new["recordings"]:
+            key = item.get("artwork")
+            if key:
+                if not re.fullmatch(r"png:[0-9a-f]{64}", key):
+                    raise ValueError()
+                stored = db.execute("SELECT data FROM artwork WHERE key=?", (key,)).fetchone()
+                if not stored or hashlib.sha256(stored[0]).hexdigest() != key[4:]:
+                    raise ValueError()
+        db.execute("INSERT OR REPLACE INTO taxonomy VALUES (4, ?)", (args["document"],))
+        return new
+
+
 def operation(args):
+    if args.get("mode") in ("songs.read", "songs.commit"):
+        return soundtrack(args)
     if args.get("mode") in ("rules.read", "rules.commit"):
         return rules(args)
     if args.get("mode") in ("search.read", "search.commit"):

@@ -67,6 +67,13 @@ export function answerLabel(answer?:ReviewState) {
     answer?.status==='not-applicable'?'N/A':'Not reviewed'
 }
 
+function describeUsage(u:Scene['songUsages'][number]) {
+  return [u.label??'Song usage',u.recordingId?'Recording #'+u.recordingId:'Unidentified',
+    u.intervals.map(t=>t.start+'–'+t.end+' s').join(', ')||(u.timing==='whole-file'?'Whole file':'Unknown timing'),
+    u.sourceOffset!==undefined?'Source offset '+u.sourceOffset+' s':'',u.speed!==undefined?'Speed '+u.speed+'×':'',
+    u.pitch!==undefined?'Pitch '+u.pitch:'',u.notes].filter(Boolean).join(' · ')
+}
+
 export function changes(original:Scene,next:Scene,before:Metadata,after:Metadata) {
   const display=(value:Metadata[keyof Metadata])=>
     (Array.isArray(value)?value.join(' · '):String(value??''))||'Empty'
@@ -85,6 +92,11 @@ export function changes(original:Scene,next:Scene,before:Metadata,after:Metadata
       result.push({label:(parent?'Appearance of '+parent:'Character')+' · '+id.slice(0,8),
         before:old?describe(old):'New',after:row?describe(row):'Removed'})
     }
+  }
+  for(const id of new Set([...original.songUsages,...next.songUsages].map(u=>u.id))) {
+    const a=original.songUsages.find(u=>u.id===id),b=next.songUsages.find(u=>u.id===id)
+    if(JSON.stringify(a)!==JSON.stringify(b)) result.push({label:'Soundtrack usage · '+id.slice(0,8),
+      before:a?describeUsage(a):'New',after:b?describeUsage(b):'Removed'})
   }
   const reviews=(doc:Scene)=>new Map(doc.reviewStates.map(r=>[answerKey(r.questionId,r.entity),r]))
   const previous=reviews(original), current=reviews(next)

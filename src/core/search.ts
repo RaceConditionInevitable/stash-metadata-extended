@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {EntityRef,Scene} from './model'
+import type {EntityRef,Scene,Registry} from './model'
 import {relationshipKeys} from './facts'
 import {intervalSchema,overlap} from './time'
 import {indexLibrary,type Library} from './taxonomy'
@@ -7,6 +7,12 @@ import {indexLibrary,type Library} from './taxonomy'
 const id=z.string().trim().min(1).max(512)
 const native=z.string().regex(/^[1-9]\d*$/)
 export const condition=z.discriminatedUnion('kind',[
+  z.strictObject({kind:z.literal('song'),value:id}),
+  z.strictObject({kind:z.enum(['song-tag','recording-tag']),value:native}),
+  z.strictObject({kind:z.literal('recording'),value:id}),
+  z.strictObject({kind:z.literal('unknown-song')}),
+  z.strictObject({kind:z.literal('no-soundtrack')}),
+  z.strictObject({kind:z.literal('usage-time'),during:intervalSchema}),
   z.strictObject({kind:z.literal('gender'),value:id}),
   z.strictObject({kind:z.literal('unknown')}),
   z.strictObject({kind:z.literal('performer'),value:native}),
@@ -17,7 +23,7 @@ export const condition=z.discriminatedUnion('kind',[
     minimum:z.int().positive().optional(),during:intervalSchema.optional()})
 ])
 export const expression=z.strictObject({
-  scope:z.enum(['scene','character','appearance']),
+  scope:z.enum(['scene','character','appearance','song_usage']),
   quantifier:z.enum(['some','every','none']),
   op:z.enum(['and','or']),terms:z.array(condition).max(32)
 })
@@ -30,14 +36,21 @@ function combine(values:Truth[],all:boolean):Truth {
   return values.includes('unknown')?'unknown':all
 }
 
-export function searchIndex(library:Library,instance:string|null,paths:ReadonlySet<string>) {
+export function searchIndex(library:Library,instance:string|null,paths:ReadonlySet<string>,soundtrack?:Registry) {
   const tags=new Map(library.tags.map(t=>[t.id,t]))
   const {members,byId}=indexLibrary(library,instance,paths)
-  return {tags,categories:members,byId}
+  return {tags,categories:members,byId,soundtrack}
 }
 export type Index=ReturnType<typeof searchIndex>
 export function describeCondition(term:Condition,index?:Index) {
   switch(term.kind) {
+    case 'song-tag': return 'Song tag · '+(index?.tags.get(term.value)?.name??term.value)
+    case 'recording-tag': return 'Recording tag · '+(index?.tags.get(term.value)?.name??term.value)
+    case 'song': return 'Song · '+(index?.soundtrack?.songs.find(s=>s.id===term.value)?.title??term.value)
+    case 'recording': return 'Recording · '+(index?.soundtrack?.recordings.find(r=>r.id===term.value)?.version??term.value)
+    case 'unknown-song': return 'Unidentified music'
+    case 'no-soundtrack': return 'Explicitly no soundtrack'
+    case 'usage-time': return 'Music overlaps '+term.during.start+'–'+term.during.end+' s'
     case 'unknown': return 'Unidentified character'
     case 'gender': return 'Gender · '+term.value
     case 'performer': return 'Linked performer #'+term.value
@@ -53,6 +66,9 @@ export function describeCondition(term:Condition,index?:Index) {
 }
 
 export function missingReference(index:Index,term:Condition) {
+  if(term.kind==='song') return !index.soundtrack?.songs.some(s=>s.id===term.value)
+  if(term.kind==='recording') return !index.soundtrack?.recordings.some(r=>r.id===term.value)
+  if(term.kind==='unknown-song'||term.kind==='no-soundtrack'||term.kind==='usage-time') return false
   if(term.kind==='category') return !index.categories.has(term.value)
   if(term.kind==='gender'||term.kind==='unknown'||term.kind==='performer') return false
   const ext=index.tags.get(term.value)?.extension
@@ -71,12 +87,35 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
   const owner=(r:EntityRef)=>r.type==='appearance'?owners.get(r.id):r.type==='character'?r.id:undefined
   const contexts:EntityRef[]=query.scope==='scene'?[{type:'scene',id:doc.sceneId}]:
     query.scope==='appearance'?doc.appearances.map(a=>({type:'appearance',id:a.id})):
+    query.scope==='song_usage'?doc.songUsages.map(u=>({type:'song_usage',id:u.id})):
     doc.characters.map(c=>({type:'character',id:c.id}))
-  if(!contexts.length) return false
+  const noSoundtrack=doc.reviewStates.some(r=>r.questionId==='soundtrack'&&r.entity.type==='scene'&&r.status==='answered'&&r.explicitNone)
+  if(!contexts.length) return query.scope==='song_usage'&&!noSoundtrack?'unknown':false
   function test(ctx:EntityRef,t:Condition):Truth {
     const scene=ctx.type==='scene'
-    const accepts=(r:EntityRef)=>scene || (ctx.type==='appearance'
-      ? r.type==='appearance' && r.id===ctx.id : owner(r)===ctx.id)
+    const accepts=(r:EntityRef)=>scene || (ctx.type==='song_usage'?r.type==='song_usage'&&r.id===ctx.id:
+      ctx.type==='appearance'?r.type==='appearance'&&r.id===ctx.id:owner(r)===ctx.id)
+    if(t.kind==='no-soundtrack') {
+      if(!scene) return false
+      if(doc.songUsages.length) return false
+      return doc.reviewStates.some(r=>r.questionId==='soundtrack'&&r.entity.type==='scene'&&r.status==='answered'&&r.explicitNone)?true:'unknown'
+    }
+    if(t.kind==='song'||t.kind==='recording'||t.kind==='song-tag'||t.kind==='recording-tag'||t.kind==='unknown-song'||t.kind==='usage-time') {
+      if(!scene&&ctx.type!=='song_usage') return false
+      const usages=doc.songUsages.filter(u=>scene||u.id===ctx.id)
+      if(!usages.length) return noSoundtrack?false:'unknown'
+      return combine(usages.map(u=>{
+        if(t.kind==='unknown-song') return u.identityStatus==='unknown'
+        if(t.kind==='usage-time') return doc.durationSeconds&&t.during.start>=doc.durationSeconds?false:overlap(u,{intervals:[t.during]})
+        if(!u.recordingId) return 'unknown'
+        const recording=index.soundtrack?.recordings.find(r=>r.id===u.recordingId)
+        if(!recording) return 'unknown'
+        if(t.kind==='recording') return recording.id===t.value
+        if(t.kind==='song') return recording.songId===t.value
+        const global=t.kind==='recording-tag'?recording:index.soundtrack?.songs.find(s=>s.id===recording.songId)
+        return global?.tags?.includes('native:'+t.value)?true:'unknown'
+      }),false)
+    }
     if(t.kind==='unknown'||t.kind==='gender'||t.kind==='performer') {
       return combine(doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>
         t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:

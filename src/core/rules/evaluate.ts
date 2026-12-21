@@ -74,7 +74,7 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
     return config.questions.some(q => !q.archived && q.kind === kind && status(root,q.id) === 'answered')
   }
   const rosterComplete = complete('roster')
-  const usagesComplete = complete('song-usages')
+  const usagesComplete = complete('song-usages') || status(root,'soundtrack')==='answered'
   const definitions=context.definitions.definitions
   const byTag=new Map(definitions.map(d=>[d.key,d]))
   const categoryKeys=new Map<string,Set<string>>()

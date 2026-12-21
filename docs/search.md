@@ -19,3 +19,9 @@ In **Scenes → Filters**, expand **Contextual search**, choose a scope, add eac
 - **Save search** stores the applied criteria and ordering. Use **Update** there to replace an existing definition. **Saved Filters** opens results at page one. Missing references are reported when applying. The versioned list uses a separate revision in the existing SMX registry, with a limit of 256 searches and the helper's 2 MB document ceiling. The normal registry backup includes this row.
 
 For synthetic verification with the development server stopped, run `uv run --locked python -m m9_probe` after dev deployment. On Linux set `PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"`. The probe uses a temporary lab and writes review captures to `.dev/run/m9-review/`.
+
+## M11 soundtrack search
+
+In Contextual search, select **Same song usage** to require recording identity, usage tags and time overlap on one local usage. Choose **Whole scene** to allow separate usages to satisfy the conditions. Linked Song matches a work across all of its recordings. Linked Recording matches a specific version. Linked song and recording tags search global catalog attributes. A missing global attribute or unidentified recording leaves the corresponding condition unknown.
+
+**Unidentified music** matches local usages with unknown identity. **No soundtrack (reviewed)** requires Whole scene scope and an explicitly reviewed empty soundtrack. An unreviewed scene has incomplete soundtrack evidence. Music timing overlap uses known half-open intervals on the primary file. These criteria can be combined with native filters and saved in Saved Filters through the existing M9 pipeline. See the [soundtrack workflow](soundtrack.md#m11-workflow) for editing and transfer.

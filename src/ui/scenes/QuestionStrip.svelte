@@ -6,7 +6,7 @@
   let {steps,index,select}:{steps:Step[],index:number,select:(i:number)=>void}=$props()
   let track:HTMLDivElement
   let width=$state(0)
-  const names:Record<string,string>={roster:'Roster',character:'Character',appearance:'Appearance',relationships:'Relationships',scene:'Scene'}
+  const names:Record<string,string>={roster:'Roster',character:'Character',appearance:'Appearance',relationships:'Relationships',scene:'Scene',soundtrack:'Soundtrack'}
 
   // Only scroll the strip. Changing questions must not move the page or player.
   $effect(()=>{

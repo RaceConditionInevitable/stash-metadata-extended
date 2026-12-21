@@ -72,3 +72,22 @@ test('benchmark exact evaluation on lightweight records',()=>{
     expect(matches).toHaveLength(size)
   }
 })
+
+test('soundtrack searches bind timing and identity to the same usage',()=>{
+  const soundtrack={schema_version:1 as const,songs:[{id:'song',title:'Work',artists:[],tags:['native:1']}],
+    recordings:[{id:'first',songId:'song',version:'Original'},{id:'second',songId:'song',version:'Remix'}]}
+  const scene=sceneSchema.parse({...doc,songUsages:[
+    {id:'a',identityStatus:'identified',recordingId:'first',intervals:[{start:0,end:2},{start:5,end:6}]},
+    {id:'b',identityStatus:'identified',recordingId:'second',intervals:[{start:1,end:4}]},
+    {id:'c',identityStatus:'unknown'}
+  ]})
+  const query=(terms:Condition[],scope:Expression['scope']='song_usage')=>evaluateSearch(scene,{...blank(),scope,terms},{...index,soundtrack})
+  expect(query([{kind:'recording',value:'first'},{kind:'usage-time',during:{start:3,end:4}}])).toBe('unknown')
+  expect(query([{kind:'recording',value:'first'},{kind:'usage-time',during:{start:5,end:6}}])).toBe(true)
+  expect(query([{kind:'song-tag',value:'1'}])).toBe(true)
+  expect(query([{kind:'unknown-song'}])).toBe(true)
+  expect(query([{kind:'tag',value:'1'}])).toBe(false)
+  expect(query([{kind:'no-soundtrack'}],'scene')).toBe(false)
+  const absent=sceneSchema.parse({...doc,songUsages:[],reviewStates:[{questionId:'soundtrack',entity:{type:'scene',id:doc.sceneId},status:'answered',explicitNone:true}]})
+  expect(evaluateSearch(absent,{...blank(),scope:'scene',terms:[{kind:'no-soundtrack'}]},index)).toBe(true)
+})

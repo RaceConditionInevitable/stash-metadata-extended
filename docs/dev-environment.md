@@ -228,3 +228,16 @@ uv --no-cache run --locked python -m m10_probe
 ```
 
 The probe verifies the pinned schema, rule scopes, category and tag availability, gender choices, invalid references, derivation cycles, a hard outfit limit, profile ordering and membership, multi-selection, draft migration and restart persistence. Desktop and mobile screenshots are stored in .dev/run/m10-rule-*.png, m10-profile-*.png and m10-category-picker-*.png. It uses synthetic data in a separate disposable instance.
+
+## M11 soundtrack verification
+
+Follow the [soundtrack workflow](soundtrack.md#m11-workflow) to create a song and recordings, edit scene usages, and add the optional soundtrack question to a profile. Overview displays the song summary and opens the dedicated Soundtrack tab. Use Contextual search for linked songs and usage criteria.
+
+With the release deployed and the guarded development instance stopped, run the disposable probe.
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+uv --no-cache run --locked python -m m11_probe
+```
+
+On Windows use the established Edge setup. The Linux probe verifies catalog artwork, overlapping and repeated ranges, usage identification and native projection, reviewed export/import, optional profile membership, saved usage filters, stopped backup restore and mode switching. Captures under `.dev/run/m11-*.png` show the song browser, Overview and guided and free-form soundtrack panels at desktop and phone widths.

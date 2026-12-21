@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
+  import Songs from "./songs/Library.svelte";
   import RuleLibrary from "./rules/Library.svelte";
   import Gallery from "./characters/Gallery.svelte";
   import CharacterDetail from "./characters/Detail.svelte";
@@ -30,8 +31,8 @@
   $effect(()=>{if(!compact) drawer=false})
   const open = $derived(compact ? drawer : expanded)
   const groups = [
-    {label:'Library', items:routes.slice(0,7)},
-    {label:'Workflow', items:routes.slice(7)},
+    {label:'Library', items:routes.slice(0,8)},
+    {label:'Workflow', items:routes.slice(8)},
     ...(preview ? [{label:'Development',items:[preview]}] : [])
   ]
   async function toggleNav() {
@@ -112,6 +113,8 @@
       {#await import("./dev/Preview.svelte") then module}
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
+    {:else if current.id==="songs" || current.id==="unknown-songs"}
+      {#key hash}<Songs {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="rules-profiles"}
       <RuleLibrary {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
     {:else if current.id==="saved-filters"}

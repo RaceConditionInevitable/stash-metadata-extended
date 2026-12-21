@@ -24,6 +24,7 @@
   import {navigateEditor,type WorkflowMode} from '../../plugin/routes'
   import {cache,recover,forget,exportDraft,hasRecovery,ProfileChanged} from '../../adapters/stash/draft'
   import {questionnaire,syncSelections,type Profile} from '../../core/questionnaire'
+  import Soundtrack from './Soundtrack.svelte'
   import Guidance from './Guidance.svelte'
 
   let {mode,focusId,row,video,primary,update,guard,player}:{mode?:WorkflowMode,focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
@@ -40,7 +41,7 @@
   }
   let characters=$state<Characters>()
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
-  let chosen=$state<'Overview'|'Characters'|'Relationships'>()
+  let chosen=$state<'Overview'|'Characters'|'Relationships'|'Soundtrack'>()
   let busy=$state(false),error=$state(''),success=$state(false)
   let cancelCopy:Confirm,cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
   const controller=new AbortController()
@@ -49,7 +50,7 @@
     try {return sceneDocument(row)} catch {return undefined}
   })
   $effect(()=>{
-    if(focusId) chosen='Relationships'
+    if(focusId) chosen=focusId==='soundtrack'?'Soundtrack':'Relationships'
   })
   const panel=$derived(chosen??(focusId?'Relationships':stored?.characters.length?'Characters':'Overview'))
   const document=$derived(session?.draft??stored)
@@ -309,7 +310,7 @@
         <h2 tabindex="-1" bind:this={workflowHeading}>{guided?'Guided tagging':'Free-form editing'}</h2>
         <div class="actions">
           <button aria-pressed={guided} onclick={()=>navigate('guided')}>Guided</button>
-          <button aria-pressed={!guided} onclick={()=>navigate('edit')}>Free-form</button>
+          <button aria-pressed={!guided} onclick={()=>{if(guided&&step?.kind==='song-usages') chosen='Soundtrack';navigate('edit')}}>Free-form</button>
           <button disabled={uncached} onclick={()=>{guard(false);location.hash='#guided-tagger'}}>Pause</button>
         </div>
       {/if}
@@ -317,7 +318,7 @@
       <div class="tabs">
         <button aria-pressed={panel==='Characters'} onclick={()=>chosen='Characters'}>Characters ({counts})</button>
         <button aria-pressed={panel==='Relationships'} onclick={()=>chosen='Relationships'}>Relationships</button>
-        <button disabled>Soundtrack</button>
+        <button aria-pressed={panel==='Soundtrack'} onclick={()=>chosen='Soundtrack'}>Soundtrack</button>
         <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
       </div>
       {/if}
@@ -362,13 +363,19 @@
           <p>Suggestion · {proposal.action.type} · {categoryId ? categories.find(c=>c.id===categoryId)?.label??categoryId : session.context.definitions.definitions.find(d=>d.key===tagKey)?.displayName??tagKey} · {proposal.entity.type} {proposal.entity.id}</p>
         {/each}
       {/if}
-      {#if session && plan && mode}
-        <Guidance {session} {plan} bind:profile bind:cursor {guided} review={()=>review()}/>
+      {#if session && plan && guided}
+        <Guidance {session} {plan} bind:profile bind:cursor {guided} review={()=>review()}>
+          {#snippet soundtrack()}
+            <Soundtrack doc={document} {session} question nativeTags={row.tags} duration={row.files[0]?.duration}/>
+          {/snippet}
+        </Guidance>
       {/if}
       {#if guided && !session}
         {#if !primary}<p>Select the primary file to begin tagging.</p>{/if}
       {:else if guided && (step?.id==='appearance' || step?.id==='character')}
         <p>Use Free-form for identification, variants, frames and timing.</p>
+      {:else if !guided && panel==='Soundtrack'}
+        <Soundtrack doc={document} {session} nativeTags={row.tags} duration={row.files[0]?.duration} edit={primary?()=>{chosen='Soundtrack';navigate('edit')}:undefined}/>
       {:else if guided ? step?.kind==='relationship-editor' : panel==='Relationships'}
         {#key panel+(session?'edit':'view')}
           <Facts {row} {session} focusId={selectedFact??focusId}
@@ -412,6 +419,10 @@
           {#if row.director}<p>Director · {row.director}</p>{/if}
           {#if row.code}<p>Code · {row.code}</p>{/if}
           {#if row.details}<p>{row.details}</p>{/if}
+        {/if}
+        {#if !guided}
+          <Soundtrack doc={document} {session} summary nativeTags={row.tags} duration={row.files[0]?.duration}
+            edit={primary && stored!==undefined?()=>{chosen='Soundtrack'}:undefined}/>
         {/if}
         <Metadata {row}>
           {#snippet performers()}

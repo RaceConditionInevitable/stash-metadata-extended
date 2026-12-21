@@ -26,9 +26,9 @@ flowchart TD
 
 ## Storage authorities
 
-Stash owns media, playback, performers, native tag IDs, genre parents and scene links. SMX stores versioned scene and tag documents in native custom fields. The [helper](plugin/taxonomy.py) owns the separate category registry, pending operations, artwork, saved searches and rule/profile configurations. Native tags project confirmed contextual facts alongside direct and external links. A flat tag cannot identify its subject.
+Stash owns media, playback, performers, native tag IDs, genre parents and scene links. SMX stores versioned scene and tag documents in native custom fields. The [helper](plugin/taxonomy.py) owns the separate category registry, pending operations, artwork, saved searches, shared rule/profile configurations and the song and recording catalog. Native tags project confirmed contextual facts alongside direct and external links. A flat tag cannot identify its subject.
 
-M10 saves shared rule and profile configurations with stable question IDs and independent revision checks, retaining Quick and Detailed as initial profiles. Ground rules validate scene edits, while profile rules are evaluated for the selected tagging profile. Browser storage supports preferences and draft recovery only. Songs and recordings require durable server storage in M11. See [persistence](docs/persistence.md) and [synchronization](docs/synchronization.md).
+M10 saves shared rule and profile configurations with stable question IDs and independent revision checks, retaining Quick and Detailed as initial profiles. Ground rules validate scene edits, while profile rules are evaluated for the selected tagging profile. Browser storage supports preferences and draft recovery only. M11 stores reusable songs and recordings in an independently revision-checked helper registry row, with scene-local usages in the scene document. Global catalog tags are suggestions for usage tagging. The optional soundtrack question uses the existing profile and rule system. See [persistence](docs/persistence.md) and [synchronization](docs/synchronization.md).
 
 ## Release boundaries
 

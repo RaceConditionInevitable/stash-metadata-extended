@@ -15,7 +15,8 @@ export const prompts = {
   character:'Review character details',
   appearance:'Review this appearance',
   relationships:'Which relationships occur?',
-  scene:'Review scene details and tags'
+  scene:'Review scene details and tags',
+  soundtrack:'Which songs are used in this scene?'
 }
 export type Question = string
 export type Step = {
@@ -33,14 +34,15 @@ const config = {
   schema_version:1, revision:profileRevision,
   profiles:[
     {id:'quick',label:'Quick',questions:['roster','appearance','scene']},
-    {id:'detailed',label:'Detailed',questions:Object.keys(prompts),ruleIds:['pair-required']}
+    {id:'detailed',label:'Detailed',questions:['roster','character','appearance','relationships','scene'],ruleIds:['pair-required']}
   ],
   questions:[
     {id:'roster',kind:'roster',context:'scene'},
     {id:'character',kind:'review',context:'character'},
     {id:'appearance',kind:'review',context:'appearance'},
     {id:'relationships',kind:'relationship-editor',context:'scene'},
-    {id:'scene',kind:'review',context:'scene'}
+    {id:'scene',kind:'review',context:'scene'},
+    {id:'soundtrack',kind:'song-usages',context:'scene',availableFrom:'M11'}
   ],
   rules:[{
     id:'pair-required',activation:'profile',context:'scene',severity:'soft',
@@ -49,6 +51,14 @@ const config = {
   }]
 }
 export const builtInConfig = ruleSchema.parse(config)
+
+// M10 and early M11 configurations predate the optional soundtrack question.
+// Expose its canonical definition without enrolling it in existing profiles.
+export function withSoundtrackQuestion(configuration:RuleConfig):RuleConfig {
+  if(configuration.questions.some(q=>q.kind==='song-usages'||q.id==='soundtrack')) return configuration
+  return {...configuration,questions:[...configuration.questions,
+    ruleSchema.shape.questions.element.parse(builtInConfig.questions.find(q=>q.id==='soundtrack'))]}
+}
 
 export function compatibleQuestions(before:RuleConfig, after:RuleConfig) {
   for(const old of before.questions) {
@@ -169,7 +179,7 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
       if(entity.type!==scope) continue
       const key=answerKey(id,entity)
       steps.set(key,{id,key,entity,label,prompt:question.label??prompts[id as keyof typeof prompts]??id,kind:question.kind,hidden:!!question.archived||!(visibility.get(key)??(question.defaultVisible||!!result?.unresolved.some(d=>'questionId' in d.action && d.action.questionId===id && answerKey(id,d.entity)===key))),answer:answers.get(key),
-        options:question.archived||question.kind==='roster'||question.kind==='relationship-editor'?[]:
+        options:question.archived||question.kind==='roster'||question.kind==='relationship-editor'||question.kind==='song-usages'?[]:
           options.filter(o=>o.signature.slots[0].allowedTypes.includes(scope) && (question.kind!=='tag-selection'||question.tagKeys.includes(o.definition.key)) &&
             [o.definition.primaryCategoryId,...o.definition.secondaryCategoryIds].some(category=>categoryVisible(category,entity)))})
     }
@@ -178,7 +188,7 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
   const all=order.flatMap(id=>complete.filter(step=>step.id===id))
   const visible=all.filter(s=>!s.hidden)
   const conflicts=complete.filter(s=>s.answer?.status==='answered' && s.answer.explicitNone &&
-    (s.kind==='roster'?doc.characters.length:s.kind==='relationship-editor'?
+    (s.kind==='roster'?doc.characters.length:s.kind==='song-usages'?doc.songUsages.length:s.kind==='relationship-editor'?
       doc.assignments.some(f=>f.status==='confirmed' && Object.values(f.slots).flat().length>1):
       s.options.some(o=>s.answer?.status==='answered' && s.answer.excludedTagKeys.includes(o.definition.key) && selected(doc,s,o).some(f=>f.status==='confirmed'))))
   return {all,complete,visible,progress:progress(all),conflicts,blocked:limit || !!result?.blocked,limit,valid:check.ok,result,profiles:validated.profiles}

@@ -45,7 +45,7 @@ test('scene editor '+mode,async({page,context})=>{
   await page.setViewportSize({width:1920,height:1080})
   await open()
   await expect(player).toHaveCount(1)
-  await expect(button('Soundtrack')).toBeDisabled()
+  await expect(button('Soundtrack')).toBeEnabled()
   await expect(button('Relationships')).toBeEnabled()
   if(mode==='m5-tags'){
     await button('Overview').click()

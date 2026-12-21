@@ -15,6 +15,7 @@ export function participants(doc:Scene, people:{id:string,name:string}[]) {
     doc.appearances.filter(a=>a.characterId===c.id).forEach((a,j)=>
       add('appearance',a.id,name+' / '+a.label+' · '+(j+1)))
   }
+  for(const u of doc.songUsages) add('song_usage',u.id,u.label??'Song usage #'+u.id)
   const labels=new Map(options.map(o=>[refKey(o.ref),o.label]))
   return {options,label:(ref:EntityRef)=>labels.get(refKey(ref))??ref.type+' #'+ref.id}
 }
