@@ -32,6 +32,16 @@ def main():
                 dict(id=scene_leaf, label="Scene style", kind="leaf", primary=scene_root, secondary=[],
                      order=0, description="Scene-only tags", artwork=artwork),
             ]
+            # Exercise the shared browser through a second, five-level path to
+            # the same Eyewear leaf in the disposable integration fixture.
+            parent = None
+            for depth in range(1, 5):
+                branch = str(uuid4())
+                categories.append(dict(id=branch, label=f"Alternate level {depth}",
+                    kind="branch", primary=parent, secondary=[], order=10,
+                    description="Secondary navigation path", artwork=artwork))
+                parent = branch
+            categories[1]["secondary"] = [parent]
             dev.registry(dict(state, revision=state["revision"] + 1, categories=categories))
             tag = tags["Glasses"]
             row = dev.gql("query($id:ID!){findTag(id:$id){custom_fields}}", id=tag)["findTag"]

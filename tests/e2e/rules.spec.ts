@@ -53,6 +53,31 @@ test('author, validate and preview a configuration',async({page,context})=>{
   await expect(uniform).toHaveAttribute('aria-pressed','true')
   await expect(picker.getByRole('button',{name:'Remove Glasses',exact:true})).toBeVisible()
   await expect(picker.getByRole('button',{name:'Remove School Uniform',exact:true})).toBeVisible()
+  // The visual selector follows an independent secondary path while the same
+  // canonical selected tag and dynamic category source remain selected.
+  await picker.getByRole('button',{name:'Visual',exact:true}).click()
+  await picker.getByRole('button',{name:'All categories',exact:true}).click()
+  for(let depth=1;depth<=4;depth++) {
+    await picker.getByRole('button',{name:'Open category Alternate level '+depth,exact:true}).click()
+  }
+  await picker.getByRole('button',{name:'Open category Eyewear',exact:true}).click()
+  await expect(glasses).toHaveAttribute('aria-pressed','true')
+  await expect(picker.getByRole('button',{name:'Remove Glasses',exact:true})).toHaveCount(1)
+  for(const [width,height] of [[1920,1080],[1440,900],[375,900]]) {
+    await page.setViewportSize({width,height})
+    await glasses.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.screenshot({path:'.dev/run/m12a-actual/selector-visual-'+width+'.png'})
+  }
+  await page.setViewportSize({width:1440,height:900})
+  await picker.getByRole('button',{name:'Tree',exact:true}).click()
+  // Both expanded paths point to the same selection; collapse the alternative
+  // to continue the established M10 journey with a unique locator.
+  await expect(glasses).toHaveCount(2)
+  await expect(glasses.first()).toHaveAttribute('aria-pressed','true')
+  await expect(glasses.last()).toHaveAttribute('aria-pressed','true')
+  await picker.getByRole('button',{name:'Collapse Alternate level 1',exact:true}).click()
+
   await picker.getByRole('button',{name:'Collapse Visual traits'}).click()
   await picker.getByRole('button',{name:'Expand Visual traits'}).click()
   await expect(glasses).toHaveAttribute('aria-pressed','true')

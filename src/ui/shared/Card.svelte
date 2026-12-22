@@ -3,9 +3,10 @@
   import type { Snippet } from 'svelte'
   let {variant,title,meta,href,image,art,open,select,selected=false,list=false,duration,description}:{
     variant:'media'|'entity'|Kind,
-    title:string,meta:string,href?:string,image?:string,art?:Snippet,open?:()=>void,
+    title:string,meta:string,href?:string,image?:string,art?:Snippet,open?:(event:MouseEvent)=>void,
     select?:()=>void,selected?:boolean,list?:boolean,duration?:string,description?:string
   } = $props()
+  const metaId=$props.id()
   let failed = $state('')
   function local(value?:string) {
     if (!value) return
@@ -32,19 +33,19 @@
     </span>
     <span class="copy">
       <b {title}>{title}</b>
-      {#if meta}<small title={meta}>{list && duration ? duration+' · ' : ''}{meta}</small>{/if}
+      {#if meta}<small id={metaId} title={meta}>{list && duration ? duration+' · ' : ''}{meta}</small>{/if}
       {#if description}<span class="description">{description}</span>{/if}
     </span>
   {/snippet}
   {#if href}
-    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={title} onclick={open}>{@render content()}</a>
+    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={title} aria-describedby={meta?metaId:undefined} onclick={open}>{@render content()}</a>
   {:else if open || select}
-    <button class="item" aria-label={title} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
+    <button class="item" aria-label={title} aria-describedby={meta?metaId:undefined} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
   {:else}
     <div class="item">{@render content()}</div>
   {/if}
   {#if select && (open || href)}
-    <button class="check" aria-pressed={selected} aria-label={'Select '+title} onclick={select}>{selected?'✓':'+'}</button>
+    <button class="check" aria-pressed={selected} aria-label={'Select '+title} aria-describedby={meta?metaId:undefined} onclick={select}>{selected?'✓':'+'}</button>
   {:else if selected}
     <span class="mark" aria-hidden="true">✓</span>
   {/if}

@@ -15,6 +15,10 @@
   const available=$derived(compatibleCategories(categories,definitions,eligible))
   const selectedCategory=$derived(categories.find(c=>c.id===category))
   const art=$derived(new Map(artwork.map(a=>[a.key,a])))
+  function tagLabel(key:string) {
+    const name=definitions.find(d=>d.key===key)?.displayName??key
+    return definitions.filter(d=>d.displayName===name).length>1?name+' · '+key:name
+  }
   function chooseCategory(id:string) {
     if(category===id){category='';descendants=false;return}
     category=id
@@ -43,11 +47,10 @@
       </div>
     {/if}
     {#each tags as key}
-      {@const d=definitions.find(d=>d.key===key)}
       {@const a=art.get(key)}
-      <button class="selected-tag" aria-label={'Remove '+(d?.displayName??key)} onclick={()=>toggle(key)}>
+      <button class="selected-tag" aria-label={'Remove '+tagLabel(key)} onclick={()=>toggle(key)}>
         <Picture src={a?.native??image(a?.artwork)} fallback={{kind:'tag',id:key}}/>
-        <span>{d?.displayName??key}</span> ×
+        <span>{tagLabel(key)}</span> ×
       </button>
     {/each}
     {#if !category&&!tags.length}<p>No category or tags selected yet.</p>{/if}

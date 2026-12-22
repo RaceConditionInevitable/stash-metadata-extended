@@ -1,8 +1,26 @@
 # Implementation and verification history
 
-**Approved through M12.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
+**Approved through M12A.1.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
 
 Detailed historical verification is available in the milestone commits listed below, including `git show a9c70dc:docs/progress.md` for the detailed M11 history.
+
+## M12A.1 Shared foundations and collections · 22 December 2026
+
+**Approved for commit on 22 December 2026.** Implemented the first work package from the approved M12A handover and prototype against baseline `06e37fd`.
+
+- `ReferenceTree.svelte`, `CategoryPicker.svelte` and `taxonomyNavigation.ts` share visual/tree navigation, search, canonical selections, arbitrary-depth paths, secondary parents and deduplicated counts. Categories uses the shared tree with artwork and valid path breadcrumbs. All Tags retains its flat collection, dedicated details and adds an uncategorized filter. Existing Graphite controls and routes are preserved.
+- `songs/Library.svelte` restores search, page, list, size, archive filter, scroll and card focus when returning from song or recording details. `Card.svelte` exposes metadata as an accessible description.
+- `shared/editing.ts` defines the controlled slot editor and selected-file timeline interfaces for A.2. Keep independent typed participant arrays per role, domain validation, existing timing states and half-open intervals. Character timing derives from appearances.
+- A.2/A.4 language plan preserves legacy `{role}` and `{other:role}` expressions. Proposed namespaced tokens are `{smx:subject}`, `{smx:peers}`, `{smx:role:<slotId>}` and `{smx:tag}`. Validate role references and optional-peer fallbacks, preserve canonical fact IDs and projection, and prove strict-schema round trips and language-only revision compatibility before adding persisted fields.
+
+| Check | Result |
+|---|---|
+| `npm run check`, both TypeScript compilations, `npm test` | Passed, zero Svelte errors/warnings and 181 tests in 21 files. |
+| `smx-dev deploy`, `smx-dev test` | Build and 11 shell cases passed, including light/dark gallery, normal, disabled and authenticated configurations. |
+| `python -m m4_probe`, `python -m m10_probe`, `python -m m11_probe` | Passed applicable write, restart and restore stages. Verified taxonomy recovery, preserved native metadata, five-level secondary navigation to the same selected tag, and song detail return state. Same-name Pop IDs tested offline. |
+| Supplied reference capture and guarded local collection harness | 38 approved reference captures and 42 actual captures, including collections, selectors, inspectors and playback. Search, filters, keyboard focus and list restoration passed with no horizontal overflow or page errors at 1920×1080, 1440×900 and 375×900. |
+
+Evidence is in `.dev/run/m12a-reference/`, `.dev/run/m12a-actual/` and `.dev/run/m10-category-picker-*.png`. Linux x64, pinned Stash v0.32.1 and local Chromium. The sandboxed reference launch, initial type/markup checks and tree collapse regression were corrected and rerun successfully. Existing Rollup warnings remain. The owned development server is stopped. Physical touch, screen-reader and large-library integration review remain for A.6. Next gate is A.2, subject to approval.
 
 ## M12 Dashboard and tagging queue · 21 December 2026
 

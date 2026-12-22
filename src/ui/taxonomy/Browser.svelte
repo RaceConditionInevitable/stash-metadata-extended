@@ -13,6 +13,8 @@
   import Workspace from '../shared/Workspace.svelte'
   import Breadcrumbs from '../shared/Breadcrumbs.svelte'
   import Notice from '../shared/Notice.svelte'
+  import ReferenceTree from '../shared/ReferenceTree.svelte'
+  import {categoryChildren,categoryPath} from '../shared/taxonomyNavigation'
 
   let {data,index,route,instance,review,shown}:{
     data:Snapshot,index:ReturnType<typeof indexLibrary>,route:string,instance:string,
@@ -40,6 +42,10 @@
   }
   let views=$state<Record<string,ReturnType<typeof defaults>>>({})
   let current=$derived(views[route])
+  let treeMode=$state(false)
+  let trails=$state<Record<string,string[]>>({})
+  const trail=$derived(node?categoryPath(data.categories,node.id,trails[node.id]):[])
+  const navigationTags=$derived(data.tags.map(t=>({key:t.id,displayName:t.name,primaryCategoryId:t.extension?.primary??'uncategorized',secondaryCategoryIds:t.extension?.secondary??[]})))
   let sizes=$state({category:260,tag:170})
   let kind=$derived(folders?'category' as const:'tag' as const)
 
@@ -63,7 +69,7 @@
     const rows:Item[]=[]
     if(folders) {
       const categories=search && !node ? data.categories :
-        node?index.children.get(node.id)??[]:data.categories.filter(c=>!c.primary)
+        categoryChildren(data.categories,node?.id)
       for(const row of [...categories].sort((a,b)=>a.order-b.order || a.label.localeCompare(b.label) || a.id.localeCompare(b.id))) {
         const secondary=node && node.id!==row.primary
         rows.push({id:row.id,title:row.label,description:row.description,src:image(row.artwork),
@@ -75,10 +81,11 @@
         const ext=tag.extension
         if(bulk && ext?.primary) continue
         if(node && !index.members.get(node.id)?.has(tag.id)) continue
+        if(current.filter==='uncategorized' && ext?.primary) continue
         if(selected && !selected.has(tag.id)) continue
         const secondary=node && node.id!==ext?.primary
         rows.push({id:tag.id,title:tag.name,description:tag.description??'',src:nativeImage(tag)??image(ext?.artwork),
-          meta:(ext?.primary?index.byId.get(ext.primary)!.label:ext?'Unclassified':'Legacy')+
+          meta:(ext?.primary?index.byId.get(ext.primary)!.label:ext?'Uncategorized':'Uncategorized · Legacy')+
             (secondary?' · Secondary':ext?.secondary.length?' · +'+ext.secondary.length:'')+' · ID '+tag.id,
           href:withOrigin(view(tag.id),route)})
       }
@@ -92,6 +99,11 @@
   const visible=$derived(current?.paged?items.slice((page-1)*48,page*48):items)
   const inspected=$derived(items.find(row=>row.id===current?.selected)??visible[0])
   function remember(row:Item){
+    current.selected=row.id
+    if(folders) {
+      const next=index.byId.get(row.id)
+      trails[row.id]=next&&categoryChildren(data.categories,node?.id).some(c=>c.id===next.id)?[...trail.map(c=>c.id),row.id]:index.trail(row.id).map(c=>c.id)
+    }
     current.y=window.scrollY
     current.focus=row.href
   }
@@ -121,6 +133,7 @@
         <label>Category subtree
           <select bind:value={current.draft}>
             <option value="">All categories</option>
+            <option value="uncategorized">Uncategorized</option>
             {#each data.categories as c}
               <option value={c.id}>{index.trail(c.id).map(r=>r.label).join(' / ')} · {c.id.slice(0,8)}</option>
             {/each}
@@ -133,8 +146,7 @@
     {#snippet inspector()}
       {#if inspected}
         {@const row=inspected}
-        {#if folders && !row.src}<p>No image</p>
-        {:else}<Picture src={row.src} fallback={folders?undefined:{kind:'tag',id:row.id}}/>{/if}
+        <Picture src={row.src} fallback={{kind:'tag',id:folders?'category/'+row.id:row.id}}/>
         <h2>{row.title}</h2><p>{row.meta}</p><p>{row.description}</p>
         <a class="action" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
         <a class="action" href={row.href} onclick={()=>remember(row)}>Open details →</a>
@@ -158,7 +170,7 @@
           </div>
         </div>
         {#if node}
-          <Breadcrumbs ancestors={[{label:'Categories',href:categories},...index.trail(node.id).slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
+          <Breadcrumbs ancestors={[{label:'Categories',href:categories},...trail.slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
           <p>{node.description} · {index.members.get(node.id)?.size} distinct tags</p>
           {#if node.secondary.length}<p>Also under
             {#each node.secondary as id}<a href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
@@ -166,10 +178,14 @@
         {/if}
         <Toolbar label={title} bind:search={current.search} bind:sort={current.sort} bind:paged={current.paged}
           bind:list={current.list} bind:size={sizes[kind]} count={current.filter?1:0}
-          filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}/>
+          filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}>
+          {#snippet options()}
+            {#if tree}<button aria-pressed={!treeMode} onclick={()=>treeMode=false}>Visual</button><button aria-pressed={treeMode} onclick={()=>treeMode=true}>Tree</button>{/if}
+          {/snippet}
+        </Toolbar>
         {#if current.filter}
           <div class="bar">
-            <button onclick={()=>apply('')}>{index.byId.get(current.filter)?.label} ×</button>
+            <button onclick={()=>apply('')}>{index.byId.get(current.filter)?.label??'Uncategorized'} ×</button>
             <button onclick={()=>apply('')}>Clear all</button>
           </div>
         {/if}
@@ -191,14 +207,22 @@
             <button disabled={page===pages} onclick={()=>current.page=page+1}>Next</button>
           </div>
         {/if}
-        {#if items.length}
+        {#if tree}
+          <div hidden={!treeMode||!!current.search.trim()}>
+            <ReferenceTree collection kind="category" selected={categoryId??''} activePath={trail.map(c=>c.id)} categories={data.categories} definitions={navigationTags}
+              changePath={path=>{trails[path.at(-1)!]=path}} change={id=>{location.hash=category(id)}}/>
+          </div>
+        {/if}
+        {#if folders&&treeMode&&!current.search.trim()}
+          {#if !items.length}<Notice kind="empty" message="No categories here. Use Add category to add one."/>{/if}
+        {:else if items.length}
           <MediaGrid size={sizes[kind]} list={current.list}>
             {#each visible as row (row.id)}
-              {#snippet art()}<Picture src={row.src} fallback={folders?undefined:{kind:'tag',id:row.id}}/>{/snippet}
+              {#snippet art()}<Picture src={row.src} fallback={{kind:'tag',id:folders?'category/'+row.id:row.id}}/>{/snippet}
               <Card variant={kind} title={row.title} meta={row.meta} description={row.description}
                 href={row.href} open={()=>remember(row)} list={current.list} select={()=>select(row.id)}
                 selected={bulk?chosen.includes(row.id):current.selected===row.id}
-                art={row.src || !folders?art:undefined}/>
+                art={art}/>
             {/each}
           </MediaGrid>
         {:else}

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import {onMount} from 'svelte'
+  import {onMount,tick} from 'svelte'
+  import {z} from 'zod'
   import {exportSoundtrack,prepareSoundtrackImport} from '../../adapters/stash/soundtrackTransfer'
   import {songs,soundtrackScenes} from '../../adapters/stash/songs'
   import {type Registry,type Song,type Recording,registrySchema} from '../../core/model'
@@ -19,10 +20,14 @@
   let {hash,guard}:{hash:string,guard:(v:boolean)=>void}=$props()
   let catalog=$state<Registry>(), usage=$state<Awaited<ReturnType<typeof soundtrackScenes>>>()
   let draft=$state<Registry>(), review=$state(false), busy=$state(false), error=$state('')
-  const remembered=history.state?.songBrowser
+  const remembered=z.object({search:z.string(),page:z.int().positive(),list:z.boolean(),size:z.number().min(100).max(300),showArchived:z.boolean(),focus:z.string().optional(),y:z.number().optional()}).safeParse(history.state?.songBrowser).data
+  const depth=Number.isSafeInteger(history.state?.songDepth)&&history.state.songDepth>0?Number(history.state.songDepth):0
+  let focus=$state(remembered?.focus??'')
+  let scroll=$state(remembered?.y??0)
+  let grid=$state<HTMLDivElement>()
   let search=$state(remembered?.search??''),page=$state<number>(remembered?.page??1),list=$state<boolean>(remembered?.list??false),size=$state<number>(remembered?.size??180)
   let showArchived=$state<boolean>(remembered?.showArchived??false)
-  $effect(()=>{if(hash==='#songs')history.replaceState({...history.state,songBrowser:{search,page,list,size,showArchived}},'')})
+  $effect(()=>{if(hash==='#songs')history.replaceState({...history.state,songBrowser:{search,page,list,size,showArchived,focus,y:scroll}},'')})
   let uploads=$state<Upload[]>([])
   let definitions=$state<Awaited<ReturnType<typeof ruleLibrary>>['definitions']>([])
   const parts=$derived(hash.split('/'))
@@ -37,7 +42,32 @@
     catch(e){error=(e as Error).message}
     finally{busy=false}
   }
-  onMount(()=>{void load();return ()=>{controller.abort();guard(false)}})
+  onMount(()=>{
+    void load().then(async()=>{
+      if(hash!=='#songs'||!remembered||controller.signal.aborted)return
+      await tick()
+      const target=Array.from(grid?.querySelectorAll<HTMLAnchorElement>('article a')??[]).find(a=>a.hash===focus)
+      target?.focus({preventScroll:true})
+      window.scrollTo(0,scroll)
+    })
+    return ()=>{controller.abort();guard(false)}
+  })
+  function visit(event:MouseEvent,target:string){
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return
+    event.preventDefault()
+    if(hash==='#songs') {
+      focus=target;scroll=window.scrollY
+      history.replaceState({...history.state,songBrowser:{search,page,list,size,showArchived,focus,y:scroll}},'')
+    }
+    history.pushState({songDepth:hash==='#songs'?1:depth?depth+1:0},'',target)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+  function returnToSongs(event:MouseEvent){
+    if(depth&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.button===0){
+      event.preventDefault()
+      history.go(-depth)
+    }
+  }
   async function download(){
     if(!catalog) return
     busy=true;error=''
@@ -156,7 +186,7 @@
   </details>
 {/snippet}
 <section>
-  <div class="header"><h1>{unknown?'Unidentified Songs':song?.title??'Songs'}</h1><div class="actions"><a href="#songs">Songs</a><a href="#unknown-songs">Unidentified Songs</a>{#if catalog&&!draft&&!unknown}<button disabled={busy} onclick={download}>Export catalog</button><button disabled={busy} onclick={()=>archiveInput?.click()}>Import catalog</button><input hidden aria-label="Import catalog" bind:this={archiveInput} type="file" accept=".json,application/json" disabled={busy} onchange={e=>{const f=e.currentTarget.files?.[0];if(f)void readArchive(f);e.currentTarget.value=''}}/><button data-primary onclick={()=>start()}>Add song</button>{/if}</div></div>
+  <div class="header"><h1>{unknown?'Unidentified Songs':song?.title??'Songs'}</h1><div class="actions"><a href="#songs" onclick={returnToSongs}>Songs</a><a href="#unknown-songs">Unidentified Songs</a>{#if catalog&&!draft&&!unknown}<button disabled={busy} onclick={download}>Export catalog</button><button disabled={busy} onclick={()=>archiveInput?.click()}>Import catalog</button><input hidden aria-label="Import catalog" bind:this={archiveInput} type="file" accept=".json,application/json" disabled={busy} onchange={e=>{const f=e.currentTarget.files?.[0];if(f)void readArchive(f);e.currentTarget.value=''}}/><button data-primary onclick={()=>start()}>Add song</button>{/if}</div></div>
   {#if error}<Notice kind="error" message={error} retry={draft?undefined:load}/>{/if}
   {#if busy}<Notice kind="loading" message="Loading soundtrack catalog…"/>{/if}
   {#if draft&&importing}
@@ -215,7 +245,7 @@
     {#if recording}<p>{recording.artists?.join(', ')??''} {recording.release??''} {recording.isrc??''}</p>
       {#each recording.tags??[] as tag}<TagChip label={definitions.find(d=>d.key===tag)?.displayName??tag}/>{/each}
     {/if}
-    {#each catalog?.recordings.filter(r=>r.songId===song.id)??[] as r}<article><a href={'#songs/'+song.id+'/recordings/'+r.id}>{r.version}</a> <small>{r.archived?'Archived · ':''} {r.bpm?r.bpm+' BPM':''} {r.key??''}</small></article>{/each}
+    {#each catalog?.recordings.filter(r=>r.songId===song.id)??[] as r}<article><a href={'#songs/'+song.id+'/recordings/'+r.id} onclick={e=>visit(e,'#songs/'+song.id+'/recordings/'+r.id)}>{r.version}</a> <small>{r.archived?'Archived · ':''} {r.bpm?r.bpm+' BPM':''} {r.key??''}</small></article>{/each}
     <h2>Linked scenes</h2>
     {#each usage?.rows.filter(v=>v.doc.songUsages.some(u=>catalog?.recordings.some(r=>r.id===u.recordingId&&r.songId===song.id&&(!recording||r.id===recording.id))))??[] as {row,doc}}
       <article><Card variant="scene" list title={title(row)} meta={doc.songUsages.filter(u=>catalog?.recordings.some(r=>r.id===u.recordingId&&r.songId===song.id&&(!recording||r.id===recording.id))).length+' usages'} href={'#scenes/'+row.id+'/soundtrack'} image={media(row.id,'screenshot',row.paths.screenshot)}>
@@ -225,13 +255,13 @@
   {:else if catalog}
     <p>{filtered.length} {filtered.length===1?'song':'songs'}</p>
     <div class="actions"><input type="search" aria-label="Search songs" placeholder="Search songs…" bind:value={search} oninput={()=>page=1}/><label><input type="checkbox" bind:checked={showArchived} onchange={()=>page=1}/> Archived</label><button aria-pressed={!list} onclick={()=>list=false}>Grid</button><button aria-pressed={list} onclick={()=>list=true}>List</button><label>Size <input type="range" min="100" max="300" step="10" bind:value={size}/></label></div>
-    <MediaGrid {size} {list}>
+    <div bind:this={grid}><MediaGrid {size} {list}>
       {#each filtered.slice((page-1)*60,page*60) as s (s.id)}
-        <Card variant="song" title={s.title} meta={(s.archived?'Archived · ':'')+s.artists.join(', ')+' · '+catalog.recordings.filter(r=>r.songId===s.id).length+' recordings'} href={'#songs/'+s.id} {list}>
+        <Card variant="song" title={s.title} meta={(s.archived?'Archived · ':'')+s.artists.join(', ')+' · '+catalog.recordings.filter(r=>r.songId===s.id).length+' recordings'} href={'#songs/'+s.id} open={e=>visit(e,'#songs/'+s.id)} {list}>
           {#snippet art()}<Picture src={s.artwork??undefined} fallback={{kind:'tag',id:s.id}}/>{/snippet}
         </Card>
       {:else}<p>No songs found.</p>{/each}
-    </MediaGrid>
+    </MediaGrid></div>
     <div class="actions pagination"><button disabled={page<=1} onclick={()=>page--}>Previous</button><span>Page {page}</span><button disabled={page*60>=filtered.length} onclick={()=>page++}>Next</button></div>
   {/if}
   {#if usage?.incomplete}<Notice kind="partial" message={usage.incomplete+' unsupported scene documents'}/>{/if}

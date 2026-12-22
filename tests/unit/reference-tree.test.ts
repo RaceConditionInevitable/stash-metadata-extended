@@ -37,3 +37,32 @@ test('shared tree preserves incompatible folders, secondary memberships and opti
   await fireEvent.click(leaf)
   expect(change).toHaveBeenCalledWith('leaf')
 })
+
+test('visual and tree navigation share canonical selections across five levels and secondary parents',async()=>{
+  const category=(id:string,primary:string|null,kind:Category['kind'],secondary:string[]=[]):Category=>
+    ({id,label:id,primary,secondary,kind,order:0,description:'',artwork:null})
+  const categories=[category('Root',null,'branch'),category('Other',null,'branch'),
+    category('Level 2','Root','branch'),category('Level 3','Level 2','branch'),
+    category('Level 4','Level 3','branch'),category('Leaf','Level 4','leaf',['Other'])]
+  const original=sample().context.definitions.definitions[0]
+  const definitions=['pop-1','pop-2'].map(key=>({...original,key,displayName:'Pop',primaryCategoryId:'Leaf',secondaryCategoryIds:[]}))
+  const props={kind:'question' as const,selected:'',change:vi.fn(),categories,definitions,changeTag:vi.fn(),selectedTags:[] as string[]}
+  const ui=render(ReferenceTree,props)
+  await fireEvent.click(ui.getByRole('button',{name:'Visual'}))
+  for(const name of ['Root','Level 2','Level 3','Level 4','Leaf']) {
+    await fireEvent.click(ui.getByRole('button',{name:'Open category '+name}))
+  }
+  await fireEvent.click(ui.getByRole('button',{name:'Select tag Pop pop-1'}))
+  expect(props.changeTag).toHaveBeenCalledWith('pop-1')
+  await ui.rerender({...props,selectedTags:['pop-1']})
+  expect(ui.getByRole('button',{name:'Select tag Pop pop-1'}).getAttribute('aria-pressed')).toBe('true')
+  expect(ui.getByRole('button',{name:'Select tag Pop pop-2'}).getAttribute('aria-pressed')).toBe('false')
+  await fireEvent.click(ui.getByRole('button',{name:'Tree'}))
+  await fireEvent.click(ui.getByRole('button',{name:'Expand Other'}))
+  const leafButtons=ui.getAllByRole('button',{name:'Expand Leaf'})
+  await fireEvent.click(leafButtons[0])
+  expect(ui.getAllByRole('button',{name:'Select tag Pop pop-1'}).every(b=>b.getAttribute('aria-pressed')==='true')).toBe(true)
+  await fireEvent.input(ui.getByRole('searchbox',{name:'Find tags or categories'}),{target:{value:'Pop'}})
+  expect(ui.getAllByRole('button',{name:'Select tag Pop pop-1'})).toHaveLength(1)
+  expect(ui.getAllByRole('button',{name:'Select tag Pop pop-2'})).toHaveLength(1)
+})
