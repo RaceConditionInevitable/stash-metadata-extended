@@ -1,8 +1,8 @@
 # Roadmap — gated milestones
 
-Each milestone delivers a tested feature and ends with review. Lettered milestones are required. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
+Each milestone delivers a tested feature and ends with review. Lettered milestones are required unless explicitly marked as deferred or optional. M12A has separate review gates for each work package. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M12
+## Completed and approved through M12A.1
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -23,19 +23,41 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | [M10 Rule and profile editors](docs/ui.md#m10-rule-and-profile-editors) | Ground and profile-specific rules, unconditional or conditional actions, category constraints, shared artwork tree, ordered questions and diagnostic previews | Round-trip valid configurations and profile memberships. Block invalid references, derivation cycles and hard limit violations. Verify compatible tree selection and preserved draft answers. |
 | [M11 Soundtrack](docs/ui.md#m11-soundtrack) | Song browser and detail, recording management, usage editor and unidentified-song gallery | Verify overlapping and repeated usages, identification without tag loss, catalog reuse, scene and search integration, export and durable restore. |
 | [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |
+| M12A.1 Shared foundations and collections | Shared visual/tree taxonomy, canonical selections, flat All Tags and category navigation, collection return state, slot and timeline interfaces | Verified keyboard/navigation/search/filter restoration, five-level secondary paths, same-name canonical IDs, browse/inspect/play and responsive screenshots. Accepted 22 December 2026. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
-## Remaining milestones in dependency order
+## Remaining M12A work packages in dependency order
+
+The approved M12A design and handover are in `.dev/smx-m12a-codex-handover/` (`SMX-M12A-DESIGN-SPEC.md`, `CODEX-M12A-HANDOVER.md`). Each work package ends with its own acceptance gate, including actual plugin screenshots at both desktop sizes and a narrow viewport. Advance only after user approval. Preserve existing routes, IDs, persistence, synchronization and rule semantics throughout.
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| [M12A Settings and complete UI review](docs/ui.md#m12a-settings-and-complete-ui-review) | SMX preferences and full daily-workflow review across all delivered views | Verify settings durability, integration, design consistency, usability, responsiveness, accessibility and measured performance. Resolve blocking defects before migration. |
+| M12A.2 Tagging workspace and assignments | Shared guided/free-form draft, resizable player/task split, character-centric sequence constrained by dependencies, roster and appearance cards, shared timeline, queue header, reusable per-slot participant editor, compatible description/perspective renderer | Both modes, stable local unknown IDs, appearance selection, unknown/whole-file/disjoint/overlapping timing, deep taxonomy selection, 1×N, N×1, N×M and 3+ independently bounded roles. Verify validation, one fact with derived perspectives, safe projection, cancel/retry and save/advance only on verified success. |
+| M12A.3 Filtering and match explanation | Native quick filters, expandable contextual search, explicit Apply and draft/applied state, quantified conditions, actual evaluator trace and matching subject evidence | Verify same appearance versus same character, reviewed absence versus no record, scope and quantifier semantics, exact match explanations, panel/list restoration and saved filter persistence. |
+| M12A.4 Administration and per-tag editing | Separate Profiles, Questions and Rules collections, independent reusable questions, shared taxonomy sources, structured IF–THEN authoring with real diagnostics, individual tag signature and default/per-role language editors | Verify unused and duplicate questions, attach/detach/reorder by stable ID, shared dependencies, real diagnostics, mixed role cardinalities and participant perspectives, malformed token validation, compatible serialization and import/export, reviewed changes and preserved native projection. |
+| M12A.5 Songs, dashboard, queue and preferences | Song-centered detail and recording-scoped scene links, local song usage distinction, actionable dashboard, persistent queue navigation, scoped batch recovery and verified server-backed preferences | Verify song/recording selection and local identity, resume and save-next, batch retry, preference scope/defaults/cancel/save/reset and durability after reload/restart without changing native settings. Review both themes and cross-view behavior. |
+| [M12A.6 Complete integrated acceptance](docs/ui.md#m12a-settings-and-complete-ui-review) | Full daily-workflow review, settings verification, regression and accessibility checks, desktop/narrow responsive layouts and measured performance | Complete [M12A acceptance journeys](docs/acceptance.md#m12a-complete-ui-review) and prior package gates with real guarded Stash, screenshots at 1920×1080, 1440×900 and narrow widths, Classic Stash exit, explicit review/persistence, and preservation of unrelated native metadata/configuration. Resolve blocking defects before acceptance. |
+
+## Subsequent planned milestones
+
+These milestones follow M12A.6 acceptance. Revisit their sequencing after the integrated UI review. Analyzer integration is an optional stretch milestone beyond the MVP.
+
+| Milestone | Deliverable | Acceptance gate |
+|---|---|---|
+| M12B Incremental re-review | Per-question and applicable entity/context coverage and versioning, newly eligible or uncovered items, targeted review queue and neutral review status | Verify that changes to questions, rules and eligible tags identify only newly uncovered work. Preserve confirmed answers and reviewed exclusions. Exercise targeted re-review, durable coverage, version compatibility and explicit migration if needed. No intrusive warnings. |
 | [M13 Migration](docs/ui.md#m13-migration) | Power Tagger and Tag Categories importer with mapping review, backups, dry run and rollback | Report unsupported rules. Preserve native IDs and tags. Verify idempotence, conflict-aware rollback and explicit batch approval. |
-| [M14 Analyzer adapter](docs/ui.md#m14-analyzer-adapter) | Optional local proposal import, review and feedback export | Validate version and identity. Apply accepted suggestions only. Verify independent operation without Analyzer or remote inference. |
+| [M14 Analyzer adapter](docs/ui.md#m14-analyzer-adapter) (optional stretch) | Optional local proposal import, review and feedback export | Validate version and identity. Apply accepted suggestions only. Verify independent operation without Analyzer or remote inference. |
+
+## Deferred future work
+
+Define scope and sequencing in a separate review after M12A acceptance.
+
+- Independently scoped and quantified contextual search groups, extending the single-scope evaluator without weakening same-entity or reviewed-absence semantics.
+- Broader batch metadata operations, full theme editing, recognition integrations and advanced timeline/waveform features.
 
 ## Dependencies and review
 
-Each row depends on acceptance of the preceding milestone. M3 defines the shared save contract. M10 adds authoring to the M8 tagging workflow. M11 extends M2 soundtrack identities and M9 search. M12A reviews the complete daily workflow before migration and Analyzer integration.
+Milestones and M12A work packages depend on acceptance of their predecessors in the agreed dependency order. M3 defines the shared save contract. M10 adds authoring to the M8 tagging workflow. M11 extends M2 soundtrack identities and M9 search. M12A.6 completes the daily-workflow review before subsequent milestones. M12B addresses incremental re-review, and migration and optional Analyzer work retain their own acceptance gates.
 
 Each gate verifies [storage feasibility](docs/persistence.md) and [scope](docs/decisions.md). An unsupported capability blocks dependent work pending review. Evidence includes relevant unit and isolated integration tests, lint and type checks, reproducible builds, environment, commands, results, changed files, limitations and next steps. UI gates include browser review. Commits require diff review and authorization.
