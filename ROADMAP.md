@@ -2,7 +2,7 @@
 
 Each milestone delivers a tested feature and ends with review. Lettered milestones are required unless explicitly marked as deferred or optional. M12A has separate review gates for each work package. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M12A.1
+## Completed and approved through M12A.2
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -24,6 +24,7 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | [M11 Soundtrack](docs/ui.md#m11-soundtrack) | Song browser and detail, recording management, usage editor and unidentified-song gallery | Verify overlapping and repeated usages, identification without tag loss, catalog reuse, scene and search integration, export and durable restore. |
 | [M12 Dashboard and tagging queue](docs/ui.md#m12-dashboard-and-tagging-queue) | Functional dashboard, completeness, resumable tagging queue and staged batch edits | Verify applicable denominators, unknown versus unanswered, progress after save, no unintended writes and per-scene conflict recovery. |
 | M12A.1 Shared foundations and collections | Shared visual/tree taxonomy, canonical selections, flat All Tags and category navigation, collection return state, slot and timeline interfaces | Verified keyboard/navigation/search/filter restoration, five-level secondary paths, same-name canonical IDs, browse/inspect/play and responsive screenshots. Accepted 22 December 2026. |
+| M12A.2 Tagging workspace and assignments | Shared guided/free-form draft, resizable player split, visual roster, timeline, independently bounded assignment roles and soundtrack usage cards | Verified mixed cardinality, local identity, native projection, timing, shared draft and verified queue advancement. Accepted 23 December 2026. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
@@ -33,7 +34,6 @@ The approved M12A design and handover are in `.dev/smx-m12a-codex-handover/` (`S
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| M12A.2 Tagging workspace and assignments | Shared guided/free-form draft, resizable player/task split, character-centric sequence constrained by dependencies, roster and appearance cards, shared timeline, queue header, reusable per-slot participant editor, compatible description/perspective renderer | Both modes, stable local unknown IDs, appearance selection, unknown/whole-file/disjoint/overlapping timing, deep taxonomy selection, 1×N, N×1, N×M and 3+ independently bounded roles. Verify validation, one fact with derived perspectives, safe projection, cancel/retry and save/advance only on verified success. |
 | M12A.3 Filtering and match explanation | Native quick filters, expandable contextual search, explicit Apply and draft/applied state, quantified conditions, actual evaluator trace and matching subject evidence | Verify same appearance versus same character, reviewed absence versus no record, scope and quantifier semantics, exact match explanations, panel/list restoration and saved filter persistence. |
 | M12A.4 Administration and per-tag editing | Separate Profiles, Questions and Rules collections, independent reusable questions, shared taxonomy sources, structured IF–THEN authoring with real diagnostics, individual tag signature and default/per-role language editors | Verify unused and duplicate questions, attach/detach/reorder by stable ID, shared dependencies, real diagnostics, mixed role cardinalities and participant perspectives, malformed token validation, compatible serialization and import/export, reviewed changes and preserved native projection. |
 | M12A.5 Songs, dashboard, queue and preferences | Song-centered detail and recording-scoped scene links, local song usage distinction, actionable dashboard, persistent queue navigation, scoped batch recovery and verified server-backed preferences | Verify song/recording selection and local identity, resume and save-next, batch retry, preference scope/defaults/cancel/save/reset and durability after reload/restart without changing native settings. Review both themes and cross-view behavior. |
