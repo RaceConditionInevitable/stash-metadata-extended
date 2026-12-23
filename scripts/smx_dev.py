@@ -21,7 +21,7 @@ from uuid import uuid4
 import psutil
 import yaml
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 D = ROOT / ".dev"
 WINDOWS = sys.platform == "win32"
 EXE = D / "bin" / ("stash-win.exe" if WINDOWS else "stash-linux")

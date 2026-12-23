@@ -2,7 +2,7 @@
 
 ## Isolation and fixtures
 
-Use a trusted, exclusive checkout. The [CLI](../smx_dev.py) launches the official Stash v0.32.1 executable. uv manages Python 3.12 in `.venv` with `uv.lock`. Stash runs as a native process with access to local resources.
+Use a trusted, exclusive checkout. The [CLI](../scripts/smx_dev.py) launches the official Stash v0.32.1 executable. uv manages Python 3.12 in `.venv` with `uv.lock`. Stash runs as a native process with access to local resources.
 
 - Only `127.0.0.1:9998` is supported. Setup checks the pinned release digest, FFmpeg and ffprobe. Startup refuses an occupied port and verifies the listener, version and effective paths. The default instance has no login. Other accounts on the machine can reach it.
 - Binaries, config, plugins, media, database, blobs, cache, generated data, logs and backups stay under `.dev/`. The CLI checks canonical paths, links and ownership and rebuilds config from an allowlist. It ignores inherited Stash variables and `dev.example.toml`, preserving local secrets and SMX settings. Keep personal files, plugins and scrapers out. A loopback proxy blocks the observed automatic release check but cannot guarantee network isolation.
@@ -23,7 +23,7 @@ Try **Glasses** on an appearance, **Running** on a character in Detailed, or **M
 
 ## Linux x64
 
-Use a fresh Linux checkout on a trusted local filesystem with execution enabled. Keep the Windows and Linux environments separate. Install uv, Node.js 24 with npm, FFmpeg and ffprobe on PATH. The CLI uses Python 3.12 and verifies the official [Stash v0.32.1 Linux x64 binary](https://github.com/stashapp/stash/releases/download/v0.32.1/stash-linux) against the release SHA-256 pinned in `smx_dev.py`. Keep port 9998 free. Run from the repository root.
+Use a fresh Linux checkout on a trusted local filesystem with execution enabled. Keep the Windows and Linux environments separate. Install uv, Node.js 24 with npm, FFmpeg and ffprobe on PATH. The CLI uses Python 3.12 and verifies the official [Stash v0.32.1 Linux x64 binary](https://github.com/stashapp/stash/releases/download/v0.32.1/stash-linux) against the release SHA-256 pinned in `scripts/smx_dev.py`. Keep port 9998 free. Run from the repository root.
 
 ```bash
 uv --no-cache sync --locked
@@ -71,12 +71,11 @@ uv --no-cache run --locked smx-dev reset --confirm RESET-SMX --restore YOUR_SNAP
 
 After restore run start, seed and stop and compare the mapping hash. If a port, owner or PID check fails, leave other processes alone. Inspect only .dev/logs/start.log and .dev/run/process.json locally. Never bypass verification or reset an uncertain instance. A stale PID needs manual review. Windows termination can leave SQLite recovery files. Preserve all of them.
 
-For static checks run after setup with Stash stopped.
+Development Python files are in `scripts/`. The editable uv package retains the `smx-dev` entry point and existing `python -m m*_probe` commands. Run from the repository root. For static checks run after setup with Stash stopped.
 
 ```powershell
-uv --no-cache run --locked python scripts/validate_handover.py
-uv --no-cache run --locked ruff check --no-cache smx_dev.py test_smx_dev.py
-uv --no-cache run --locked mypy --cache-dir .dev/tmp/check smx_dev.py test_smx_dev.py
+uv --no-cache run --locked ruff check --no-cache scripts
+uv --no-cache run --locked mypy --cache-dir .dev/tmp/check -m smx_dev -m test_smx_dev
 ```
 
 ## Running M0B

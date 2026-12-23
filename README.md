@@ -70,7 +70,7 @@ Keep the Stash database, blobs and SMX registry together when backing up. On Win
 
 ## Development and testing
 
-The UI uses Svelte 5, strict TypeScript and Vite. The [domain logic](src/core/) runs independently of the UI. [Stash adapters](src/adapters/stash/) handle API access.
+The development CLI, Python probes and Python unit tests live in [scripts/](scripts/). Run their commands from the repository root as shown below. The UI uses Svelte 5, strict TypeScript and Vite. The [domain logic](src/core/) runs independently of the UI. [Stash adapters](src/adapters/stash/) handle API access.
 
 After the first local deployment, stop the development server and run the checks from the repository root.
 

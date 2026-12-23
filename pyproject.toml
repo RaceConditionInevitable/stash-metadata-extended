@@ -12,7 +12,22 @@ requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["smx_dev"]
+package-dir = {"" = "scripts"}
+py-modules = [
+    "m10_probe",
+    "m11_probe",
+    "m12_probe",
+    "m1_probe",
+    "m3_probe",
+    "m4_probe",
+    "m4a_probe",
+    "m5_probe",
+    "m5a_probe",
+    "m6_probe",
+    "m8_probe",
+    "m9_probe",
+    "smx_dev",
+]
 
 [dependency-groups]
 dev = [
@@ -24,6 +39,7 @@ dev = [
 
 [tool.mypy]
 check_untyped_defs = true
+mypy_path = "$MYPY_CONFIG_FILE_DIR/scripts"
 
 [[tool.mypy.overrides]]
 module = "psutil"

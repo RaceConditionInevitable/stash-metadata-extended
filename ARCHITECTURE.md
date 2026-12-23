@@ -21,7 +21,7 @@ flowchart TD
 | [src/ui](src/ui/) | Svelte 5 views and [Graphite components](docs/design-system.md). Guided and free-form modes share a staged draft, validation, review and explicit save. |
 | [src/core](src/core/) | Pure TypeScript models, typed entity references, Zod validation, rule diagnostics, change plans and projections. Independent of Svelte, the DOM and storage providers. |
 | [src/adapters/stash](src/adapters/stash/) | Same-origin authentication, generated GraphQL types, pinned schema checks, bounded pagination, missing IDs, HTTP and GraphQL errors, validated snapshots and verified writes. |
-| [smx_dev.py](smx_dev.py) and [tests](tests/) | Guarded local CLI, offline tests and disposable browser probes. The npm and uv lockfiles pin dependencies. Builds and test data stay in `.dev/`. |
+| [smx_dev.py](scripts/smx_dev.py) and [tests](tests/) | Guarded local CLI, offline tests and disposable browser probes. The npm and uv lockfiles pin dependencies. Builds and test data stay in `.dev/`. |
 | [catalog](catalog/) and [fixtures](fixtures/) | Original assets and seed definitions, plus synthetic examples for validation. |
 
 ## Storage authorities
