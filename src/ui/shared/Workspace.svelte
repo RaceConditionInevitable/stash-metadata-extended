@@ -1,12 +1,12 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte'
   type Panel = 'Filters'|'Inspector'
-  let {children,filters,inspector,visible=true}: {children:Snippet,filters:Snippet,inspector:Snippet,visible?:boolean} = $props()
+  let {children,filters,inspector,visible=true,expanded=false}: {children:Snippet,filters:Snippet,inspector:Snippet,visible?:boolean,expanded?:boolean} = $props()
   let width = $state(0)
   let panel = $state<Panel>()
   $effect(()=>{if(!visible) panel=undefined})
   let preferOverlay = $state(false)
-  const canDock = $derived(width >= 1480)
+  const canDock = $derived(width >= (panel==='Filters'&&expanded?1100:1480))
   const overlay = $derived(!canDock || preferOverlay)
   let opener:HTMLElement|null = null
   let aside = $state<HTMLElement>()
@@ -38,7 +38,7 @@
 </script>
 
 <svelte:window onkeydown={keyboard}/>
-<div bind:clientWidth={width} class:docked={panel && !overlay}>
+<div bind:clientWidth={width} class:docked={panel && !overlay} class:expanded={panel==='Filters'&&expanded}>
   <div inert={!!panel && overlay}>{@render children()}</div>
   {#if panel}
     {#if overlay}<button class="scrim" tabindex="-1" aria-label="Dismiss workspace" onclick={close}></button>{/if}
@@ -57,8 +57,9 @@
 </div>
 
 <style>
-  .docked { padding-right:var(--context) }
-  aside { position:fixed; inset:var(--bar) 0 0 auto; width:min(100%,var(--context)); z-index:4;
+  .docked { padding-right:var(--workspace-width,var(--context)) }
+  .expanded {--workspace-width:580px}
+  aside { position:fixed; inset:var(--bar) 0 0 auto; width:min(100%,var(--workspace-width,var(--context))); z-index:4;
     background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; overscroll-behavior:contain;
     font-size:13px; padding:12px; outline-offset:-2px }
   header { display:flex; gap:8px; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line) }

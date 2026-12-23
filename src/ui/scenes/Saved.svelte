@@ -1,12 +1,12 @@
 <script lang="ts">
   import {savedSearches,type Saved,type Query} from '../../adapters/stash/search'
   import Review from '../shared/Review.svelte'
-  import {describeCondition} from '../../core/search'
+  import {describeScope,describeCondition} from '../../core/search'
   import Field from '../shared/Field.svelte'
   import Notice from '../shared/Notice.svelte'
   import Confirm from '../shared/Confirm.svelte'
 
-  let {query}:{query?:Query}=$props()
+  let {query,onLoad}:{query?:Query,onLoad?:(query:Query)=>void}=$props()
   let registry=$state<Saved>(),name=$state(''),selected=$state(''),error=$state(''),busy=$state(false)
   let retry=$state(0),success=$state(''),confirm:Confirm
   let current=$derived(registry?.items.find(i=>i.id===selected))
@@ -22,8 +22,8 @@
   })
   function summary(q:Query) {
     const group=q.advanced
-    return [q.search,q.sort,...q.tags.map(t=>'Native tag #'+t.id),...q.performers.map(p=>'Performer #'+p.id),
-      group.terms.length?[group.quantifier,group.scope,group.terms.map(t=>describeCondition(t)).join(' '+group.op+' ')].join(' '):'']
+    return [q.search,q.sort,...q.tags.map(t=>'Native tag · '+t.name),...q.performers.map(p=>'Performer · '+p.name),
+      group.terms.length?[describeScope(group),group.terms.map(t=>describeCondition(t)).join(' '+group.op+' ')].join(' '):'']
       .filter(Boolean).join(' · ')
   }
   function review(next:string) {
@@ -57,7 +57,8 @@
   }
 </script>
 <section>
-  {#if !query}<h1>Saved Filters</h1><a href="#scenes">Browse scenes</a>{/if}
+  {#if onLoad}<h2>Load Search</h2><p>Choose a saved search to replace the current search and filter draft.</p>
+  {:else if !query}<h1>Saved Filters</h1><a href="#scenes">Browse scenes</a>{/if}
   {#if error}<Notice kind="error" message={error} retry={()=>{registry=undefined;selected='';retry++}}/>
   {:else if !registry}<Notice kind="loading" message="Reading saved searches…"/>
   {:else}
@@ -74,6 +75,8 @@
           <small>{summary(item.query)}</small><br/>
           {#if query}
             <button onclick={()=>{selected=item.id;review('Update')}}>Update</button>
+          {:else if onLoad}
+            <button onclick={()=>onLoad?.(item.query)} aria-label={'Load '+item.name}>Load</button>
           {:else}
             <button onclick={()=>apply(item.query)}>Apply</button>
             <button onclick={()=>{selected=item.id;name=item.name}}>Edit name</button>

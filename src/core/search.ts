@@ -1,3 +1,4 @@
+import {normalizeGender} from './gender'
 import {z} from 'zod'
 import type {EntityRef,Scene,Registry} from './model'
 import {relationshipKeys} from './facts'
@@ -29,8 +30,10 @@ export const expression=z.strictObject({
 })
 export type Expression=z.infer<typeof expression>
 export type Condition=z.infer<typeof condition>
-export const blank=():Expression=>({scope:'appearance',quantifier:'some',op:'and',terms:[]})
-type Truth=boolean|'unknown'
+export const blank=():Expression=>({scope:'scene',quantifier:'some',op:'and',terms:[]})
+export type Truth=boolean|'unknown'
+export type SearchEvidence={subject:EntityRef;label:string;reason:string}
+export type SearchTrace={result:Truth;contexts:{subject:EntityRef;label:string;result:Truth;conditions:{result:Truth;evidence:SearchEvidence[]}[]}[]}
 function combine(values:Truth[],all:boolean):Truth {
   if(values.includes(!all)) return !all
   return values.includes('unknown')?'unknown':all
@@ -65,6 +68,12 @@ export function describeCondition(term:Condition,index?:Index) {
   }
 }
 
+export function describeScope(query:Expression) {
+  const quantifier={some:'At least one',every:'Every',none:'None'}[query.quantifier]
+  const scope={appearance:'Same appearance',character:'Same character',scene:'Whole scene',song_usage:'Same song usage'}[query.scope]
+  return [quantifier,scope,query.op==='and'?'All conditions':'Any condition'].join(' · ')
+}
+
 export function missingReference(index:Index,term:Condition) {
   if(term.kind==='song') return !index.soundtrack?.songs.some(s=>s.id===term.value)
   if(term.kind==='recording') return !index.soundtrack?.recordings.some(r=>r.id===term.value)
@@ -78,7 +87,7 @@ export function missingReference(index:Index,term:Condition) {
 
 // The scene scope aggregates independent witnesses. Other scopes bind one local
 // identity for the whole Boolean group. Never join through a shared performer.
-export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
+export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:SearchTrace):Truth {
   const key=relationshipKeys(doc)
   const tagId=new Map<string,string>()
   for(const [id,t] of index.tags) if(t.extension) tagId.set(key(id,t.extension.catalogKey),id)
@@ -90,7 +99,10 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
     query.scope==='song_usage'?doc.songUsages.map(u=>({type:'song_usage',id:u.id})):
     doc.characters.map(c=>({type:'character',id:c.id}))
   const noSoundtrack=doc.reviewStates.some(r=>r.questionId==='soundtrack'&&r.entity.type==='scene'&&r.status==='answered'&&r.explicitNone)
-  if(!contexts.length) return query.scope==='song_usage'&&!noSoundtrack?'unknown':false
+  if(!contexts.length) {const result=query.scope==='song_usage'&&!noSoundtrack?'unknown':false;if(trace)trace.result=result;return result}
+  const label=(r:EntityRef)=>r.type==='scene'?'Scene':r.type==='appearance'?(doc.characters.find(c=>c.id===owner(r))?.label??'Character')+' / '+(doc.appearances.find(a=>a.id===r.id)?.label??'Appearance'):r.type==='character'?doc.characters.find(c=>c.id===r.id)?.label??'Character':r.type==='song_usage'?doc.songUsages.find(u=>u.id===r.id)?.label??'Song usage':r.type==='song'?index.soundtrack?.songs.find(s=>s.id===r.id)?.title??'Song':r.type==='recording'?index.soundtrack?.recordings.find(r0=>r0.id===r.id)?.version??'Recording':r.type==='performer'?doc.characters.find(c=>c.performerId===r.id)?.label??'Linked performer '+r.id:r.type+' '+r.id
+  let evidence:SearchEvidence[]|undefined
+  function record(subject:EntityRef,reason:string){evidence?.push({subject,label:label(subject),reason})}
   function test(ctx:EntityRef,t:Condition):Truth {
     const scene=ctx.type==='scene'
     const accepts=(r:EntityRef)=>scene || (ctx.type==='song_usage'?r.type==='song_usage'&&r.id===ctx.id:
@@ -98,13 +110,15 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
     if(t.kind==='no-soundtrack') {
       if(!scene) return false
       if(doc.songUsages.length) return false
-      return doc.reviewStates.some(r=>r.questionId==='soundtrack'&&r.entity.type==='scene'&&r.status==='answered'&&r.explicitNone)?true:'unknown'
+      if(noSoundtrack){record(ctx,'Explicitly reviewed no soundtrack');return true}
+      return 'unknown'
     }
     if(t.kind==='song'||t.kind==='recording'||t.kind==='song-tag'||t.kind==='recording-tag'||t.kind==='unknown-song'||t.kind==='usage-time') {
       if(!scene&&ctx.type!=='song_usage') return false
       const usages=doc.songUsages.filter(u=>scene||u.id===ctx.id)
       if(!usages.length) return noSoundtrack?false:'unknown'
       return combine(usages.map(u=>{
+        const result=(()=>{
         if(t.kind==='unknown-song') return u.identityStatus==='unknown'
         if(t.kind==='usage-time') return doc.durationSeconds&&t.during.start>=doc.durationSeconds?false:overlap(u,{intervals:[t.during]})
         if(!u.recordingId) return 'unknown'
@@ -114,12 +128,14 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
         if(t.kind==='song') return recording.songId===t.value
         const global=t.kind==='recording-tag'?recording:index.soundtrack?.songs.find(s=>s.id===recording.songId)
         return global?.tags?.includes('native:'+t.value)?true:'unknown'
+        })()
+        if(evidence&&result===true)record({type:'song_usage',id:u.id},describeCondition(t,index))
+        return result
       }),false)
     }
     if(t.kind==='unknown'||t.kind==='gender'||t.kind==='performer') {
-      return combine(doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>
-        t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:
-        c.gender?c.gender.toLowerCase()===t.value.toLowerCase():'unknown'),false)
+      return combine(doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>{const result=t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:
+        c.gender?(normalizeGender(c.gender)&&normalizeGender(t.value)?normalizeGender(c.gender)===normalizeGender(t.value):c.gender.toLowerCase()===t.value.toLowerCase()):'unknown';if(evidence&&result===true)record({type:'character',id:c.id},describeCondition(t,index));return result}),false)
     }
     const matches=combine(facts.map((f):Truth=>{
       const id=tagId.get(f.tagKey)
@@ -131,18 +147,33 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index):Truth {
         if(t.minimum && new Set(refs.map(owner).filter(Boolean)).size<t.minimum) return false
         if(t.during) {
           if(doc.durationSeconds && t.during.start>=doc.durationSeconds) return false
-          return overlap(f,{intervals:[t.during]})
+          const timed=overlap(f,{intervals:[t.during]})
+          if(timed!==true)return timed
         }
+      }
+      if(evidence)for(const [role,members] of Object.entries(f.slots)) {
+        if(t.kind==='tag'&&t.role&&role!==t.role)continue
+        for(const ref of members.filter(accepts))record(ref,(index.tags.get(id)?.name??describeCondition(t,index))+' · '+role)
       }
       return true
     }),false)
-    if(t.kind==='missing') return matches==='unknown'?'unknown':!matches
+    if(t.kind==='missing'){if(matches===false)record(ctx,'No matching confirmed assignment recorded');return matches==='unknown'?'unknown':!matches}
     if(t.kind!=='without') return matches
     if(matches!==false) return matches===true?false:'unknown'
-    return doc.reviewStates.some(r=>r.status==='answered' && r.entity.type===ctx.type &&
-      r.entity.id===ctx.id && r.excludedTagKeys.some(k=>tagId.get(k)===t.value))?true:'unknown'
+    const excluded=doc.reviewStates.some(r=>r.status==='answered' && r.entity.type===ctx.type &&
+      r.entity.id===ctx.id && r.excludedTagKeys.some(k=>tagId.get(k)===t.value))
+    if(excluded)record(ctx,'Explicit reviewed exclusion')
+    return excluded?true:'unknown'
   }
-  const results=contexts.map(ctx=>combine(query.terms.map(t=>test(ctx,t)),query.op==='and'))
+  const results=contexts.map(ctx=>{
+    if(!trace)return combine(query.terms.map(t=>test(ctx,t)),query.op==='and')
+    const conditions=query.terms.map(t=>{evidence=trace?[]:undefined;const result=test(ctx,t);return {result,evidence:evidence??[]}})
+    const result=combine(conditions.map(c=>c.result),query.op==='and')
+    trace?.contexts.push({subject:ctx,label:label(ctx),result,conditions})
+    return result
+  })
   const result=combine(results,query.quantifier==='every')
-  return query.quantifier==='none' && result!=='unknown'?!result:result
+  const final=query.quantifier==='none' && result!=='unknown'?!result:result
+  if(trace)trace.result=final
+  return final
 }

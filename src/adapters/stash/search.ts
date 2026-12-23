@@ -1,6 +1,6 @@
 import {songs} from './songs'
 import {z} from 'zod'
-import {expression,evaluateSearch,missingReference,searchIndex,type Expression} from '../../core/search'
+import {expression,evaluateSearch,missingReference,searchIndex,type Expression,type SearchTrace} from '../../core/search'
 import {validateDomain} from '../../core/validate'
 import {relationshipKeys} from '../../core/facts'
 import {adapter,type Scene} from './probe'
@@ -49,6 +49,7 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
   for(const id of performers) if(!(await api('ScenePerformer',{id})).findPerformer) throw new MissingFilter()
   if(!query.terms.length) return (await api('ScenePage',pageVariables(criteria))).findScenes
   const scenes:Scene[]=[]
+  const explanations:Record<string,SearchTrace>={}
   let count=0, incomplete=0,loaded=0,total:number|undefined
   const offset=(criteria.page-1)*criteria.limit
   const definitions=tags.flatMap(t=>t.extension?[{id:t.id,name:t.name,ext:t.extension}]:[])
@@ -60,6 +61,7 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
     if(new Set(batch.scenes.map(r=>r.id)).size!==batch.scenes.length) throw Error('Repeated scene')
     for(const row of batch.scenes) {
       let match:boolean|'unknown'='unknown'
+      let trace:SearchTrace|undefined
       try {
         const doc=sceneDocument(row)
         if(doc && registry.instanceId && doc.instanceId===registry.instanceId) {
@@ -75,16 +77,18 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
           if(checked.ok) {
             checked.scene.durationSeconds??=row.files[0]?.duration||undefined
             match=evaluateSearch(checked.scene,query,index)
+            if(match===true&&count>=offset&&scenes.length<criteria.limit){trace={result:true,contexts:[]};evaluateSearch(checked.scene,query,index,trace)}
           }
         } else if(!doc && query.scope==='scene' && query.terms.every(t=>t.kind==='missing')) {
           match=query.quantifier!=='none'
+          if(match)trace={result:true,contexts:[{subject:{type:'scene',id:row.id},label:'Scene',result:true,conditions:query.terms.map(()=>({result:true,evidence:[{subject:{type:'scene',id:row.id},label:'Scene',reason:'No SMX scene document recorded'}]}))}]}
         }
       } catch { /* Unsupported scene documents remain visible in the incomplete count. */ }
       if(match==='unknown') incomplete++
-      if(match===true && count++>=offset && scenes.length<criteria.limit) scenes.push(row)
+      if(match===true && count++>=offset && scenes.length<criteria.limit){scenes.push(row);if(trace)explanations[row.id]=trace}
     }
     loaded+=batch.scenes.length
     progress(loaded,total)
-    if(loaded===total) return {count,scenes,incomplete,index}
+    if(loaded===total) return {count,scenes,incomplete,index,explanations}
   }
 }

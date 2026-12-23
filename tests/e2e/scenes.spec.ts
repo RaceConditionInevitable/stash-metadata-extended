@@ -26,7 +26,14 @@ test('authenticated native scenes, history, media and recovery',async({page,cont
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',req=>{
     if(/\/scene\/\d+\/(stream|preview)/.test(req.url())) streams.push(new URL(req.url()).pathname)
-    if(req.url().endsWith('/graphql') && req.postData()?.includes('mutation ')) writes.push('mutation')
+    if(req.url().endsWith('/graphql') && req.postData()?.includes('mutation ')) {
+      const payload=req.postDataJSON()
+      const args=payload.variables?.args
+      // Stash exposes the read-only SMX helper through a GraphQL mutation.
+      const read=payload.query===queries.Operation&&payload.variables?.plugin==='smx'&&
+        Object.keys(args??{}).length===1&&['taxonomy.read','rules.read','songs.read','search.read','queue.read'].includes(args?.mode)
+      if(!read)writes.push(payload.variables?.args?.mode??'mutation')
+    }
   })
   async function capture(name:string) {
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
@@ -52,12 +59,23 @@ test('authenticated native scenes, history, media and recovery',async({page,cont
   await button('Clear all').click()
   await search.fill('Sample')
   await button('Filters (0)').click()
-  await main.getByRole('button',{name:/SMX Action/}).click()
-  await main.getByRole('button',{name:/SMX Ada/}).click()
+  await main.getByRole('combobox',{name:'Native tags',exact:true}).fill('SMX Action')
+  await main.getByRole('option',{name:'SMX Action',exact:true}).click()
+  await expect(button('Remove SMX Action')).toBeVisible()
+  await main.getByRole('combobox',{name:'Performers',exact:true}).fill('SMX Ada')
+  await main.getByRole('option',{name:'SMX Ada',exact:true}).click()
+  await capture('native-filters')
   await main.getByRole('button',{name:/Show inspector/}).click()
   await page.setViewportSize({width:1440,height:900})
   await main.getByRole('button',{name:/Show filters/}).click()
-  await expect(main.getByRole('button',{name:/SMX Ada/})).toHaveAttribute('aria-pressed','true')
+  await expect(button('Remove SMX Ada')).toBeVisible()
+  await button('Remove SMX Ada').click()
+  await expect(button('Remove SMX Ada')).toHaveCount(0)
+  await main.getByRole('combobox',{name:'Performers',exact:true}).fill('SMX Ada')
+  await main.getByRole('option',{name:'SMX Ada',exact:true}).click()
+  await capture('native-filters')
+  await page.setViewportSize({width:375,height:900});await capture('native-filters')
+  await page.setViewportSize({width:1440,height:900})
   await button('Apply filters').click()
   await expect(cards).toHaveCount(4)
   await main.getByLabel('Sort',{exact:true}).selectOption({label:'Title A–Z'})

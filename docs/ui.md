@@ -103,7 +103,7 @@ The [Graphite revision](design-system.md) adds fixture compositions inside the s
 
 ## M9 Contextual scene search
 
-**Routes and views** — Add advanced controls to the existing `#scenes` list. `#saved-filters` manages saved searches. Applying one returns to `#scenes` with that query.
+**Routes and views** — Add advanced controls to the existing `#scenes` list. `#saved-filters` manages saved searches. Applying one returns to `#scenes` with that query. Load Search beside Save search in Scenes applies a saved query in place and resets the current filter draft and result page.
 
 **Actions** — Combine basic criteria with category descendants, same-appearance and same-character constraints, named roles, unknowns, explicit negatives and known interval overlap. Show exact versus incomplete results. Save, rename, update, apply and delete searches. Extend these controls with soundtrack usage criteria in M11.
 

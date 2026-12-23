@@ -8,10 +8,10 @@
   import {categoryChildren,primaryPath} from './taxonomyNavigation'
   import MediaGrid from './MediaGrid.svelte'
 
-  let {kind,selected,change,categories,definitions,selectedTags=[],changeTag,artwork=[],showArtwork=true,showKeys=true,eligibleKeys,includeDescendants=true,collection=false,changePath,activePath=[]}:{
+  let {kind,selected,change,categories,definitions,selectedTags=[],changeTag,artwork=[],showArtwork=true,showKeys=true,showEligibleList=true,eligibleKeys,includeDescendants=true,collection=false,changePath,activePath=[]}:{
     kind:'category'|'tag'|'question'|'selection',collection?:boolean,activePath?:string[],changePath?:(path:string[])=>void,selected:string,change:(id:string)=>void,
     categories:Category[],definitions:Pick<Definition,'key'|'displayName'|'primaryCategoryId'|'secondaryCategoryIds'>[],selectedTags?:string[],changeTag?:(id:string)=>void,
-    artwork?:{key:string,native?:string,artwork:string|null}[],showArtwork?:boolean,showKeys?:boolean,eligibleKeys?:ReadonlySet<string>,includeDescendants?:boolean
+    artwork?:{key:string,native?:string,artwork:string|null}[],showArtwork?:boolean,showKeys?:boolean,showEligibleList?:boolean,eligibleKeys?:ReadonlySet<string>,includeDescendants?:boolean
   }=$props()
   const question=$derived(kind==='question'||kind==='selection')
   const eligible=$derived(eligibleKeys??new Set(definitions.map(d=>d.key)))
@@ -194,7 +194,7 @@
             {/each}
           {/if}
         </MediaGrid>
-        {#if kind==='selection'&&!currentId}
+        {#if kind==='selection'&&!currentId&&showEligibleList}
           <details open><summary>Eligible tags ({definitions.length})</summary><MediaGrid size={104}>
             {#each definitions as d (d.key)}{@const a=art.get(d.key)}<button class="tile-open" aria-label={'Select tag '+d.displayName+' '+d.key} aria-pressed={selectedTags.includes(d.key)} onclick={()=>pickTag(d.key)}><Picture src={a?.native??image(a?.artwork)} fallback={{kind:'tag',id:d.key}}/><strong>{d.displayName}</strong><small title={d.key}>{tagCaption(d)}</small></button>{/each}
           </MediaGrid></details>

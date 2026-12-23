@@ -1,7 +1,7 @@
 # Codex instructions — SMX
 
 ## Work discipline
-Read README, ROADMAP, the current milestone's docs and docs/progress.md (create if absent). Implement **only the requested milestone**. Record decisions, files, commands, actual test results, failures and next steps in docs/progress.md. Do not claim tests passed without running them. Stop at acceptance gate; do not proceed automatically. Ask only for essential missing environment inputs or approval. Keep the two projects independent; never alter the AMV Analyzer repository. No production access or deployment during development.
+Read README, ROADMAP, the current milestone's docs and docs/progress.md (create if absent). Implement **only the requested milestone**. Record decisions, files, commands, actual test results, failures and next steps in docs/progress.md. Keep detailed progress for only the latest milestone or partial milestone at the top of docs/progress.md. When advancing, compact the previous milestone into the history table with its commit, verified outcomes, evidence and limitations. Do not claim tests passed without running them. Stop at acceptance gate; do not proceed automatically. Ask only for essential missing environment inputs or approval. Keep the two projects independent; never alter the AMV Analyzer repository. No production access or deployment during development.
 
 ## Hard requirements
 - Standard Stash plugin only; no fork, no patches to Stash core, no direct writes to Stash's internal DB, no separate always-running production service. A plugin-invoked helper may be considered only after M1 proves its deployment and access model. Do not substitute browser storage for authoritative server storage.

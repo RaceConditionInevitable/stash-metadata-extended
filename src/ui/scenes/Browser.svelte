@@ -12,12 +12,12 @@
   import MediaGrid from '../shared/MediaGrid.svelte'
   import Workspace from '../shared/Workspace.svelte'
   import Toolbar from '../shared/Toolbar.svelte'
-  import Choices from './Choices.svelte'
+  import FilterChoices from './FilterChoices.svelte'
   import Advanced from './Advanced.svelte'
   import Saved from './Saved.svelte'
   import {paths} from '../taxonomy/catalog'
-  import {exactPage,MissingFilter,querySchema} from '../../adapters/stash/search'
-  import {blank,describeCondition,expression,type Index} from '../../core/search'
+  import {exactPage,MissingFilter,querySchema,type Query} from '../../adapters/stash/search'
+  import {blank,describeCondition,describeScope,expression,type Index,type SearchTrace} from '../../core/search'
   import Metadata from './Metadata.svelte'
 
   let {guided=false}:{guided?:boolean}=$props()
@@ -27,7 +27,7 @@
   const names=z.array(z.object({id:z.string().regex(/^[1-9]\d*$/),name:z.string()}))
   const nativeFilters=z.object({tags:names,performers:names})
   const saved=z.object({
-    advanced:expression.optional(),editing:expression.optional(),fromSaved:z.boolean().optional(),
+    advanced:expression.optional(),editing:expression.optional(),showAdvanced:z.boolean().optional(),fromSaved:z.boolean().optional(),
     search:z.string(),sort:z.enum(sorts),applied:nativeFilters,draft:nativeFilters,page:z.int().positive().max(100000000),
     limit:z.union([z.literal(2),z.literal(5),z.literal(20),z.literal(50)]),
     size:z.number().min(100).max(460),list:z.boolean(),inspectOnClick:z.boolean().default(false),y:z.number(),focus:z.string()
@@ -38,19 +38,21 @@
   let draft=$state<Filters>(saved?.draft??{tags:[],performers:[]})
   let applied=$state<Filters>(saved?.applied??{tags:[],performers:[]})
   let advanced=$state(saved?.advanced??blank()),editing=$state(saved?.editing??blank())
-  let showAdvanced=$state(!!saved?.editing?.terms.length)
-  let fromSaved=$state(saved?.fromSaved??false),saving=$state(false),progress=$state('')
-  let result=$state.raw<{count:number,scenes:Scene[],incomplete?:number,index?:Index}>(),error=$state(''),retry=$state(0)
+  let showAdvanced=$state(saved?.showAdvanced??!!saved?.editing?.terms.length)
+  let fromSaved=$state(saved?.fromSaved??false),savedPanel=$state<'save'|'load'>(),progress=$state('')
+  let result=$state.raw<{count:number,scenes:Scene[],incomplete?:number,index?:Index,explanations?:Record<string,SearchTrace>}>(),error=$state(''),retry=$state(0)
   let workspace:Workspace,heading:HTMLHeadingElement
   let active=$state(''),inspectOnClick=$state(saved?.inspectOnClick??false)
   const row=$derived(result?.scenes.find(r=>r.id===active)??result?.scenes[0])
+  const dirty=$derived(JSON.stringify([editing,draft])!==JSON.stringify([advanced,applied]))
+  const match=$derived(row?result?.explanations?.[row.id]:undefined)
   const count=$derived(applied.tags.length+applied.performers.length+advanced.terms.length)
   const kinds=['tags','performers'] as const
   let restore=saved
   onMount(()=>heading.focus({preventScroll:true}))
 
   function remember(focus:string,y:number) {
-    const scenes=$state.snapshot({advanced,editing,fromSaved,search,sort,applied,draft,page,limit,size,list,inspectOnClick,y,focus})
+    const scenes=$state.snapshot({advanced,editing,showAdvanced,fromSaved,search,sort,applied,draft,page,limit,size,list,inspectOnClick,y,focus})
     history.replaceState({...history.state,scenes,profile},'')
   }
   // Persist controls on refresh. Capture exact scroll and focus before opening details.
@@ -68,6 +70,22 @@
     draft={tags:[],performers:[]}
     applied={tags:[],performers:[]}
     page=1
+  }
+  function loadSearch(item:Query) {
+    const query=querySchema.parse(item)
+    search=query.search
+    sort=query.sort
+    advanced=structuredClone(query.advanced)
+    editing=structuredClone(query.advanced)
+    applied=structuredClone({tags:query.tags,performers:query.performers})
+    draft=structuredClone({tags:query.tags,performers:query.performers})
+    showAdvanced=advanced.terms.length>0
+    fromSaved=true
+    page=1
+    active=''
+    restore=undefined
+    savedPanel=undefined
+    retry++
   }
   function duration(seconds:number) {
     const n=Math.floor(seconds)
@@ -110,15 +128,16 @@
   })
 </script>
 
-<Workspace bind:this={workspace}>
+<Workspace bind:this={workspace} expanded={showAdvanced&&!guided}>
   {#snippet filters()}
+    <div class="filter-status"><strong>{dirty?'Unapplied changes':'Filters applied'}</strong><small>{count} applied conditions</small></div>
     {#if !guided}
       <button aria-expanded={showAdvanced} onclick={()=>showAdvanced=!showAdvanced}>Contextual search ({editing.terms.length})</button>
       {#if showAdvanced}<Advanced bind:query={editing}/>{/if}
     {/if}
-    <p>Match every selected native tag and performer.</p>
+    <h3>Native quick filters</h3><p>Match every selected native tag and performer.</p>
     {#each kinds as kind}
-      <Choices {kind} bind:selected={draft[kind]}/>
+      <FilterChoices {kind} bind:selected={draft[kind]}/>
     {/each}
     <div class="row actions">
       <button data-primary onclick={()=>{advanced=$state.snapshot(editing);applied=$state.snapshot(draft);void workspace.close()}}>Apply filters</button>
@@ -131,6 +150,21 @@
       <div class="row">
         <button data-primary onclick={()=>details(row!.id)}>{guided?'Start tagging':'Open details'}</button>
       </div>
+      {#if match}
+        <section class="match" aria-label="Match explanation">
+          <h3>Why this scene matches</h3>
+          <p>{advanced.quantifier==='none'?'No context satisfies the condition group':advanced.quantifier==='every'?'Every context satisfies the condition group':'At least one context satisfies the condition group'}</p>
+          {#each match.contexts.filter(c=>advanced.quantifier==='none'||c.result===true) as ctx}
+            <article><strong>{ctx.label}</strong><small>{ctx.result===true?'Matches':ctx.result===false?'Does not match':'Evidence incomplete'}</small>
+              {#each ctx.conditions as term,i}
+                <div class="reason"><b>{term.result===true?'✓':term.result===false?'×':'?'} {describeCondition(advanced.terms[i],result?.index)}</b>
+                  {#each term.evidence as item}<small>{item.label} · {item.reason}</small>{/each}
+                </div>
+              {/each}
+            </article>
+          {/each}
+        </section>
+      {/if}
       <Metadata {row}/>
     {:else}<p>Choose a scene from the results.</p>{/if}
   {/snippet}
@@ -146,6 +180,7 @@
     <Toolbar label="Scenes" {sorts} pagesOnly bind:search bind:sort bind:list bind:size {count}
       filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}>
       {#snippet options()}
+        {#if !guided}<button onclick={()=>{showAdvanced=true;void workspace.show('Filters')}}>Advanced search</button>{/if}
         <label><input type="checkbox" bind:checked={inspectOnClick}/> Inspect on click</label>
       {/snippet}
     </Toolbar>
@@ -159,7 +194,7 @@
         {/each}
       {/each}
       {#if advanced.terms.length}
-        <span>{advanced.scope} · {advanced.quantifier} · {advanced.op.toUpperCase()}</span>
+        <span>{describeScope(advanced)}</span>
         {#each advanced.terms as t,i}
           <button onclick={()=>{
             const at=editing.terms.findIndex(x=>JSON.stringify(x)===JSON.stringify(t))
@@ -168,7 +203,10 @@
           }}>{describeCondition(t,result?.index)} ×</button>
         {/each}
       {/if}
-      {#if !guided}<button aria-expanded={saving} onclick={()=>saving=!saving}>Save search</button>{/if}
+      {#if !guided}
+        <button aria-expanded={savedPanel==='save'} onclick={()=>savedPanel=savedPanel==='save'?undefined:'save'}>Save search</button>
+        <button aria-expanded={savedPanel==='load'} onclick={()=>savedPanel=savedPanel==='load'?undefined:'load'}>Load Search</button>
+      {/if}
       {#if search||count}<button onclick={clear}>Clear all</button>{/if}
       <select aria-label="Scenes per page" bind:value={limit}>
         {#each [2,5,20,50] as n}<option value={n}>{n} per page</option>{/each}
@@ -177,8 +215,10 @@
       <span>Page {page}{result?' of '+Math.max(page,Math.ceil(result.count/limit)):''}</span>
       <button disabled={!result||page*limit>=result.count} onclick={()=>page++}>Next</button>
     </div>
-    {#if saving}
+    {#if savedPanel==='save'}
       <Saved query={querySchema.parse({version:1,search,sort,advanced,...nativeFilters.parse(applied)})}/>
+    {:else if savedPanel==='load'}
+      <Saved onLoad={loadSearch}/>
     {/if}
     {#if result?.incomplete!==undefined}
       <Notice kind={result.incomplete?'partial':'success'} message={result.incomplete?
@@ -216,6 +256,8 @@
 </Workspace>
 <style>
   section {padding:var(--margin)}
+  .filter-status{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.filter-status small{color:var(--sub)}
+  .match{padding:0;margin:12px 0}.match article{padding:8px;border:1px solid var(--line);margin:8px 0}.match small{display:block;color:var(--sub)}.reason{border-top:1px solid var(--line);padding:6px 0}.reason b{font-size:13px;font-weight:500}
   .row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .actions {position:sticky;bottom:0;background:var(--panel);padding:8px 0;border-top:1px solid var(--line)}
   label {display:flex;align-items:center;gap:8px;min-height:var(--control);font-size:13px;cursor:pointer}

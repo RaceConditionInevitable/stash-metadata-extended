@@ -46,9 +46,9 @@ def setup():
         doc = dict(schema_version=1, revision=1, sceneId=row["id"], instanceId=instance,
                    fileId=row["files"][0]["id"], songUsages=[], externalNativeTagKeys=[],
                    assignments=facts, reviewStates=reviews,
-                   characters=[dict(id=k, label=k, gender=g, identityStatus="unknown")
+                   characters=[dict(id=k, label={"a": "Aki", "b": "Ren"}[k], gender=g, identityStatus="unknown")
                                for k, g in [("a", "Female"), ("b", "Male")]],
-                   appearances=[dict(id=k, label=k, characterId=k[0]) for k in ("a", "aa", "b")])
+                   appearances=[dict(id=k, label={"a": "Default", "aa": "Second appearance", "b": "Default"}[k], characterId=k[0]) for k in ("a", "aa", "b")])
         dev.gql("mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}", i={
             "id": row["id"], "custom_fields": {"partial": {"smx.scene.v1": json.dumps(doc)}}
         })

@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {sceneSchema} from '../../src/core/model'
-import {blank,evaluateSearch,expression,missingReference,searchIndex,type Condition,type Expression} from '../../src/core/search'
+import {blank,evaluateSearch,expression,missingReference,searchIndex,type Condition,type Expression,type SearchTrace} from '../../src/core/search'
 import {newExtension,type Category} from '../../src/core/taxonomy'
 
 const category=(id:string,primary:string|null):Category=>({
@@ -20,7 +20,7 @@ const doc=sceneSchema.parse({
 })
 const glasses={kind:'tag',value:'1'} as const
 const female={kind:'gender',value:'female'} as const
-const run=(terms:Condition[],options:Partial<Expression>={})=>evaluateSearch(doc,{...blank(),terms,...options},index)
+const run=(terms:Condition[],options:Partial<Expression>={})=>evaluateSearch(doc,{...blank(),scope:'appearance',terms,...options},index)
 
 test('separate witnesses, owner joins and role direction',()=>{
   const terms=[glasses,{...glasses,value:'2'}]
@@ -33,7 +33,7 @@ test('separate witnesses, owner joins and role direction',()=>{
   expect(run([{...glasses,value:'3',minimum:2}])).toBe(true)
   const repeated=structuredClone(doc)
   repeated.assignments[2].slots.loser=[ref('aa')]
-  expect(evaluateSearch(repeated,{...blank(),terms:[{...glasses,value:'3',minimum:2}]},index)).toBe(false)
+  expect(evaluateSearch(repeated,{...blank(),scope:'appearance',terms:[{...glasses,value:'3',minimum:2}]},index)).toBe(false)
 })
 
 test('explicit exclusion, recorded absence and unknown are separate',()=>{
@@ -43,7 +43,7 @@ test('explicit exclusion, recorded absence and unknown are separate',()=>{
   expect(run([{...without,kind:'missing'}],{scope:'scene'})).toBe(false)
   const reviewed=structuredClone(doc)
   reviewed.reviewStates.push({questionId:'appearance',entity:ref('b'),status:'answered',explicitNone:false,excludedTagKeys:['native:1']})
-  expect(evaluateSearch(reviewed,{...blank(),terms:[without]},index)).toBe(true)
+  expect(evaluateSearch(reviewed,{...blank(),scope:'appearance',terms:[without]},index)).toBe(true)
   expect(run([without],{quantifier:'none'})).toBe('unknown')
 })
 
@@ -55,15 +55,15 @@ test('half-open overlap, OR, all, NOT, empty sets, secondary paths and deleted r
   expect(run([{...timed,value:'2'},glasses],{op:'or'})).toBe(true)
   expect(run([glasses],{quantifier:'every'})).toBe(false)
   expect(run([timed],{quantifier:'none'})).toBe(true)
-  expect(evaluateSearch({...doc,appearances:[]},{...blank(),quantifier:'every',terms:[glasses]},index)).toBe(false)
+  expect(evaluateSearch({...doc,appearances:[]},{...blank(),scope:'appearance',quantifier:'every',terms:[glasses]},index)).toBe(false)
   expect(index.categories.get('root')?.size).toBe(3)
   expect(run([{kind:'category',value:'second'}])).toBe(true)
   expect(missingReference(index,{kind:'category',value:'gone'})).toBe(true)
-  expect(expression.safeParse({...blank(),terms:[{...timed,during:{start:5,end:4}}]}).success).toBe(false)
+  expect(expression.safeParse({...blank(),scope:'appearance',terms:[{...timed,during:{start:5,end:4}}]}).success).toBe(false)
 })
 
 test('benchmark exact evaluation on lightweight records',()=>{
-  const query={...blank(),terms:[glasses,female]}
+  const query:Expression={...blank(),scope:'appearance',terms:[glasses,female]}
   for(const size of [100,1000,5000]){
     const rows=Array.from({length:size},(_,i)=>({...doc,sceneId:String(i+1)}))
     const start=performance.now()
@@ -91,3 +91,24 @@ test('soundtrack searches bind timing and identity to the same usage',()=>{
   const absent=sceneSchema.parse({...doc,songUsages:[],reviewStates:[{questionId:'soundtrack',entity:{type:'scene',id:doc.sceneId},status:'answered',explicitNone:true}]})
   expect(evaluateSearch(absent,{...blank(),scope:'scene',terms:[{kind:'no-soundtrack'}]},index)).toBe(true)
 })
+
+ test('trace follows the actual scoped evaluator, including explicit exclusion and none',()=>{
+  const terms:Condition[]=[glasses,{...glasses,value:'2'}]
+  for(const scope of ['appearance','character','scene'] as const){
+    const query={...blank(),scope,terms}
+    const trace:SearchTrace={result:'unknown',contexts:[]}
+    expect(evaluateSearch(doc,query,index,trace)).toBe(evaluateSearch(doc,query,index))
+    expect(trace.result).toBe(scope!=='appearance')
+    if(scope==='character')expect(trace.contexts.find(c=>c.result===true)?.conditions.map(c=>c.evidence[0]?.subject.id)).toEqual(['a','aa'])
+  }
+  const reviewed=structuredClone(doc)
+  reviewed.reviewStates.push({questionId:'appearance',entity:ref('b'),status:'answered',explicitNone:false,excludedTagKeys:['native:1']})
+  const trace:SearchTrace={result:'unknown',contexts:[]}
+  expect(evaluateSearch(reviewed,{...blank(),scope:'appearance',terms:[{kind:'without',value:'1'}]},index,trace)).toBe(true)
+  expect(trace.contexts.find(c=>c.result===true)?.conditions[0].evidence[0].reason).toBe('Explicit reviewed exclusion')
+  const none:SearchTrace={result:'unknown',contexts:[]}
+  expect(evaluateSearch(doc,{...blank(),scope:'appearance',quantifier:'none',terms},index,none)).toBe(true)
+  expect(none.contexts.every(c=>c.result===false)).toBe(true)
+})
+
+test('new searches default to whole scene',()=>{expect(blank().scope).toBe('scene')})
