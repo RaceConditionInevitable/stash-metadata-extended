@@ -16,7 +16,7 @@ def main():
             state = dev.registry()
             dev.registry(dict(state, instanceId=instance, revision=1))
             tags = {}
-            for name, types in (("Music mood", ["song", "recording"]), ("Usage effect", ["song_usage"])):
+            for name, types in (("Music mood", ["song", "recording", "song_usage"]), ("Usage effect", ["song_usage"])):
                 tag = dev.gql("mutation($i:TagCreateInput!){tagCreate(input:$i){id}}",
                               i={"name": name})["tagCreate"]["id"]
                 tags[name] = tag

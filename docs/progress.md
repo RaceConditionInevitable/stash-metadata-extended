@@ -1,8 +1,43 @@
 # Implementation and verification history
 
-**Approved through M12A.1.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
+**Approved through M12A.2.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. All live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
 
 Detailed historical verification is available in the milestone commits listed below, including `git show a9c70dc:docs/progress.md` for the detailed M11 history.
+
+## M12A.2 Scene view refinement · 23 December 2026
+
+Overview is the leftmost default tab and uses one compact character collection with shared portraits. Linked native performers are deduplicated against local identities. Cards show names and an Unidentified badge for unknown characters. Existing native-only links appear in the same collection and can be explicitly added to the editable local roster; local roster counts retain their original semantics. Both tagging rosters and performer selection now inherit the Graphite 2:3 portrait ratio. Review buttons have descriptive tooltips, distinct icons and semantic colors, with an explicit answered pressed state.
+
+`npm run check`, both TypeScript compilations, 184 unit tests, `smx-dev deploy`, `m5_probe` and `m8_probe` passed. Verified default tab order, merged collection, name/badge-only cards, deduplication after native-link addition, card selection, both roster aspect ratios, tooltip text, distinct review colors and no horizontal overflow. The duplicate Svelte ID declaration was corrected and all checks rerun. Actual Overview and roster screenshots at 1920×1080, 1440×900 and 375×900 in `.dev/run/m12a2-polish/`. The isolated server is stopped. Visually approved with functional acceptance verified. Non-blocking refinements recorded under M12A.6.
+
+## M12A.2 Interaction correction · 23 December 2026
+
+**Revised implementation, pending review.** Re-read both approved handover documents, explored the interactive prototype and captured 22 additional reference screenshots. The initial M12A.2 implementation remains the baseline for this correction.
+
+- Roster and performer selection now use visual cards. Character and appearance fields open deliberately; portrait resolution is shared with assignment participants, including staged frames. Identification and protected removal use existing local IDs and safeguards.
+- Relationships show tag artwork, named slot memberships, timing and one contextual perspective. The shared taxonomy selector uses the question's configured sources, scope and signature cardinalities. The previous alphabetical all-signature selector caused Armor to appear. New assignments require explicit confirmation before scene review. Direction is conveyed by stored roles and authored perspective wording; signatures have no explicit direction flag.
+- Soundtrack shows compact usage cards, searchable song and recording selections, explicit identification, on-demand details, shared timing controls and explicitly applied visual suggestions. Guided review and navigation controls are grouped consistently. No scene schema changes for this correction.
+
+**Verification.** `npm run check` (zero errors/warnings), both TypeScript compilations, `npm test` (184/184 in 21 files), Ruff and `smx-dev deploy` passed. The real `m5_probe`, `m6_probe`, `m8_probe`, `m11_probe` and `m12_probe` passed, including identification/restore, 1×N/N×1/N×M/three roles, legacy inverses and native projection, guided cancel/retry/restart, song usage identification/overlap/explicit suggestions, queue failure/retry/restart. Initial roster reopening, timing details and outdated picker locators were corrected and rerun. Existing Rollup warnings remain. `smx-dev test` passed the 11 shell cases across playground, normal, disabled and authenticated configurations. The guarded server is stopped.
+
+**Evidence.** `.dev/run/m12a2-correction/index.html` is the visual review index. Its `manifest.json` lists 62 actual captures (25 states at 1920×1080 and 1440×900, plus narrow), including both themes and shared-draft transitions. Extended reference captures in `.dev/run/m12a2-reference-expanded/`. All tests used isolated synthetic Stash v0.32.1. Next gate is user acceptance of A.2.
+
+## M12A.2 Tagging workspace and assignments · 22 December 2026
+
+**Initial implementation returned for interaction correction on 23 December.** README and roadmap updates were committed as `fd296dd` before implementation.
+
+- `Editor`, `Detail`, `TaggingSplit`, `Roster`, `Characters`, `Timeline` and `TimingFields` share the player, draft, persistent split preference, character/appearance selection and selected-file timing scale. Built-in Detailed questions group by character while authored profiles retain their order. Guided selection reuses `ReferenceTree` for deep taxonomy paths and canonical tags.
+- `SlotEditor`, `Facts` and core fact validation support independently bounded typed participant arrays. `relationships`, `model`, `taxonomy` and `validate` support optional namespaced description templates with safe empty-role fallbacks and legacy inverse expressions. Existing scene documents and IDs remain compatible. Template authoring and language-only revision review belong to A.4.
+- Queue previous/skip retain recoverable drafts. Save & next advances only after verified save, using the existing revision-checked adapter.
+
+| Check | Result |
+|---|---|
+| `npm run check`, both TypeScript compilations, `npm test`, Ruff | Passed, zero Svelte errors/warnings, 183 tests in 21 files. |
+| `smx-dev deploy`, `smx-dev test` | Passed build and shell regression. Existing Rollup warnings remain. |
+| `python -m m5_probe`, `m6_probe`, `m8_probe` | Passed character identification, frames, restart/restore, mixed 1×N, N×1, N×M and three-slot assignments, legacy templates, native projection, deep selection, mode switching, timeline selection and retry. |
+| `python -m m10_probe`, `m11_probe`, `m12_probe` | Passed authored profiles, soundtrack overlaps/disjoint intervals and restore, queue save failure/retry and restart. M12 wrapper was interrupted between stages; verified lab ownership and completed the restart stage separately. |
+
+18 actual screenshots and route/state manifest in `.dev/run/m12a2-review/` cover scene detail, both tagging modes, mixed roles, deep taxonomy, soundtrack and queue at 1920×1080, 1440×900 and 375×900. Early timing selectors, review assertions, question centering and participant hit targets/overflow were corrected and rerun. All live checks used isolated synthetic Stash v0.32.1. The server is stopped. Physical touch, screen readers and large-library review remain for A.6. User requested the interaction correction above before A.3.
 
 ## M12A.1 Shared foundations and collections · 22 December 2026
 

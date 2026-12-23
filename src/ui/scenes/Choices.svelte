@@ -1,6 +1,9 @@
 <script lang="ts">
   import {sceneReader,type Filters} from '../../adapters/stash/scenes'
   import type {Named} from '../../adapters/stash/probe'
+  import Card from '../shared/Card.svelte'
+  import {portrait} from '../../adapters/stash/sceneEdit'
+  import Cover from '../shared/Cover.svelte'
   import TagChip from '../shared/TagChip.svelte'
   import Notice from '../shared/Notice.svelte'
   let {kind,selected=$bindable([]),pick}:{kind:keyof Filters,selected?:Named[],pick?:(item:Named)=>void}=$props()
@@ -28,14 +31,17 @@
   {#if failed}
     <Notice kind="error" message="Cannot load choices." retry={()=>retry++}/>
   {:else if result}
+    <div class:cards={kind==='performers'&&!!pick} class="results">
     {#each result.rows as item (item.id)}
       {@const pressed=selected.some(x=>x.id===item.id)}
       {#if pick}
-        <button onclick={()=>pick(item)}>{item.name} · #{item.id}</button>
+        {#if kind==='performers'}<Card variant="character" title={item.name} meta={'Performer #'+item.id} image={portrait(item)} open={()=>pick(item)}>{#snippet art()}<Cover kind="character" id={'performer/'+item.id}/>{/snippet}</Card>
+        {:else}<button onclick={()=>pick(item)}>{item.name} · #{item.id}</button>{/if}
       {:else}
       <TagChip label={item.name} {pressed} toggle={()=>selected=pressed?selected.filter(x=>x.id!==item.id):[...selected,item]}/>
       {/if}
     {:else}<span>No matches</span>{/each}
+    </div>
     {#if page>1 || result.count>12}
       <div>
         <button disabled={page===1} onclick={()=>page--}>Previous {kind}</button>
@@ -46,5 +52,8 @@
 </section>
 <style>
   section {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .results {display:flex;flex-wrap:wrap;gap:8px}
+  .cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr))}
+
   h3,input,div {width:100%;margin:0}
 </style>

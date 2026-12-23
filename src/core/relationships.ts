@@ -57,3 +57,38 @@ export function perspectives(
   }
   return views
 }
+
+const descriptionToken = /\{smx:(subject|peers|tag|role:([A-Za-z][A-Za-z0-9_-]*))\}/g
+
+export function validDescription(text:string, roles:ReadonlySet<string>, perspective:boolean) {
+  const rest=text.replace(descriptionToken,(token,kind:string,role:string|undefined)=>
+    role ? roles.has(role)?'':token : kind==='tag'||perspective?'':token)
+  return !/[{}]/.test(rest)
+}
+
+// A missing optional role or peer makes the whole template inapplicable.
+// Falling back avoids dangling phrases without interpreting arbitrary prose.
+export function assignmentDescription(fact:Assignment, signature:Signature, tag:string,
+  label:(ref:EntityRef)=>string, active?:{slotId:string;subject:EntityRef}) {
+  const slots=canonicalSlots(fact,signature)
+  const roles=new Set(signature.slots.map(slot=>slot.id))
+  function render(template:string|undefined, perspective:boolean) {
+    if(!template||!validDescription(template,roles,perspective)) return undefined
+    let missing=false
+    const result=template.replace(descriptionToken,(_token,kind:string,role:string|undefined)=>{
+      const values=role ? slots[role].map(label) : kind==='tag' ? [tag] : kind==='subject' && active ? [label(active.subject)] :
+        kind==='peers'&&active ? (slots[active.slotId]??[]).filter(r=>refKey(r)!==refKey(active.subject)).map(label):[]
+      if(!values.length) missing=true
+      return values.length>1?values.slice(0,-1).join(', ')+' and '+values.at(-1):values[0]??''
+    })
+    return missing?undefined:result
+  }
+  if(active) {
+    const text=render(signature.roleDescriptions?.[active.slotId],true)
+    if(text) return text
+    const legacy=perspectives(fact,signature,label).find(p=>p.slotId===active.slotId&&refKey(p.subject)===refKey(active.subject))
+    if(legacy) return legacy.text
+  }
+  return render(signature.descriptionTemplate,false)??tag+' · '+signature.slots.map(slot=>
+    slot.label+' — '+(slots[slot.id].map(label).join(', ')||'Empty')).join(' · ')
+}

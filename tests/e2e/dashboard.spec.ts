@@ -39,6 +39,12 @@ test('dashboard and durable queue '+mode,async({page,context})=>{
     await button('Resume tagging').click()
     await expect(page).toHaveURL(base+'#guided-tagger/'+second)
     await expect(page.getByRole('button',{name:'Unknown',exact:true})).toBeVisible()
+    await expect(page.getByText('Queue 2 / 2',{exact:true})).toBeVisible()
+    for(const [width,height] of [[1920,1080],[1440,900],[375,900]]){
+      await page.setViewportSize({width,height})
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.screenshot({path:'.dev/run/m12a2-queue-workspace-'+width+'.png'})
+    }
     return
   }
   await page.getByRole('combobox',{name:'Profile',exact:true}).selectOption('zero')
@@ -88,13 +94,32 @@ test('dashboard and durable queue '+mode,async({page,context})=>{
   await button('Clear batch').click()
   await scene(first).getByRole('button',{name:/Open|Resume/}).click()
   await expect(page).toHaveURL(base+'#guided-tagger/'+first)
+  await expect(page.getByText('Queue 1 / 2',{exact:true})).toBeVisible()
   await button('Unknown').click()
   await button('Review changes').click()
-  await button('Save changes').click()
-  await expect(page.getByText('Scene saved and verified.')).toBeVisible()
+  let failed=false
+  await page.route('**/graphql',async route=>{
+    if(!failed&&route.request().postDataJSON().query===queries.SceneWrite){failed=true;return route.fulfill({status:503})}
+    await route.continue()
+  })
+  await button('Save & next').click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect((await gql(queries.Operation,{plugin:'smx',args:{mode:'queue.read'}})).runPluginOperation.cursor).toBe(0)
+  await page.unroute('**/graphql')
+  await button('Review changes').click()
+  await button('Save & next').click()
+  await expect(page).toHaveURL(base+'#guided-tagger/'+second)
+  await expect(page.getByText('Queue 2 / 2',{exact:true})).toBeVisible()
+  await button('Unknown').click()
+  await button('Previous scene').click()
+  await expect(page).toHaveURL(base+'#guided-tagger/'+first)
+  await expect(page.getByText('Queue 1 / 2',{exact:true})).toBeVisible()
+  await button('Skip scene').click()
+  await expect(page).toHaveURL(base+'#guided-tagger/'+second)
+  await expect(button('Unknown')).toHaveAttribute('aria-pressed','true')
+  await button('Cancel edits').click();await button('Discard edits').click()
   await button('Return to results').click()
   await expect(scene(first)).toContainText('1 unknown')
-  await button('Skip / next scene').click()
   await expect(button('Resume tagging')).toBeEnabled()
   for(const [width,height] of [[1920,1080],[1440,900],[375,900]]){
     await page.setViewportSize({width,height})

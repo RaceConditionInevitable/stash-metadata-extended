@@ -74,6 +74,38 @@ def main():
             assert sorted(t["id"] for t in native(scene)["tags"]) == sorted(
                 [t["id"] for t in initial["tags"]] + list(ids.values()))
             assert doc["characters"] == final["characters"]
+            # A.2 verifies independent role arrays and new language fields through
+            # the real native custom-field boundary, without changing old facts.
+            def slot(role, label, minimum, maximum):
+                return dict(id=role, label=label, allowedTypes=["character"], min=minimum, max=maximum)
+
+            mixed = [
+                dict(id="one-many", slots=[slot("leader", "Leader", 1, 1), slot("team", "Team", 1, None)]),
+                dict(id="many-one", slots=[slot("team", "Team", 2, None), slot("leader", "Leader", 1, 1)]),
+                dict(id="many-many", slots=[slot("protectors", "Protectors", 2, None), slot("protected", "Protected", 1, 2)],
+                     descriptionTemplate="{smx:role:protectors} protect {smx:role:protected}",
+                     roleDescriptions={"protectors": "{smx:subject} protects {smx:role:protected} together with {smx:peers}",
+                                       "protected": "{smx:subject} is protected by {smx:role:protectors} together with {smx:peers}"}),
+                dict(id="custom", slots=[slot("protectors", "Protectors", 2, None), slot("protected", "Protected", 1, 2),
+                                         slot("witness", "Witness", 0, 1)]),
+            ]
+            for sig in mixed:
+                sig["allowSameEntityAcrossSlots"] = True
+            mixed_tag = dev.gql("mutation($i:TagCreateInput!){tagCreate(input:$i){id}}", i={"name": "Protects"})["tagCreate"]["id"]
+            mixed_ext = dict(version=1, instanceId=doc["instanceId"], tagId=mixed_tag, revision=1,
+                             definitionRevision=1, catalogKey=None, primary=None, secondary=[], artwork=None, signatures=mixed)
+            dev.gql("mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}", i={
+                "id": mixed_tag, "custom_fields": {"partial": {"smx.tag.v1": json.dumps(mixed_ext)}}})
+            dev.npm("smoke", SMX_MODE="m6-mixed", SMX_SCENE=scene, SMX_LAB_DB=dev.config()["database"])
+            actual = document(scene)
+            new = [a for a in actual["assignments"] if a["tagKey"] == "native:" + mixed_tag]
+            assert len(new) == 4 and len({a["id"] for a in new}) == 4
+            assert [list(map(len, a["slots"].values())) for a in new] == [[1, 2], [1, 2], [2, 2], [2, 2, 0]]
+            assert actual["assignments"][:len(final["assignments"])] == final["assignments"]
+            assert mixed_tag in [t["id"] for t in native(scene)["tags"]]
+            stored = dev.gql("query($id:ID!){findTag(id:$id){custom_fields}}", id=mixed_tag)["findTag"]
+            assert json.loads(stored["custom_fields"]["smx.tag.v1"]) == mixed_ext
+
 
 
 if __name__ == "__main__":

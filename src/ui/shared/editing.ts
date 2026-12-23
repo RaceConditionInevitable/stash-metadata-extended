@@ -1,11 +1,12 @@
 import type {EntityRef, Signature} from '../../core/model'
+import type {CoverKind} from './covers'
 import type {Interval} from '../../core/time'
 
 /** Controlled role editor: callers own the shared scene draft and domain validation. */
 export type SlotEditorProps = {
   signature: Signature
   slots: Readonly<Record<string, readonly EntityRef[]>>
-  candidates: readonly {ref:EntityRef; label:string; image?:string}[]
+  candidates: readonly {ref:EntityRef; label:string; image?:string; fallback?:{kind:CoverKind;id:string}}[]
   issues: readonly {slotId?:string; message:string}[]
   change: (slotId:string, participants:EntityRef[])=>void
 }

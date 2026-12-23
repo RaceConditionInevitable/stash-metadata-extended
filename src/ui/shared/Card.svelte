@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Kind } from './media'
   import type { Snippet } from 'svelte'
-  let {variant,title,meta,href,image,art,open,select,selected=false,list=false,duration,description}:{
+  let {variant,title,meta,href,image,art,open,select,selected=false,list=false,duration,description,badge,actionLabel}:{
     variant:'media'|'entity'|Kind,
     title:string,meta:string,href?:string,image?:string,art?:Snippet,open?:(event:MouseEvent)=>void,
-    select?:()=>void,selected?:boolean,list?:boolean,duration?:string,description?:string
+    select?:()=>void,selected?:boolean,list?:boolean,duration?:string,description?:string,badge?:string,actionLabel?:string
   } = $props()
   const metaId=$props.id()
+  const badgeId=metaId+'-badge'
+  const describedBy=$derived([meta?metaId:undefined,badge?badgeId:undefined].filter(Boolean).join(' ')||undefined)
   let failed = $state('')
   function local(value?:string) {
     if (!value) return
@@ -30,6 +32,7 @@
         <span>No image</span>
       {/if}
       {#if duration && !list}<time>{duration}</time>{/if}
+      {#if badge}<span class="badge" id={badgeId}>{badge}</span>{/if}
     </span>
     <span class="copy">
       <b {title}>{title}</b>
@@ -38,14 +41,14 @@
     </span>
   {/snippet}
   {#if href}
-    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={title} aria-describedby={meta?metaId:undefined} onclick={open}>{@render content()}</a>
+    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} onclick={open}>{@render content()}</a>
   {:else if open || select}
-    <button class="item" aria-label={title} aria-describedby={meta?metaId:undefined} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
+    <button class="item" aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
   {:else}
     <div class="item">{@render content()}</div>
   {/if}
   {#if select && (open || href)}
-    <button class="check" aria-pressed={selected} aria-label={'Select '+title} aria-describedby={meta?metaId:undefined} onclick={select}>{selected?'✓':'+'}</button>
+    <button class="check" aria-pressed={selected} aria-label={'Select '+title} aria-describedby={describedBy} onclick={select}>{selected?'✓':'+'}</button>
   {:else if selected}
     <span class="mark" aria-hidden="true">✓</span>
   {/if}
@@ -62,6 +65,7 @@
   .picture { aspect-ratio:var(--ratio); display:grid; place-items:center; background:var(--raised);
     color:var(--sub); font-size:12px; position:relative; overflow:hidden }
   .picture :global(:is(svg,img)) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .badge {position:absolute;top:4px;right:4px;max-width:calc(100% - 8px);padding:2px 5px;background:var(--caption);color:var(--white);font-size:11px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
   time,.mark,article button.check { position:absolute; color:var(--white); background:var(--caption); font-size:12px;
     font-variant-numeric:tabular-nums; padding:2px 6px }
   time { right:6px; bottom:6px }

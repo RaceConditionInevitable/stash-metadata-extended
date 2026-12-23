@@ -74,3 +74,29 @@ test('catalog updates do not redirect native relationships or verified legacy fa
   expect(legacy('2',null)).toBe(path)
   expect(legacy('3',path)).toBe('native:3')
 })
+
+test('mixed slots render one canonical assignment with independent current-member perspectives',()=>{
+  const base=sample(),doc=twoWearers(base),def=base.context.definitions.definitions[0]
+  const slots=[{id:'protectors',label:'Protectors',min:2,max:null,allowedTypes:['character']},
+    {id:'protected',label:'Protected',min:1,max:2,allowedTypes:['character']},
+    {id:'witness',label:'Witness',min:0,max:1,allowedTypes:['character']}]
+  const sig=signature.parse({id:'protects',slots,allowSameEntityAcrossSlots:true,
+    descriptionTemplate:'{smx:role:protectors} protect {smx:role:protected}',
+    roleDescriptions:{protectors:'{smx:subject} protects {smx:role:protected} together with {smx:peers}',protected:'{smx:subject} is protected by {smx:role:protectors} together with {smx:peers}'}})
+  def.signatures.push(sig)
+  const fact=newFact('protect',def,sig,doc.sceneId)
+  fact.slots.protectors=[{type:'character',id:'A'},{type:'character',id:'B'}]
+  fact.slots.protected=[{type:'character',id:'A'},{type:'character',id:'B'}]
+  doc.assignments.push(fact)
+  expect(validateDomain(doc,base.context).ok).toBe(true)
+  expect(signature.parse(JSON.parse(JSON.stringify(sig)))).toEqual(sig)
+  const view=factView(fact,[def],r=>r.id)
+  expect(view.description).toBe('A and B protect A and B')
+  expect(view.lines.find(l=>l.slotId==='protectors'&&l.subject.id==='B')?.text).toBe('B · B protects A and B together with A')
+  expect(view.lines.find(l=>l.slotId==='protected'&&l.subject.id==='A')?.text).toBe('A · A is protected by A and B together with B')
+  fact.slots.protected.pop()
+  expect(factView(fact,[def],r=>r.id).lines.find(l=>l.slotId==='protected')?.text).toBe('A · A and B protect A')
+  expect(doc.assignments.filter(f=>f.id==='protect')).toHaveLength(1)
+  sig.descriptionTemplate='{smx:subject} invalid default'
+  expect(validateDomain(doc,base.context).ok).toBe(false)
+})

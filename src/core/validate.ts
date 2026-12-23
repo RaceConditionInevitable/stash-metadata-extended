@@ -3,7 +3,7 @@ import {
   contextSchema, sceneSchema, type Assignment, type Context, type EntityRef,
   type EntityType, type Scene, type Signature
 } from './model.ts'
-import { canonicalSlots, factKey, refKey, validTemplate } from './relationships.ts'
+import { canonicalSlots, factKey, refKey, validTemplate, validDescription } from './relationships.ts'
 import { timingOf } from './time.ts'
 
 type Path = (string | number)[]
@@ -40,6 +40,10 @@ function definitions(context: Context, report: Report) {
           report('invalid-bounds', [...slots, j], slot.id)
         }
       })
+      if(signature.descriptionTemplate && !validDescription(signature.descriptionTemplate,roles,false)) report('invalid-template',[...path,i,'descriptionTemplate'],signature.descriptionTemplate)
+      for(const [role,template] of Object.entries(signature.roleDescriptions??{})) {
+        if(!roles.has(role)||!validDescription(template,roles,true)) report('invalid-template',[...path,i,'roleDescriptions',role],template)
+      }
       for (const [role, template] of Object.entries(signature.perspectiveTemplates)) {
         if (!roles.has(role) || !validTemplate(template, roles)) {
           report('invalid-template', [...path, i, 'perspectiveTemplates', role], template)

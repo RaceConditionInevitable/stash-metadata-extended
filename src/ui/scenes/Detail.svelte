@@ -31,7 +31,7 @@
   })
 </script>
 <section tabindex="-1" bind:this={heading} aria-label="Scene detail">
-  <strong>{mode==='guided'?'Guided Tagger':'Scenes'}</strong>
+  <h1>{row?title(row):mode==='guided'?'Guided Tagger':'Scenes'}</h1>
   <Breadcrumbs ancestors={[{label:fromGuide?'Guided Tagger':'Scenes',href:fromGuide?'#guided-tagger':'#scenes',back:fromResults && returnToResults}]} current={row?title(row):'Scene detail'}/>
 
   {#if error}
@@ -46,7 +46,7 @@
     <Editor {mode} {row} {focusId} primary={!!file && file.id===row.files[0]?.id} {video}
       update={value=>row=value} guard={value=>{editing=value;guard(value)}}>
       {#snippet player(count)}
-        <div class="playback">
+        <div class="playback" class:editing>
           {#if !file}
             <Notice kind="missing" message="No video file available."/>
           {:else if file.id!==scene.files[0].id}
@@ -54,16 +54,19 @@
           {:else}
             <Media bind:video src={media(scene.id,'stream',scene.paths.stream)} sceneId={scene.id} screenshot={scene.paths.screenshot}/>
           {/if}
-          <h1>{title(scene)}</h1>
+
           <div class="facts">
             {#if file}<span>{file.width} × {file.height} · {file.duration.toFixed(1)} seconds</span>{/if}
             {#if count!==undefined}<span>{count} {count===1?'character':'characters'}</span>{/if}
             {#if scene.date}<span>{scene.date}</span>{/if}
           </div>
-          <h3>Native scene tags</h3>
-          <div class="tags">
-            {#each scene.tags as tag}<TagChip label={tag.name}/>{:else}<small>None listed</small>{/each}
-          </div>
+          {#snippet nativeTags()}
+            <div class="tags">
+              {#each scene.tags as tag}<TagChip label={tag.name}/>{:else}<small>None listed</small>{/each}
+            </div>
+          {/snippet}
+          {#if editing}<details><summary>Native scene tags ({scene.tags.length})</summary>{@render nativeTags()}</details>
+          {:else}<h3>Native scene tags</h3>{@render nativeTags()}{/if}
           {#if file}
             {#if scene.files.length>1}
               <label>Video file
@@ -83,21 +86,16 @@
   {:else}<a href="#scenes">Return to scenes</a>{/if}
 </section>
 <style>
-  section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,10fr) minmax(360px,7fr);
-    gap:12px 20px;align-items:start;overflow-wrap:anywhere}
-  strong {grid-row:1;grid-column:1;justify-self:start;font-size:24px;line-height:32px}
-  section :global(nav),section>button,section>a {grid-column:1/-1;justify-self:start}
+  section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;overflow-wrap:anywhere}
+  section>button,section>a {justify-self:start}
   .playback {min-width:0}
-  .playback h1 {margin-top:12px}
   .facts,.tags {display:flex;flex-wrap:wrap;gap:6px}
   .facts,small {color:var(--sub);font-size:12px}
   .facts span+span::before {content:'·';margin-right:6px}
   h3 {font-size:14px;margin:16px 0 8px}
-  label,.filename {display:block;margin-top:16px}
+  label,.filename {display:block;margin-top:8px}
+  .editing details{margin-top:4px;color:var(--sub);font-size:12px}.editing summary{cursor:pointer}.editing .filename{margin-top:4px}
+  @media(min-width:1001px){.editing :global(video){max-height:48vh}}
   .playback select {margin-left:8px;max-width:75%}
   a {color:var(--accent)}
-  @media(min-width:901px) and (min-height:760px) {
-    .playback {position:sticky;top:calc(var(--bar) + 8px)}
-  }
-  @media(max-width:900px){section {grid-template-columns:minmax(0,1fr)}}
 </style>

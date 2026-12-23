@@ -2,7 +2,7 @@
   import {diagnosticText} from "../rules/diagnostics"
   import {readRules,ruleLibrary,rulesForScene} from "../../adapters/stash/rules"
   import {builtInConfig} from "../../core/questionnaire"
-  import type {RuleConfig,RuleCategory} from "../../core/rules/config"
+  import type {RuleConfig} from "../../core/rules/config"
   import {onDestroy,tick,untrack} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
   import {safeSceneUrl,type TagEdits,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
@@ -17,15 +17,24 @@
   import Metadata from './Metadata.svelte'
   import Cover from '../shared/Cover.svelte'
   import Card from '../shared/Card.svelte'
+  import Portrait from '../characters/Portrait.svelte'
   import SceneTags from './SceneTags.svelte'
   import Facts from './Facts.svelte'
   import Characters from './Characters.svelte'
 
   import {navigateEditor,type WorkflowMode} from '../../plugin/routes'
   import {cache,recover,forget,exportDraft,hasRecovery,ProfileChanged} from '../../adapters/stash/draft'
-  import {questionnaire,syncSelections,type Profile} from '../../core/questionnaire'
+  import {questionnaire,syncSelections,guidedSequence,type Profile} from '../../core/questionnaire'
   import Soundtrack from './Soundtrack.svelte'
   import Guidance from './Guidance.svelte'
+  import TaggingSplit from './TaggingSplit.svelte'
+  import Roster from './Roster.svelte'
+  import Timeline from '../shared/Timeline.svelte'
+  import type {TimelineLane} from '../shared/editing'
+  import {timingOf} from '../../core/time'
+  import {newCharacter} from '../../core/model'
+  import type {Category} from '../../core/taxonomy'
+  import {queueState,type Queue} from '../../adapters/stash/queue'
 
   let {mode,focusId,row,video,primary,update,guard,player}:{mode?:WorkflowMode,focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
@@ -52,7 +61,7 @@
   $effect(()=>{
     if(focusId) chosen=focusId==='soundtrack'?'Soundtrack':'Relationships'
   })
-  const panel=$derived(chosen??(focusId?'Relationships':stored?.characters.length?'Characters':'Overview'))
+  const panel=$derived(chosen??(focusId==='soundtrack'?'Soundtrack':focusId?'Relationships':'Overview'))
   const document=$derived(session?.draft??stored)
   const missing=$derived(stored?.characters.filter(c=>c.performerId &&
     !row.performers.some(p=>p.id===c.performerId) && !restore.includes(c.performerId) &&
@@ -62,14 +71,61 @@
     return n?n+' '+status.replaceAll('-',' '):''
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
+  const unlinkedPeople=$derived(row.performers.filter(person=>!document?.characters.some(character=>character.performerId===person.id)))
   let profile=$state<Profile>(typeof history.state?.profile==='string'?history.state.profile:'quick')
-  let configuration=$state<RuleConfig>(builtInConfig),categories=$state<(RuleCategory&{label?:string})[]>([])
-  let cursor=$state(''),recovered=$state(false),stale=$state(false),uncached=$state(false)
+  let configuration=$state<RuleConfig>(builtInConfig),categories=$state<Category[]>([])
+  let characterEditorOpen=$state(false)
+  let selectedCharacter=$state<string>(history.state?.smxCharacter??''),selectedAppearance=$state('')
+  let position=$state(0),queue=$state<Queue>()
+  let timingSelection=$state<TimelineLane['record']&{range?:number}>()
+  $effect(()=>{
+    const player=video
+    if(!player)return
+    const sync=()=>position=player.currentTime
+    player.addEventListener('timeupdate',sync);player.addEventListener('seeked',sync);sync()
+    return ()=>{player.removeEventListener('timeupdate',sync);player.removeEventListener('seeked',sync)}
+  })
+  const lanes=$derived.by(()=>{
+    const doc=document
+    if(!doc||!primary)return []
+    const result:TimelineLane[]=[]
+    for(const a of doc.appearances)result.push({id:'appearance:'+a.id,label:(doc.characters.find(c=>c.id===a.characterId)?.label??'Character')+' / '+a.label,record:{kind:'appearance',id:a.id},editable:!!session,timing:timingOf(a),intervals:a.intervals})
+    for(const f of doc.assignments){const def=session?.context.definitions.definitions.find(d=>d.key===f.tagKey);const sig=def?.signatures.find(s=>s.id===f.signatureId);if(sig?.intervalPolicy==='forbidden')continue;result.push({id:'assignment:'+f.id,label:def?.displayName??f.tagKey,record:{kind:'assignment',id:f.id},editable:!!session,timing:timingOf(f),intervals:f.intervals})}
+    for(const u of doc.songUsages)result.push({id:'song_usage:'+u.id,label:u.label??'Song usage',record:{kind:'song_usage',id:u.id},editable:!!session,timing:timingOf(u),intervals:u.intervals})
+    return result
+  })
+  function selectEntity(character:string,appearance?:string){
+    selectedCharacter=character;selectedAppearance=appearance??document?.appearances.find(a=>a.characterId===character)?.id??''
+    if(guided&&step?.entity.type!=='scene'){
+      const target=(appearance?plan?.visible.find(s=>s.entity.type==='appearance'&&s.entity.id===appearance):undefined)??plan?.visible.find(s=>s.id===step?.id&&s.entity.id===(step?.entity.type==='appearance'?selectedAppearance:character))??plan?.visible.find(s=>s.entity.id===(appearance?selectedAppearance:character))
+      if(target)cursor=target.key
+    }
+  }
+  function openSelection(){characterEditorOpen=true;chosen='Characters';if(guided)navigate('edit')}
+  function addUnknown(){
+    if(!session)return
+    let n=1;while(session.draft.characters.some(c=>c.label==='Unknown '+n))n++
+    const {character,appearance}=newCharacter(crypto.randomUUID(),crypto.randomUUID(),'Unknown '+n)
+    session.draft.characters.push(character);session.draft.appearances.push(appearance);selectEntity(character.id,appearance.id)
+  }
+  function selectLane(id:string,range?:number){
+    const lane=lanes.find(l=>l.id===id);if(!lane||!session||proposal)return
+    timingSelection={...lane.record,range}
+    if(lane.record.kind==='appearance'){const a=session.draft.appearances.find(a=>a.id===lane.record.id);if(a){selectEntity(a.characterId,a.id);openSelection()}}
+    else {chosen=lane.record.kind==='assignment'?'Relationships':'Soundtrack';if(lane.record.kind==='assignment')selectedFact=lane.record.id;if(guided)navigate('edit')}
+  }
+  $effect(()=>{if(guided&&step){const ref=step.entity;if(ref.type==='character'){selectedCharacter=ref.id;selectedAppearance=document?.appearances.find(a=>a.characterId===ref.id)?.id??''}else if(ref.type==='appearance'){selectedAppearance=ref.id;selectedCharacter=document?.appearances.find(a=>a.id===ref.id)?.characterId??''}}})
+  let cursor=$state('' ),recovered=$state(false),stale=$state(false),uncached=$state(false)
   let changedProfile=$state(false)
   let previous:WorkflowMode='edit'
   let workflowHeading=$state<HTMLHeadingElement>()
   const guided=$derived(mode==='guided')
-  const plan=$derived(session && questionnaire(session.draft,session.context,profile,configuration,categories,!!mode))
+  const plan=$derived.by(()=>{
+    if(!session)return undefined
+    const result=questionnaire(session.draft,session.context,profile,configuration,categories,!!mode)
+    return {...result,visible:guidedSequence(result.visible,session.draft,profile,configuration)}
+  })
+  $effect(()=>{if(plan?.valid && error.startsWith('Cannot save scene · assignments'))error=''})
   let priorFacts:EditSession['draft']['assignments']|undefined
   $effect(()=>{
     const draft=session?.draft
@@ -83,6 +139,8 @@
     untrack(()=>syncSelections(draft,steps,previous))
   })
   const step=$derived(plan?.visible.find(s=>s.key===cursor)??plan?.visible[0])
+  const guidedContext=$derived(guided?step?.key:undefined)
+  $effect(()=>{if(guidedContext)characterEditorOpen=false})
   function navigate(next?:WorkflowMode,replace=false) {
     navigateEditor(row.id,profile,next,replace)
   }
@@ -134,6 +192,7 @@
     recovered=false
     uncached=false
     selectedFact=undefined
+    characterEditorOpen=false
     session=undefined
     proposal=undefined
     error=''
@@ -189,6 +248,7 @@
     }
     session=next
     guard(true)
+    queue=await queueState(controller.signal).catch(()=>undefined)
   }
   function characterAction(action:(view:Characters)=>void){
     return run(async()=>{
@@ -220,6 +280,7 @@
       if(plan?.limit) throw Error('Rule configuration or evaluation is invalid. Review Rules & Profiles before saving.')
       if(plan?.blocked) throw Error('Hard rule validation or conflicting evidence blocks saving. Review diagnostics and correct the draft.')
       if(plan?.conflicts.length) throw Error('Clear explicit none or correct the selection for '+plan.conflicts.map(s=>s.id+' · '+s.label).join(', '))
+      if(plan?.valid && session.draft.assignments.some(f=>f.status==='draft'&&!stored?.assignments.some(old=>old.id===f.id))) throw Error('Confirm new assignments before reviewing scene changes.')
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
       proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),remove)
@@ -229,7 +290,18 @@
       reviewHeading?.focus()
     })
   }
-  function save(){
+  const queued=$derived(queue?.ids[queue.cursor]===row.id)
+  async function advance(delta:number){
+    if(!queue||!queued)return
+    const next=queue.cursor+delta
+    if(next<0||next>queue.ids.length)return
+    queue=await queueState(controller.signal,{...$state.snapshot(queue),revision:queue.revision+1,cursor:next})
+    guard(false)
+    if(next===queue.ids.length){location.hash='#queue';return}
+    history.replaceState({...history.state,smxDetail:queue.ids[next],profile:queue.profile},'',location.hash)
+    navigateEditor(queue.ids[next],queue.profile,'guided',true)
+  }
+  function save(next=false){
     return run(async()=>{
       const reviewed=proposal
       proposal=undefined
@@ -241,10 +313,14 @@
       reset()
       update(current)
       success=true
+      if(next)await advance(1)
     })
   }
 </script>
 
+{#if queued&&queue}
+  <div class="queue-header"><strong>Queue {queue.cursor+1} / {queue.ids.length}</strong><button disabled={busy||uncached||!mode||!queue.cursor||!!proposal} onclick={()=>run(()=>advance(-1))}>Previous scene</button><button disabled={busy||uncached||!mode||!!proposal} onclick={()=>run(()=>advance(1))}>Skip scene</button></div>
+{/if}
 {#if !session}
   <div class="edit">
     {#if !mode}
@@ -257,7 +333,15 @@
     {/if}
   </div>
 {/if}
-{@render player(stored===undefined?undefined:counts)}
+<TaggingSplit>
+  {#snippet left()}
+    {@render player(stored===undefined?undefined:counts)}
+    {#if session}
+      <Timeline duration={session.context.durationSeconds} {position} {lanes} seek={seconds=>{if(video){video.currentTime=seconds;position=video.currentTime}}} select={selectLane}/>
+      <Roster doc={session.draft} {people} {uploads} character={selectedCharacter} appearance={selectedAppearance} select={selectEntity} open={openSelection} add={addUnknown} disabled={busy||!!proposal}/>
+    {/if}
+  {/snippet}
+  {#snippet right()}
 <div class="editor">
   {#if stale}
     {#if changedProfile}
@@ -303,23 +387,26 @@
       <p>Keep this scene open in only one editing tab. Stash cannot lock out concurrent edits.</p>
       <div class="actions">
         <button onclick={()=>{proposal=undefined;if(mode) navigate(previous)}}>Back to editing</button>
-        <button data-primary onclick={save}>Save changes</button>
+        <button data-primary onclick={()=>save()}>Save changes</button>
+        {#if queued}<button data-primary onclick={()=>save(true)}>Save & next</button>{/if}
       </div>
     {:else}
       {#if session && mode}
-        <h2 tabindex="-1" bind:this={workflowHeading}>{guided?'Guided tagging':'Free-form editing'}</h2>
+        <h2 class="sr-title" tabindex="-1" bind:this={workflowHeading}>{guided?'Guided tagging':'Free-form editing'}</h2>
         <div class="actions">
           <button aria-pressed={guided} onclick={()=>navigate('guided')}>Guided</button>
-          <button aria-pressed={!guided} onclick={()=>{if(guided&&step?.kind==='song-usages') chosen='Soundtrack';navigate('edit')}}>Free-form</button>
+          <button aria-pressed={!guided} onclick={()=>{if(guided){chosen=step?.kind==='song-usages'?'Soundtrack':step?.kind==='relationship-editor'?'Relationships':step?.kind==='roster'||step?.entity.type==='character'||step?.entity.type==='appearance'?'Characters':'Overview';}navigate('edit')}}>Free-form</button>
           <button disabled={uncached} onclick={()=>{guard(false);location.hash='#guided-tagger'}}>Pause</button>
+          <span class="action-divider"></span><button onclick={()=>cancel.show()}>Cancel edits</button><button data-primary onclick={()=>review()}>Review changes</button>
+          <small>Unsaved draft</small>
         </div>
       {/if}
       {#if !guided}
       <div class="tabs">
-        <button aria-pressed={panel==='Characters'} onclick={()=>chosen='Characters'}>Characters ({counts})</button>
+        <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
+        <button aria-pressed={panel==='Characters'} onclick={()=>{chosen='Characters';characterEditorOpen=false}}>Characters ({counts})</button>
         <button aria-pressed={panel==='Relationships'} onclick={()=>chosen='Relationships'}>Relationships</button>
         <button aria-pressed={panel==='Soundtrack'} onclick={()=>chosen='Soundtrack'}>Soundtrack</button>
-        <button aria-pressed={panel==='Overview'} onclick={()=>chosen='Overview'}>Overview</button>
       </div>
       {/if}
       {#if stored===undefined}
@@ -345,7 +432,7 @@
           <p>Re-link staged · {people.find(p=>p.id===id)?.name} (#{id})</p>
         {/if}
       {/each}
-      {#if session}
+      {#if session && !mode}
         <div class="actions">
           <button onclick={()=>cancel.show()}>Cancel edits</button>
           <button data-primary onclick={()=>review()}>Review changes</button>
@@ -364,21 +451,21 @@
         {/each}
       {/if}
       {#if session && plan && guided}
-        <Guidance {session} {plan} bind:profile bind:cursor {guided} review={()=>review()}>
-          {#snippet soundtrack()}
-            <Soundtrack doc={document} {session} question nativeTags={row.tags} duration={row.files[0]?.duration}/>
+        <Guidance {session} {plan} {categories} bind:profile bind:cursor {guided} review={()=>review()}>
+          {#snippet soundtrack(navigation)}
+            <Soundtrack doc={document} {session} question questionId={step?.id} {navigation} nativeTags={row.tags} duration={row.files[0]?.duration} {position} {timingSelection}/>
           {/snippet}
         </Guidance>
       {/if}
       {#if guided && !session}
         {#if !primary}<p>Select the primary file to begin tagging.</p>{/if}
-      {:else if guided && (step?.id==='appearance' || step?.id==='character')}
-        <p>Use Free-form for identification, variants, frames and timing.</p>
+      {:else if guided && session && step?.kind!=='relationship-editor' && (step?.entity.type==='appearance'||step?.entity.type==='character')}
+        <details><summary>Edit identity, appearance and references</summary><Characters bind:doc={session.draft} bind:people bind:uploads editing propertiesOnly selectedOnly bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {video} {position} {timingSelection} working={value=>busy=value}/></details>
       {:else if !guided && panel==='Soundtrack'}
-        <Soundtrack doc={document} {session} nativeTags={row.tags} duration={row.files[0]?.duration} edit={primary?()=>{chosen='Soundtrack';navigate('edit')}:undefined}/>
+        <Soundtrack doc={document} {session} questionId={configuration.questions.find(q=>q.kind==='song-usages')?.id} nativeTags={row.tags} duration={row.files[0]?.duration} {position} {timingSelection} edit={primary?()=>{chosen='Soundtrack';navigate('edit')}:undefined}/>
       {:else if guided ? step?.kind==='relationship-editor' : panel==='Relationships'}
         {#key panel+(session?'edit':'view')}
-          <Facts {row} {session} focusId={selectedFact??focusId}
+          <Facts {row} {session} {categories} {uploads} eligible={guided?step?.relationshipOptions:undefined} contextEntity={guided?step?.entity:undefined} people={session?people:row.performers} {position} {timingSelection} focusId={selectedFact??focusId}
             open={primary? id=>run(async()=>{
               await startEdit()
               selectedFact=id
@@ -421,30 +508,32 @@
           {#if row.details}<p>{row.details}</p>{/if}
         {/if}
         {#if !guided}
-          <Soundtrack doc={document} {session} summary nativeTags={row.tags} duration={row.files[0]?.duration}
+          <h3>Characters ({counts+unlinkedPeople.length})</h3>
+          <div class="overview-cards" aria-label="Overview characters">
+            {#each document?.characters??[] as character (character.id)}
+              {@const person=(session?people:row.performers).find(p=>p.id===character.performerId)}
+              {@const variants=document?.appearances.filter(a=>a.characterId===character.id)??[]}
+              <Portrait {uploads} entry={{scene:row.id,title:row.title,character,person,variants}}
+                caption="" badge={character.identityStatus==='unknown'?'Unidentified':undefined}
+                open={()=>{selectEntity(character.id);chosen='Characters';characterEditorOpen=!!session}}/>
+            {/each}
+            {#each unlinkedPeople as person (person.id)}
+              <Card variant="character" title={person.name} image={portrait(person)} meta=""
+                actionLabel={primary&&stored!==undefined?'Add '+person.name+' as character':undefined}
+                open={primary&&stored!==undefined?()=>characterAction(view=>view.create(person)):undefined}>
+                {#snippet art()}<Cover kind="character" id={'performer/'+person.id}/>{/snippet}
+              </Card>
+            {/each}
+            {#if !counts&&!unlinkedPeople.length}<p>No characters yet.</p>{/if}
+          </div>
+          <Soundtrack doc={document} {session} summary nativeTags={row.tags} duration={row.files[0]?.duration} {position} {timingSelection}
             edit={primary && stored!==undefined?()=>{chosen='Soundtrack'}:undefined}/>
         {/if}
-        <Metadata {row}>
-          {#snippet performers()}
-            {#each row.performers as person (person.id)}
-              {@const linked=document?.characters.filter(c=>c.performerId===person.id)??[]}
-              <div class="performer">
-                <Card variant="character" list title={person.name} image={portrait(person)}
-                  meta={'#'+person.id+' · '+(linked.map(c=>c.label).join(', ')||'No local character')}>
-                  {#snippet art()}<Cover kind="character" id={'performer/'+person.id}/>{/snippet}
-                </Card>
-                {#if !linked.length && stored!==undefined}
-                  <button disabled={!primary} aria-label={'Add '+person.name+' as character'}
-                    onclick={()=>characterAction(view=>view.create(person))}>Add as character</button>
-                {/if}
-              </div>
-            {:else}<p>None listed</p>{/each}
-          {/snippet}
-        </Metadata>
+        <Metadata {row} sceneOnly/>
       {:else if session && (!guided || step?.kind==='roster')}
-        <Characters compactLooks={guided} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
+        <Characters compactLooks={guided} selectedOnly bind:editorOpen={characterEditorOpen} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {position} {timingSelection} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
       {:else if !guided && stored}
-        <Characters doc={stored} people={row.performers} {uploads} editing={false} {video} working={()=>{}}/>
+        <Characters doc={stored} people={row.performers} {uploads} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} editing={false} {video} working={()=>{}}/>
       {:else if !guided && stored===null}
         <p>No local characters yet. Choose Edit scene to add one.</p>
       {/if}
@@ -455,6 +544,8 @@
 
   </footer>
 </div>
+  {/snippet}
+</TaggingSplit>
 <Confirm bind:this={cancelCopy} title="Discard recovery copy?" action="Discard copy" confirm={discardCopy}>
   <p>This will permanently remove the saved draft from this tab.</p>
 </Confirm>
@@ -468,11 +559,13 @@
     .editor .tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   fieldset {margin:0;padding:0;border:0}
-  .actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
-  .performer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
-  .performer :global(article) {flex:1 1 165px}
+  .actions {display:flex;flex-wrap:wrap;gap:6px;margin:5px 0;align-items:center}
+  .action-divider{width:1px;height:24px;background:var(--line);margin:0 3px}
+  .sr-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .overview-cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),112px));gap:10px;margin:6px 0 12px}
+  .overview-cards p {grid-column:1/-1}
   .repair {margin:8px 0}
-  .edit {grid-column:-2/-1;grid-row:1;justify-self:end;display:flex;gap:8px;flex-wrap:wrap}
+  .edit,.queue-header {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   footer {display:flex}
   .tabs,footer {flex-wrap:wrap;align-items:center;gap:4px}
   .tabs {display:flex;border-bottom:1px solid var(--line);margin-bottom:16px}

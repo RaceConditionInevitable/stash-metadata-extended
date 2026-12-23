@@ -9,12 +9,12 @@
   import Choices from './Choices.svelte'
   import References from './References.svelte'
   import Confirm from '../shared/Confirm.svelte'
+  import TimingFields from '../shared/TimingFields.svelte'
   import Field from '../shared/Field.svelte'
 
-  let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,compactLooks=false,video,working}:{
-    doc:Scene,people:Named[],uploads:Upload[],editing:boolean,compactLooks?:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void
+  let {doc=$bindable(),people=$bindable(),uploads=$bindable(),editing,compactLooks=false,video,working,selected=$bindable(''),selectedLook=$bindable(''),selectedOnly=false,editorOpen=$bindable(false),propertiesOnly=false,position,timingSelection}:{
+    doc:Scene,people:Named[],uploads:Upload[],editing:boolean,compactLooks?:boolean,video?:HTMLVideoElement,working:(value:boolean)=>void,selected?:string,selectedLook?:string,selectedOnly?:boolean,editorOpen?:boolean,propertiesOnly?:boolean,position?:number,timingSelection?:{kind:'appearance'|'assignment'|'song_usage';id:string;range?:number}
   }=$props()
-  let selected=$state<string>(history.state?.smxCharacter)
   const active=$derived(doc.characters.find(c=>c.id===selected)??doc.characters[0])
   let target=$state<string>()
   let confirm:Confirm
@@ -25,6 +25,7 @@
     const {character,appearance}=newCharacter(crypto.randomUUID(),crypto.randomUUID(),person?.name||'Unknown '+serial++)
     doc.characters.push(person?linkPerformer(character,person.id):character)
     doc.appearances.push(appearance)
+    selected=character.id;selectedLook=appearance.id
   }
   function choose(person:Named){
     if(!people.some(p=>p.id===person.id)) people.push(person)
@@ -33,8 +34,9 @@
     else if(target==='') create(person)
     target=undefined
   }
-  export function identify(id:string){target=id}
+  export function identify(id:string){selected=id;target=id}
   export function ask(type:'character'|'appearance',id:string){
+    if(type==='character')selected=id
     pending=removal(doc,type,id)
     confirm.show()
   }
@@ -43,11 +45,14 @@
     doc.characters=doc.characters.filter(c=>!pending!.people.some(r=>r.id===c.id))
     doc.appearances=doc.appearances.filter(a=>!pending!.looks.some(r=>r.id===a.id))
     target=undefined
+    if(pending.people.length)editorOpen=false
     pending=undefined
   }
   function variant(id:string) {
     const n=doc.appearances.filter(a=>a.characterId===id).length+1
-    doc.appearances.push({id:crypto.randomUUID(),characterId:id,label:'Appearance '+n,intervals:[]})
+    const look={id:crypto.randomUUID(),characterId:id,label:'Appearance '+n,intervals:[]}
+    doc.appearances.push(look)
+    selectedLook=look.id
   }
 </script>
 {#snippet references(item:Character|Appearance)}
@@ -66,12 +71,33 @@
   <Choices kind="performers" pick={choose}/>
   <button onclick={()=>target=undefined}>Close search</button>
 {/snippet}
-{#if editing}
+{#if editing && !propertiesOnly && !editorOpen}
   <div class="row">
-    <button data-primary onclick={()=>create()}>Add unknown</button>
-    <button onclick={()=>target=''}>Add from performer</button>
+    <button data-primary onclick={()=>target=''}>Add from performer</button>
+    <button onclick={()=>create()}>Add unknown</button>
   </div>
-  {#if target===''}{@render picker()}{/if}
+  {#if target!==undefined}
+    <h3>{target===''?'Select existing performer':'Identify '+doc.characters.find(c=>c.id===target)?.label}</h3>
+    {@render picker()}
+  {:else}
+    <div class="collection" aria-label="Characters in this scene">
+      {#each doc.characters as character (character.id)}
+        {@const person=people.find(p=>p.id===character.performerId)}
+        {@const variants=doc.appearances.filter(a=>a.characterId===character.id)}
+        <section class="character-card">
+          <Portrait {uploads} entry={{scene:doc.sceneId,title:'',character,person,variants}} open={()=>{selected=character.id;selectedLook=variants[0]?.id??'';editorOpen=true}}
+            caption={(person?'Identified'+(person.name!==character.label?' · '+person.name:''):character.performerId?'Missing performer':'Local unidentified')+' · '+variants.length+(variants.length===1?' appearance':' appearances')}/>
+          <div class="card-actions">
+            <button aria-label={'Edit '+character.label} onclick={()=>{selected=character.id;selectedLook=variants[0]?.id??'';editorOpen=true}}>Edit</button>
+            {#if !character.performerId}<button aria-label={'Identify '+character.label} onclick={()=>identify(character.id)}>Identify</button>{/if}
+            <button aria-label={'Remove '+character.label} onclick={()=>ask('character',character.id)}>Remove</button>
+          </div>
+        </section>
+      {:else}<p>No local characters yet. Add a performer or an unidentified character.</p>{/each}
+    </div>
+  {/if}
+{:else if editing && !propertiesOnly}
+  <div class="row"><button onclick={()=>{editorOpen=false;target=undefined}}>Back to roster</button><strong>{active?.label}</strong></div>
 {/if}
 {#if !editing && active}
   <div class="portraits">
@@ -88,7 +114,7 @@
   <a href={characterLink(doc.sceneId,active.id)}>Open character details</a>
 {/if}
 {#each doc.characters as character,index (character.id)}
-  {#if editing || character.id===active?.id}
+  {#if (!editing || editorOpen || propertiesOnly) && (editing&&!selectedOnly || character.id===active?.id)}
   {@const person=people.find(p=>p.id===character.performerId)}
   {@const variants=doc.appearances.filter(a=>a.characterId===character.id)}
   <article aria-label={'Character '+(index+1)} class:editing>
@@ -113,29 +139,17 @@
             caption={look.intervals.map(t=>t.start+'–'+t.end+' s').join(', ') || (look.timing==='whole-file'?'Whole file':'Timing unknown')}/>
           {#if editing}
             <Field label="Appearance label" bind:value={look.label} required/>
-            {#each look.intervals as interval,j}
-              <div class="row">
-                <label>Start (s)<input type="number" min="0" step="any" bind:value={interval.start}/></label>
-                <label>End (s)<input type="number" min="0" step="any" bind:value={interval.end}/></label>
-                <button onclick={()=>{
-                  look.intervals.splice(j,1)
-                  if(!look.intervals.length) look.timing='unknown'
-                }}>Remove interval</button>
-              </div>
-            {/each}
+            <TimingFields item={look} duration={doc.durationSeconds??video?.duration} {position} selectedRange={timingSelection?.kind==='appearance'&&timingSelection.id===look.id?timingSelection.range:undefined}/>
             <div class="row">
-              <button onclick={()=>{
-                const start=video?.currentTime??0
-                look.intervals.push({start,end:Math.min(start+1,video?.duration||Infinity)})
-                look.timing='ranges'
-              }}>Add interval</button>
               <button onclick={()=>ask('appearance',look.id)}>Remove appearance</button>
             </div>
           {/if}
           {@render references(look)}
         </section>
       {/snippet}
-      {#if compactLooks}
+      {#if selectedOnly && look.id!==(variants.find(v=>v.id===selectedLook)?.id??variants[0]?.id)}
+        <button onclick={()=>selectedLook=look.id}>{look.label}</button>
+      {:else if compactLooks&&!selectedOnly}
         <details>
           <summary>
             <span>Appearance {i+1}</span> {look.label || 'Untitled'}
@@ -161,6 +175,12 @@
 </Confirm>
 <style>
   a {color:var(--accent)}
+  .collection {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,174px),1fr));gap:16px;margin:12px 0}
+  .character-card {padding:0;border:0;margin:0;min-width:0}
+  .card-actions {display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .card-actions button {flex:0 0 auto;padding-inline:6px;white-space:nowrap;font-size:12px}
+
+  .collection :global(small) {white-space:normal}
   .portraits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px var(--gap)}
   h3 {font-size:15px;margin:20px 0 8px}
   @media(max-width:540px){.portraits {grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -173,7 +193,6 @@
   section {margin:12px 0;padding-left:12px;border-left:2px solid var(--line)}
   .row {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
   label {display:block;margin:4px 0}
-  textarea,input {display:block;width:100%;margin-top:4px}
-  input {width:108px}
+  textarea {display:block;width:100%;margin-top:4px}
   p {white-space:pre-wrap;color:var(--sub)}
 </style>

@@ -1,6 +1,7 @@
 """M8 guided and free-form journeys in a disposable synthetic lab."""
 import json
 from pathlib import Path
+from uuid import uuid4
 
 from m1_probe import dev, running, sandbox, verify_schema
 from m4a_probe import fixtures
@@ -29,8 +30,19 @@ def main():
             tag = dev.gql(
                 "mutation($i:TagCreateInput!){tagCreate(input:$i){id}}", i={"name": "Glasses"}
             )["tagCreate"]["id"]
+            registry = dev.registry()
+            categories = list(registry["categories"])
+            primary = None
+            alternate = str(uuid4())
+            categories.append(dict(id=alternate,label="Alternate",kind="branch",primary=None,secondary=[],order=1,description="",artwork=None))
+            for depth in range(1,6):
+                identifier = str(uuid4())
+                categories.append(dict(id=identifier,label=f"Visual level {depth}",kind="leaf" if depth==5 else "branch",
+                    primary=primary,secondary=[alternate] if depth==5 else [],order=0,description="",artwork=None))
+                primary=identifier
+            dev.registry(dict(registry,revision=registry["revision"]+1,categories=categories))
             ext = dict(version=1, instanceId=doc["instanceId"], tagId=tag, revision=1,
-                       definitionRevision=1, catalogKey=None, primary=None, secondary=[],
+                       definitionRevision=1, catalogKey=None, primary=primary, secondary=[],
                        artwork=None, signatures=glasses["signatures"])
             dev.gql("mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}", i={
                 "id": tag, "custom_fields": {"partial": {"smx.tag.v1": json.dumps(ext)}}

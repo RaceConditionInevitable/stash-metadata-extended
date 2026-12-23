@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { signature, type Definition } from './model'
-import { validTemplate } from './relationships'
+import { validTemplate, validDescription } from './relationships'
 
 const id = z.string().regex(/\S/)
 const membership = {primary:id.nullable(), secondary:z.array(id)}
@@ -72,6 +72,10 @@ function validateSignatures(ext:Extension) {
     for(const slot of s.slots) {
       requireUnique(slot.allowedTypes,'entity type')
       if(slot.max!==null && slot.min>slot.max) throw Error('Minimum exceeds maximum for '+slot.id)
+    }
+    if(s.descriptionTemplate&&!validDescription(s.descriptionTemplate,new Set(roles),false)) throw Error('Invalid default description')
+    for(const [role,template] of Object.entries(s.roleDescriptions??{})) {
+      if(!roles.includes(role)||!validDescription(template,new Set(roles),true)) throw Error('Invalid description for '+role)
     }
     for(const [role,template] of Object.entries(s.perspectiveTemplates)) {
       if(!roles.includes(role) || !validTemplate(template,new Set(roles))) throw Error('Invalid template for '+role)

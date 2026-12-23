@@ -35,7 +35,9 @@ export const signature = z.strictObject({
   distinctBy: z.enum(['entity', 'character']).default('entity'),
   repeatable: z.boolean().default(false),
   intervalPolicy: z.enum(['optional', 'required', 'forbidden']).default('optional'),
-  perspectiveTemplates: roleMap(id).default({})
+  perspectiveTemplates: roleMap(id).default({}),
+  descriptionTemplate: id.optional(),
+  roleDescriptions: roleMap(id).optional()
 })
 
 export type Slot = z.infer<typeof slot>

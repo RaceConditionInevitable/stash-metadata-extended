@@ -21,10 +21,16 @@ export const prompts = {
 export type Question = string
 export type Step = {
   id:Question, prompt?:string, kind?:string, key:string, entity:EntityRef, label:string, hidden:boolean,
-  answer?:ReviewState, options:Option[]
+  answer?:ReviewState, options:Option[], relationshipOptions?:Option[]
 }
 type Option = {definition:Definition, signature:Signature}
 export type Answer = ReviewState['status']|'none'
+
+// A relationship can comprise a group in one slot or several independent roles.
+// A single-member property is handled by its entity question instead.
+export function isRelationshipSignature(s:Signature) {
+  return s.slots.length>1 || s.slots.some(slot=>slot.max===null||slot.max>1)
+}
 
 export function isGuidedSignature(s:Signature) {
   return s.slots.length===1 && s.slots[0].max===1 && s.intervalPolicy!=='required' && !s.repeatable
@@ -165,9 +171,8 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
     return categoryCache.get(answerKey(id,entity))??true
   }
   const answers=new Map(doc.reviewStates.map(r=>[answerKey(r.questionId,r.entity),r]))
-  const options=context.definitions.definitions.flatMap(definition=>definition.signatures
-    .filter(isGuidedSignature)
-    .map(signature=>({definition,signature})))
+  const allOptions=context.definitions.definitions.flatMap(definition=>definition.signatures.map(signature=>({definition,signature})))
+  const options=allOptions.filter(o=>isGuidedSignature(o.signature))
   const people=new Map(doc.characters.flatMap(c=>c.performerId?[[c.performerId,c.label] as const]:[]))
   for(const ref of [...doc.assignments.flatMap(f=>Object.values(f.slots).flat()),...doc.reviewStates.map(r=>r.entity)]) {
     if(ref.type==='performer' && !people.has(ref.id)) people.set(ref.id,'Performer')
@@ -187,6 +192,10 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
       if(entity.type!==scope) continue
       const key=answerKey(id,entity)
       steps.set(key,{id,key,entity,label,prompt:question.label??prompts[id as keyof typeof prompts]??id,kind:question.kind,hidden:!!question.archived||!(visibility.get(key)??(question.defaultVisible||!!result?.unresolved.some(d=>'questionId' in d.action && d.action.questionId===id && answerKey(id,d.entity)===key))),answer:answers.get(key),
+        relationshipOptions:question.kind==='relationship-editor'&&!question.archived?allOptions.filter(o=>
+          isRelationshipSignature(o.signature) && (scope==='scene'||o.signature.slots.some(s=>s.allowedTypes.includes(scope))) &&
+          (!(question.categoryId||question.tagKeys.length)||question.tagKeys.includes(o.definition.key)) &&
+          [o.definition.primaryCategoryId,...o.definition.secondaryCategoryIds].some(category=>categoryVisible(category,entity))):undefined,
         options:question.archived||question.kind==='roster'||question.kind==='relationship-editor'||question.kind==='song-usages'?[]:
           options.filter(o=>o.signature.slots[0].allowedTypes.includes(scope) && (question.kind!=='tag-selection'||question.tagKeys.includes(o.definition.key)) &&
             [o.definition.primaryCategoryId,...o.definition.secondaryCategoryIds].some(category=>categoryVisible(category,entity)))})
@@ -202,7 +211,22 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
   const visible=all.filter(s=>!s.hidden)
   const conflicts=complete.filter(s=>s.answer?.status==='answered' && s.answer.explicitNone &&
     (s.kind==='roster'?doc.characters.length:s.kind==='song-usages'?doc.songUsages.length:s.kind==='relationship-editor'?
-      doc.assignments.some(f=>f.status==='confirmed' && Object.values(f.slots).flat().length>1):
+      doc.assignments.some(f=>f.status==='confirmed' && Object.values(f.slots).flat().length>1 && s.relationshipOptions?.some(o=>o.definition.key===f.tagKey&&o.signature.id===f.signatureId) && (s.entity.type==='scene'||Object.values(f.slots).flat().some(r=>refKey(r)===refKey(s.entity)))):
       s.options.some(o=>s.answer?.status==='answered' && s.answer.excludedTagKeys.includes(o.definition.key) && selected(doc,s,o).some(f=>f.status==='confirmed'))))
   return {all,complete,visible,progress:progress(all),conflicts,blocked:limit || !!result?.blocked,limit,valid:check.ok,result,profiles:validated.profiles}
+}
+
+// Only the unchanged built-in Detailed sequence has a known ordering contract.
+// Authored profiles and configurations retain their declared question order.
+export function guidedSequence(steps:Step[],doc:Scene,profile:Profile,configuration:RuleConfig) {
+  const selected=configuration.profiles.find(p=>p.id===profile)
+  const builtIn=builtInConfig.profiles.find(p=>p.id==='detailed')
+  if(profile!=='detailed'||configuration.revision!==builtInConfig.revision||
+    JSON.stringify(selected)!==JSON.stringify(builtIn)||JSON.stringify(configuration.rules)!==JSON.stringify(builtInConfig.rules)) return steps
+  const individual=steps.filter(s=>s.id==='character'||s.id==='appearance')
+  if(!individual.length)return steps
+  const grouped=doc.characters.flatMap(c=>individual.filter(s=>s.entity.id===c.id||doc.appearances.some(a=>a.id===s.entity.id&&a.characterId===c.id)))
+  if(grouped.length!==individual.length)return steps
+  let index=0
+  return steps.map(s=>s.id==='character'||s.id==='appearance'?grouped[index++]:s)
 }

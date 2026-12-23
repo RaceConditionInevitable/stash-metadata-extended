@@ -1,200 +1,149 @@
 <script lang="ts">
   import {tick} from 'svelte'
-  import {beginEdit,sceneDocument,type EditSession} from '../../adapters/stash/sceneEdit'
+  import {beginEdit,sceneDocument,portrait,type EditSession} from '../../adapters/stash/sceneEdit'
   import type {SceneDetail} from '../../adapters/stash/probe'
+  import {portraitVisual} from '../characters/portrait'
+  import type {Upload} from '../../adapters/stash/artwork'
   import {factView,newFact,participants} from '../../core/facts'
+  import type {Definition,Signature,EntityRef} from '../../core/model'
+  import type {Category} from '../../core/taxonomy'
+  import {refKey} from '../../core/relationships'
   import {validateDomain} from '../../core/validate'
-  import {timingOf} from '../../core/time'
-  import {paths} from '../taxonomy/catalog'
+  import {paths,image} from '../taxonomy/catalog'
   import Notice from '../shared/Notice.svelte'
+  import Picture from '../taxonomy/Picture.svelte'
+  import ReferenceTree from '../shared/ReferenceTree.svelte'
+  import TimingFields from '../shared/TimingFields.svelte'
+  import SlotEditor from '../shared/SlotEditor.svelte'
 
-  let {row,session,focusId,character,appearance,open}:{
+  let {row,session,focusId,character,appearance,open,people=row.performers,position,timingSelection,categories=[],eligible,contextEntity,uploads=[]}:{
     row:SceneDetail,session?:EditSession,focusId?:string,character?:string,appearance?:string,
-    open?:(id:string)=>void
+    open?:(id:string)=>void,people?:SceneDetail['performers'],position?:number,timingSelection?:{kind:'appearance'|'assignment'|'song_usage';id:string;range?:number},
+    categories?:Category[],eligible?:{definition:Definition,signature:Signature}[],contextEntity?:EntityRef,uploads?:Upload[]
   }=$props()
   let saved=$state.raw<EditSession>(),error=$state(''),retry=$state(0)
-  const empty=$derived.by(()=>{
-    try {return !sceneDocument(row)?.assignments.length} catch {return false}
-  })
+  const empty=$derived.by(()=>{try{return !sceneDocument(row)?.assignments.length}catch{return false}})
   $effect(()=>{
     if(session || empty) return
     const controller=new AbortController()
-    retry
-    saved=undefined
-    error=''
-    beginEdit(row,paths,controller.signal).then(result=>{
-      if(!controller.signal.aborted) saved=result
-    }).catch(e=>{if(!controller.signal.aborted) error=e.message})
+    retry;saved=undefined;error=''
+    beginEdit(row,paths,controller.signal).then(result=>{if(!controller.signal.aborted)saved=result}).catch(e=>{if(!controller.signal.aborted)error=e.message})
     return ()=>controller.abort()
   })
   const data=$derived(session??saved)
   const doc=$derived(data?.draft)
   const definitions=$derived(data?.context.definitions.definitions??[])
-  const choices=$derived([...definitions].sort((a,b)=>a.displayName.localeCompare(b.displayName,'en') ||
-    a.key.localeCompare(b.key,'en')).flatMap(def=>def.signatures.map(sig=>({def,sig}))))
-  const entities=$derived(doc?participants(doc,row.performers):undefined)
-  const check=$derived(session && validateDomain(session.draft,session.context))
-  let selected=$state(0),active=$state<string>(),root:HTMLDivElement
-  const current=$derived(active??focusId)
+  const choices=$derived(eligible?.map(o=>({def:o.definition,sig:o.signature}))??definitions.flatMap(def=>def.signatures.map(sig=>({def,sig}))))
+  const selectable=$derived(definitions.filter(d=>choices.some(c=>c.def.key===d.key)))
+  const artwork=$derived(selectable.map(d=>({key:d.key,native:data?.artwork.get(d.key)?.native,artwork:data?.artwork.get(d.key)?.key??null})))
+  const entities=$derived(doc?participants(doc,people,data?.context.registry):undefined)
+  const candidateRows=$derived(entities?.options.map(option=>{
+    const ref=option.ref
+    const look=doc?.appearances.find(a=>ref.type==='appearance'&&a.id===ref.id)
+    const local=doc?.characters.find(c=>c.id===(look?.characterId??(ref.type==='character'?ref.id:undefined)))
+    const person=people.find(p=>p.id===(ref.type==='performer'?ref.id:local?.performerId))
+    const usage=doc?.songUsages.find(u=>ref.type==='song_usage'&&u.id===ref.id)
+    const recording=data?.context.registry.recordings.find(r=>(ref.type==='recording'&&r.id===ref.id)||r.id===usage?.recordingId)
+    const song=data?.context.registry.songs.find(s=>(ref.type==='song'&&s.id===ref.id)||s.id===recording?.songId)
+    const visual=local&&doc?portraitVisual({scene:doc.sceneId,title:row.title,character:local,person,look,variants:doc.appearances.filter(a=>a.characterId===local.id)},uploads):undefined
+    const label=ref.type==='scene'?'This scene':look?local?.label+' / '+look.label:local?.label??person?.name??(usage?song?.title??usage.label??'Unidentified song':option.label)
+    const fallback=visual?.fallback??(person?{kind:'character' as const,id:'performer/'+person.id}:usage?{kind:'tag' as const,id:recording?.id??doc?.sceneId+'/'+usage.id}:song||recording?{kind:'tag' as const,id:recording?.id??song!.id}:undefined)
+    return {...option,label,image:visual?.native??visual?.source??(person?portrait(person):image(recording?.artwork??song?.artwork)),fallback}
+  })??[])
+  const candidates=$derived(candidateRows.map((candidate,index)=>({
+    ...candidate,label:candidateRows.some(other=>other!==candidate&&other.ref.type===candidate.ref.type&&other.label===candidate.label)?candidate.label+' · '+candidate.ref.type+' '+(index+1):candidate.label
+  })))
+  function label(ref:EntityRef){return candidates.find(c=>refKey(c.ref)===refKey(ref))?.label??entities?.label(ref)??ref.type}
+  function tagArt(key:string){const art=data?.artwork.get(key);return art?.native??image(art?.key)}
+  const check=$derived(session && validateDomain({...session.draft,assignments:session.draft.assignments.map(f=>f.id===active?{...f,status:'confirmed' as const}:f)},{...session.context,performerIds:[...new Set([...session.context.performerIds,...people.map(p=>p.id)])]}))
+  let active=$state<string>(),root:HTMLDivElement,picking=$state(false),tag=$state('')
+  let perspective=$state<{id:string;slotId:string;subject:EntityRef}>()
+  $effect(()=>{if(focusId&&session)active=focusId})
   const rows=$derived(doc?.assignments.map(f=>{
-    const view=factView(f,definitions,entities!.label)
-    const lines=view.lines.filter(({subject:r})=>appearance?r.type==='appearance' && r.id===appearance:
-      !character || (r.type==='character' && r.id===character) ||
-      (r.type==='appearance' && doc?.appearances.some(a=>a.id===r.id && a.characterId===character)))
+    const view=factView(f,definitions,label)
+    const lines=view.lines.filter(({subject:r})=>appearance?r.type==='appearance'&&r.id===appearance:
+      !character||(r.type==='character'&&r.id===character)||(r.type==='appearance'&&doc?.appearances.some(a=>a.id===r.id&&a.characterId===character)))
     return {f,...view,lines}
-  }).filter(v=>!character || v.lines.length)??[])
-  $effect(()=>{
-    const id=current
-    if(id && data) void tick().then(()=>Array.from(root?.querySelectorAll('article')??[])
-      .find(node=>node.dataset.fact===id)?.focus())
-  })
-  function add(){
-    const option=choices[selected]
-    if(!session || !option) return
-    const fact=newFact(crypto.randomUUID(),option.def,option.sig,row.id)
-    session.draft.assignments.push(fact)
-    active=fact.id
+  }).filter(v=>(!character||v.lines.length)&&(!eligible||choices.some(c=>c.def.key===v.f.tagKey&&c.sig.id===v.f.signatureId))&&(!contextEntity||contextEntity.type==='scene'||Object.values(v.f.slots).flat().some(r=>refKey(r)===refKey(contextEntity))||v.f.id===active))??[])
+  $effect(()=>{const id=active??focusId;if(id&&data)void tick().then(()=>Array.from(root?.querySelectorAll<HTMLElement>('article[data-fact]')??[]).find(node=>(node as HTMLElement).dataset.fact===id)?.focus({preventScroll:!!session}))})
+  function add(def:Definition,sig:Signature){
+    if(!session)return
+    const fact=newFact(crypto.randomUUID(),def,sig,row.id)
+    if(contextEntity&&contextEntity.type!=='scene'){
+      const matching=sig.slots.filter(s=>s.allowedTypes.includes(contextEntity!.type))
+      if(matching.length===1)fact.slots[matching[0].id]=[{...contextEntity}]
+    }
+    fact.status='draft';session.draft.assignments.push(fact);active=fact.id;picking=false;tag=''
+    void tick().then(()=>root.querySelector('[data-fact="'+fact.id+'"]')?.scrollIntoView({block:'nearest'}))
   }
-  const messages:Record<string,string>={
-    cardinality:'Check the role count', 'duplicate-in-slot':'Choose distinct participants',
-    'opposite-roles':'Opposing roles must be distinct',exclusive:'Participant already occupies an exclusive role',
-    'duplicate-fact':'This assignment already exists','interval-policy':'Check required timing',
-    'invalid-shape':'Check interval bounds and overlap','outside-file':'Range exceeds the file duration',
-    'timing-mismatch':'Add a range or change timing'
-  }
+  const messages:Record<string,string>={cardinality:'Check the role count','duplicate-in-slot':'Choose distinct participants','opposite-roles':'Opposing roles must be distinct',exclusive:'Participant already occupies an exclusive role','duplicate-fact':'This assignment already exists','interval-policy':'Check required timing','invalid-shape':'Check interval bounds and overlap','outside-file':'Range exceeds the file duration','timing-mismatch':'Add a range or change timing'}
 </script>
-
 <div bind:this={root}>
-  {#if !session && empty}
-    <p>{focusId?'Assignment not found in this scene.':'No relationships yet.'}</p>
+  {#if !session && empty}<p>{focusId?'Assignment not found in this scene.':'No relationships yet.'}</p>
   {:else if error}<Notice kind="error" message={error} retry={()=>retry++}/>
-  {:else if !data || !doc || !entities}<Notice kind="loading" message="Loading assignments…"/>
+  {:else if !data||!doc||!entities}<Notice kind="loading" message="Loading assignments…"/>
   {:else}
     {#if session}
-      {#if choices.length}
-        <label>Tag and signature
-          <select bind:value={selected}>
-            {#each choices as {def,sig},i}
-              <option value={i}>{def.displayName} #{data.mappings.find(m=>m.key===def.key)?.tagId} · {sig.id}{sig.repeatable?' · Repeatable':''}</option>
-            {/each}
-          </select>
-        </label>
-        <button onclick={add}>Add assignment</button>
-      {:else}<p>Configure a tag signature in All Tags first.</p>{/if}
+      <div class="actions"><button data-primary onclick={()=>{picking=!picking;tag=''}} disabled={!choices.length}>{picking?'Close tag selection':'Add assignment'}</button>{#if !choices.length}<small>No eligible assignment signatures.</small>{/if}</div>
+      {#if picking}
+        <section class="selector" aria-label="Assignment tag selection">
+          <h3>Select tag</h3>
+          <ReferenceTree kind="selection" selected="" change={()=>{}} {categories} definitions={selectable} showKeys={false} {artwork} selectedTags={tag?[tag]:[]} changeTag={key=>tag=key}/>
+          {#if tag}<h3>Select signature · {definitions.find(d=>d.key===tag)?.displayName}</h3>
+            <div class="signatures">{#each choices.filter(c=>c.def.key===tag) as {def,sig}}<button onclick={()=>add(def,sig)}><strong>{sig.id}</strong><small>{sig.slots.map(s=>s.label+' '+s.min+'–'+(s.max??'∞')).join(' · ')}</small></button>{/each}</div>
+          {/if}
+        </section>
+      {/if}
     {/if}
-    {#if focusId && !session && !rows.some(v=>v.f.id===focusId)}
-      <Notice kind="missing" message="Assignment not found in this scene."/>
-    {/if}
-    {#each rows as {f,title,sig,roles,time,lines} (f.id)}
+    {#if focusId&&!session&&!rows.some(v=>v.f.id===focusId)}<Notice kind="missing" message="Assignment not found in this scene."/>{/if}
+    {#each [...rows].sort((a,b)=>Number(b.f.id===active)-Number(a.f.id===active)) as {f,title,sig,time,lines,description} (f.id)}
       {@const index=doc.assignments.indexOf(f)}
-      <article tabindex="-1" data-fact={f.id}>
-        <strong>{title}</strong>
-        <small>{f.origin} · {f.status} · {f.id.slice(0,8)}</small>
-        {#if !character}<p>{roles}</p>{/if}
-        <p>{time}</p>
-        {#each lines as line}
-          {#if session}
-            <button class="line" onclick={()=>{active=f.id;open?.(f.id)}}>{line.text}</button>
-          {:else}
-            <a href={'#scenes/'+row.id+'/assignments/'+encodeURIComponent(f.id)}>{line.text}</a>
-          {/if}
-        {/each}
-        {#if !lines.length && !session}<a href={'#scenes/'+row.id+'/assignments/'+encodeURIComponent(f.id)}>Open assignment</a>{/if}
-        {#if !session && open}<button onclick={()=>open?.(f.id)}>Edit assignment</button>{/if}
-        {#if session && sig}
-          {#if check && !check.ok}
-            {#each check.issues.filter(i=>i.path.includes('assignments') && i.path[2]===index) as issue}
-              <Notice kind="error" message={(messages[issue.code]??issue.code)+' · '+(issue.path.slice(3).join(' ')||title)}/>
+      {@const issues=check&&!check.ok?check.issues.filter(i=>i.path.includes('assignments')&&i.path[2]===index):[]}
+      {@const outsideContext=!!contextEntity&&contextEntity.type!=='scene'&&!Object.values(f.slots).flat().some(r=>refKey(r)===refKey(contextEntity))}
+      {@const selected=perspective?.id===f.id?lines.find(l=>l.slotId===perspective?.slotId&&refKey(l.subject)===refKey(perspective.subject)):undefined}
+      <article tabindex="-1" data-fact={f.id} data-editing={session&&active===f.id?true:undefined}>
+        <header><div class="tag-art"><Picture src={tagArt(f.tagKey)} fallback={{kind:'tag',id:f.tagKey}}/></div><div class="heading"><strong>{definitions.find(d=>d.key===f.tagKey)?.displayName??f.tagKey}</strong><small>{sig?.slots.map(s=>s.label).join(' · ')??title} · {time}{f.status==='draft'?' · Draft':''}</small></div>
+          {#if session&&sig&&active!==f.id}<button onclick={()=>active=f.id}>Edit assignment</button>{:else if !session&&open}<button onclick={()=>open?.(f.id)}>Edit assignment</button>{/if}
+        </header>
+        {#if session&&sig&&active===f.id}
+          {#key f.id}<SlotEditor signature={sig} slots={f.slots} {candidates} issues={issues.filter(i=>sig.slots.some(s=>s.id===i.path[4])).map(i=>({slotId:String(i.path[4]),message:messages[i.code]??i.code}))} change={(slotId,refs)=>f.slots[slotId]=refs} inspect={(slotId,subject)=>perspective={id:f.id,slotId,subject}}>
+            {#snippet preview()}<div class="preview"><p class="description">{description}</p>{#if selected&&(sig.roleDescriptions?.[selected.slotId]||sig.perspectiveTemplates[selected.slotId])}<p class="perspective">{selected.text}</p>{/if}</div>{/snippet}
+          </SlotEditor>{/key}
+          {#each issues.filter(i=>!sig.slots.some(s=>s.id===i.path[4])) as issue}<Notice kind="error" message={messages[issue.code]??issue.code}/>{/each}
+          {#if outsideContext}<Notice kind="error" message={"Include "+label(contextEntity!)+" in an eligible slot for this question."}/>{/if}
+          <TimingFields item={f} duration={doc.durationSeconds??row.files[0]?.duration} {position} selectedRange={timingSelection?.kind==='assignment'&&timingSelection.id===f.id?timingSelection.range:undefined} caption={'Timing · '+sig.intervalPolicy} intervalPolicy={sig.intervalPolicy} addLabel="Add range" removeLabel="Remove range"/>
+          <div class="actions"><button data-primary disabled={!!issues.length||outsideContext} onclick={()=>{f.status='confirmed';active=undefined}}>Confirm assignment</button><button onclick={()=>{session!.draft.assignments.splice(index,1);active=undefined}}>Remove assignment</button></div>
+        {:else}
+          <div class="summary-roles">
+            {#each sig?.slots??[] as slot}
+              <section><small>{slot.label}</small><div class="members">
+                {#each f.slots[slot.id]??[] as ref}
+                  <button class="member" aria-label={label(ref)+' · '+slot.label} onclick={()=>perspective={id:f.id,slotId:slot.id,subject:ref}}><div class="member-art"><Picture src={candidates.find(c=>refKey(c.ref)===refKey(ref))?.image} fallback={candidates.find(c=>refKey(c.ref)===refKey(ref))?.fallback??{kind:['character','appearance','performer'].includes(ref.type)?'character':'tag',id:refKey(ref)}}/></div><span>{label(ref)}</span></button>
+                {:else}<span class="empty">Empty</span>{/each}
+              </div></section>
             {/each}
-          {/if}
-          {#if current===f.id}
-            <p>{sig.repeatable?'Repeatable event':'One fact per role combination'} · {sig.intervalPolicy==='forbidden'?'No timing allowed':'Times in seconds'}</p>
-            {#if sig.slots.length>1 && !sig.allowSameEntityAcrossSlots}
-              <small>Use distinct {sig.distinctBy==='character'?'characters':'participants'} across roles.</small>
-            {/if}
-            {#each sig.slots as slot}
-              {@const refs=f.slots[slot.id]??[]}
-              {@const available=entities.options.filter(o=>slot.allowedTypes.includes(o.ref.type))}
-              <h3>{slot.label} · {refs.length} selected</h3>
-              <small>{slot.min}–{slot.max??'∞'} · {slot.allowedTypes.join(', ')}{slot.max===1?'':slot.ordered?' · Ordered':' · Unordered'}{slot.max!==1 && !slot.allowDuplicates?' · No duplicates':''}{slot.exclusiveGroup?' · Exclusive '+slot.exclusiveGroup:''}</small>
-              {#each slot.max===1 || slot.ordered || slot.allowDuplicates ? refs : [] as ref,i}
-                <div class="row">
-                  <span>{entities.label(ref)}</span>
-                  {#if slot.ordered && i}
-                    <button onclick={()=>refs.splice(i-1,2,ref,refs[i-1])}>Move up</button>
-                  {/if}
-                  <button aria-label={'Remove '+slot.label+' '+(i+1)} onclick={()=>refs.splice(i,1)}>Remove</button>
-                </div>
-              {/each}
-              {#if slot.max!==1}
-                <fieldset>
-                  <legend>Choose {slot.label} · {refs.length} / {slot.max??'∞'}</legend>
-                  {#each available as option}
-                    {@const at=refs.findIndex(r=>r.id===option.ref.id && r.type===option.ref.type)}
-                    {@const full=slot.max!==null && refs.length>=slot.max}
-                    {#if slot.allowDuplicates}
-                      <button disabled={full} onclick={()=>f.slots[slot.id]=[...refs,{...option.ref}]}>Add {option.label}</button>
-                    {:else}
-                      <label class="choice">
-                        <input type="checkbox" checked={at!==-1} disabled={full && at===-1}
-                          onchange={e=>{
-                            if(e.currentTarget.checked) f.slots[slot.id]=[...refs,{...option.ref}]
-                            else refs.splice(at,1)
-                          }}/>
-                        {option.label}
-                      </label>
-                    {/if}
-                  {:else}<p>No eligible participants</p>{/each}
-                </fieldset>
-              {:else if !refs.length}
-                <select aria-label={'Add '+slot.label} disabled={!available.length} onchange={e=>{
-                  const option=available[e.currentTarget.selectedIndex-1]
-                  if(option) f.slots[slot.id]=[...refs,{...option.ref}]
-                  e.currentTarget.selectedIndex=0
-                }}>
-                  <option disabled selected>{available.length?'Choose '+slot.label:'No eligible participants'}</option>
-                  {#each available as o}<option>{o.label}</option>{/each}
-                </select>
-              {/if}
+          </div>
+          <p class="description">{description}</p>
+          {#if selected||character||appearance}
+            {#each selected?[selected]:lines as line}
+              {#if !session}<a href={'#scenes/'+row.id+'/assignments/'+encodeURIComponent(f.id)}>{line.text}</a>{:else}<p class="perspective">{line.text}</p>{/if}
             {/each}
-            {#if sig.intervalPolicy!=='forbidden'}
-              <label>Timing · {sig.intervalPolicy}
-                <select value={timingOf(f)} onchange={e=>{
-                  f.timing=e.currentTarget.value as typeof f.timing
-                  if(f.timing!=='ranges') f.intervals=[]
-                }}>
-                  <option value="unknown">Unknown</option><option value="whole-file">Whole file</option><option value="ranges">Ranges</option>
-                </select>
-              </label>
-              {#each f.intervals as range,i}
-                <div class="row">
-                  <label>Start (s)<input type="number" step="any" min="0" bind:value={range.start}/></label>
-                  <label>End (s)<input type="number" step="any" min="0" bind:value={range.end}/></label>
-                  <button onclick={()=>f.intervals.splice(i,1)}>Remove range</button>
-                </div>
-              {/each}
-              <button onclick={()=>{f.timing='ranges';f.intervals.push({start:f.intervals.at(-1)?.end??0,end:0})}}>Add range</button>
-            {/if}
-            {#if f.status==='draft'}<button onclick={()=>f.status='confirmed'}>Confirm assignment</button>{/if}
-            <button onclick={()=>session!.draft.assignments.splice(index,1)}>Remove assignment</button>
-          {:else}<button onclick={()=>active=f.id}>Edit assignment</button>{/if}
+          {:else if !session}<a href={'#scenes/'+row.id+'/assignments/'+encodeURIComponent(f.id)}>Open assignment</a>{/if}
         {/if}
+        <details class="technical"><summary>Assignment details</summary><small>{f.id} · {f.signatureId} · {f.origin} · {f.status} · Revision {f.definitionRevision??'—'}</small></details>
       </article>
     {:else}<p>No relationships yet.</p>{/each}
   {/if}
 </div>
 <style>
-  fieldset {margin:8px 0;min-width:0;border:1px solid var(--line);padding:8px 12px}
-  legend {padding:0 4px;color:var(--sub)}
-  .choice {display:flex;align-items:center;gap:8px;min-height:32px;margin:0}
-  .choice input {width:auto;margin:0}
-  article {scroll-margin-top:calc(var(--bar) + 12px);border-top:1px solid var(--line);margin-top:12px;padding:12px 0;overflow-wrap:anywhere}
-  article:focus {outline:2px solid var(--accent);outline-offset:2px}
-  small,label,a,select,input,.line {display:block;margin:4px 0 8px}
-  small {color:var(--sub)}
-  select,input {width:100%;min-width:0}
-  .row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .row label,.row span {flex:1 1 88px;min-width:0}
-  a,.line {color:var(--accent);text-align:left;white-space:normal}
-  h3,p {font-size:14px;margin:8px 0}
+  article {scroll-margin-top:calc(var(--bar) + 12px);border-top:1px solid var(--line);margin-top:10px;padding:10px 0;overflow-wrap:anywhere;min-width:0}
+  article:focus {outline:1px solid var(--accent);outline-offset:2px}
+  header,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .tag-art{width:54px;flex:none}.heading{flex:1;min-width:100px}small{display:block;color:var(--sub);font-size:12px}
+  .summary-roles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.summary-roles section{min-width:100px;flex:1;border:1px solid var(--line);padding:6px;background:var(--raised)}
+  .members{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.member{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}.member-art{width:48px;height:48px;flex:none;overflow:hidden}.member-art :global(span),.member-art :global(svg),.member-art :global(img){width:100%;height:100%;object-fit:contain;min-width:0}.empty{color:var(--sub)}
+  .preview{border-left:2px solid var(--accent);background:var(--active);padding:4px 8px}
+  .description{font-size:14px;margin:6px 0}.perspective{color:var(--accent);margin:4px 0}a{display:block;color:var(--accent)}
+  .technical{font-size:12px;color:var(--sub);margin-top:5px}summary{cursor:pointer}
+  .selector{padding:10px;border:1px solid var(--line);margin:8px 0}.selector h3{margin:4px 0 8px;font-size:14px}.signatures{display:flex;gap:6px;flex-wrap:wrap}.signatures button{white-space:normal;text-align:left}
 </style>

@@ -10,8 +10,12 @@
 
   // Only scroll the strip. Changing questions must not move the page or player.
   $effect(()=>{
-    const current=track.children[index] as HTMLElement
-    if(width && current) track.scrollLeft=current.offsetLeft-(width-current.offsetWidth)/2
+    const active=index
+    const measured=width
+    if(measured) void tick().then(()=>{
+      const current=track?.children[active] as HTMLElement|undefined
+      if(current) track.scrollLeft=current.offsetLeft-(track.clientWidth-current.offsetWidth)/2
+    })
   })
 
   async function move(event:KeyboardEvent,i:number) {
@@ -39,7 +43,7 @@
         aria-label={'Step '+(i+1)+' of '+steps.length+' · '+label} title={label}
         tabindex={index===i?0:-1} onclick={()=>select(i)} onkeydown={e=>move(e,i)}>
         <span class="top"><b>{i+1}</b>{names[item.id]??item.prompt??item.id}{#if reviewed}<strong>✓</strong>{/if}</span>
-        <span class="subject">{item.label}</span>
+        <span class="subject">{item.entity.type==='scene'?'Scene':item.label}</span>
       </button>
     {/each}
   </div>
@@ -48,12 +52,12 @@
 </div>
 
 <style>
-  .strip {display:grid;grid-template-columns:var(--control) minmax(0,1fr) var(--control);gap:4px;margin:12px 0 4px}
+  .strip {display:grid;grid-template-columns:var(--control) minmax(0,1fr) var(--control);gap:4px;margin:8px 0 4px}
   .strip .arrow {font-size:22px;line-height:1;padding:0}
-  .track {position:relative;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+  .track {position:relative;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
   .track::-webkit-scrollbar {display:none}
-  .track .step {flex:1 0 max(144px,calc((100% - 8px)/3));text-align:left;padding:8px;
-    border:0;border-bottom:3px solid var(--edge);scroll-snap-align:center}
+  .track .step {flex:1 0 max(144px,calc((100% - 8px)/3));text-align:left;padding:5px 8px;
+    border:0;border-bottom:3px solid var(--edge)}
   .track .step.reviewed {border-bottom-color:var(--accent)}
   .track .step[aria-current] {background:var(--active);outline:1px solid var(--accent);outline-offset:-1px}
   .step[aria-current] .top, strong {color:var(--accent)}
@@ -63,5 +67,4 @@
   strong {margin-left:auto}
   .subject {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
   @container (max-width:528px) {.track .step {flex-basis:100%}}
-  @media(prefers-reduced-motion:no-preference) {.track {scroll-behavior:smooth}}
 </style>

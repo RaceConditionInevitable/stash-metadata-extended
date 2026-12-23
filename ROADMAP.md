@@ -39,6 +39,8 @@ The approved M12A design and handover are in `.dev/smx-m12a-codex-handover/` (`S
 | M12A.5 Songs, dashboard, queue and preferences | Song-centered detail and recording-scoped scene links, local song usage distinction, actionable dashboard, persistent queue navigation, scoped batch recovery and verified server-backed preferences | Verify song/recording selection and local identity, resume and save-next, batch retry, preference scope/defaults/cancel/save/reset and durability after reload/restart without changing native settings. Review both themes and cross-view behavior. |
 | [M12A.6 Complete integrated acceptance](docs/ui.md#m12a-settings-and-complete-ui-review) | Full daily-workflow review, settings verification, regression and accessibility checks, desktop/narrow responsive layouts and measured performance | Complete [M12A acceptance journeys](docs/acceptance.md#m12a-complete-ui-review) and prior package gates with real guarded Stash, screenshots at 1920×1080, 1440×900 and narrow widths, Classic Stash exit, explicit review/persistence, and preservation of unrelated native metadata/configuration. Resolve blocking defects before acceptance. |
 
+M12A.6 non-blocking refinements from M12A.2 approval: improve assignment hierarchy, participant sizing and directional indicators; integrate configurable M12A.4 language into assignment overviews; review portrait consistency across roster, appearances and participants; review guided workspace space utilization and minor control placement. Preserve approved interaction concepts.
+
 ## Subsequent planned milestones
 
 These milestones follow M12A.6 acceptance. Revisit their sequencing after the integrated UI review. Analyzer integration is an optional stretch milestone beyond the MVP.

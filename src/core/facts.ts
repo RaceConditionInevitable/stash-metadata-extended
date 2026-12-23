@@ -1,8 +1,8 @@
-import type {Assignment,Definition,EntityRef,Scene,Signature} from './model.ts'
-import {perspectives,refKey} from './relationships.ts'
+import type {Assignment,Definition,EntityRef,Scene,Signature,Registry} from './model.ts'
+import {assignmentDescription,perspectives,refKey} from './relationships.ts'
 import {timingOf} from './time.ts'
 
-export function participants(doc:Scene, people:{id:string,name:string}[]) {
+export function participants(doc:Scene, people:{id:string,name:string}[],registry?:Registry) {
   const options:{ref:EntityRef,label:string}[]=[]
   function add(type:EntityRef['type'],id:string,label:string) {
     options.push({ref:{type,id},label})
@@ -15,6 +15,8 @@ export function participants(doc:Scene, people:{id:string,name:string}[]) {
     doc.appearances.filter(a=>a.characterId===c.id).forEach((a,j)=>
       add('appearance',a.id,name+' / '+a.label+' · '+(j+1)))
   }
+  for(const song of registry?.songs??[]) if(!song.archived||doc.assignments.some(f=>Object.values(f.slots).flat().some(r=>r.type==='song'&&r.id===song.id))) add('song',song.id,song.title)
+  for(const recording of registry?.recordings??[]) if(!recording.archived||doc.assignments.some(f=>Object.values(f.slots).flat().some(r=>r.type==='recording'&&r.id===recording.id))) add('recording',recording.id,(registry?.songs.find(s=>s.id===recording.songId)?.title??'Song')+' · '+recording.version)
   for(const u of doc.songUsages) add('song_usage',u.id,u.label??'Song usage #'+u.id)
   const labels=new Map(options.map(o=>[refKey(o.ref),o.label]))
   return {options,label:(ref:EntityRef)=>labels.get(refKey(ref))??ref.type+' #'+ref.id}
@@ -36,11 +38,12 @@ export function factView(f:Assignment,definitions:Definition[],label:(ref:Entity
   const time=f.intervals.map(t=>t.start+'–'+t.end+' s').join(', ')||
     (timingOf(f)==='whole-file'?'Whole file':'Timing unknown')
   const views=sig?perspectives(f,sig,label):[]
+  const description=sig?assignmentDescription(f,sig,def?.displayName??f.tagKey,label):title
   const lines=sig?.slots.flatMap(s=>(f.slots[s.id]??[]).map(subject=>{
     const view=views.find(v=>v.slotId===s.id && refKey(v.subject)===refKey(subject))
-    return {subject,text:label(subject)+' · '+(view?.text??s.label+' · '+roles)}
+    return {subject,slotId:s.id,text:label(subject)+' · '+(sig.roleDescriptions?.[s.id]||sig.descriptionTemplate?assignmentDescription(f,sig,def?.displayName??f.tagKey,label,{slotId:s.id,subject}):view?.text??s.label+' · '+roles)}
   }))??[]
-  return {sig,title,roles,time,lines,summary:[title,roles,time,f.status,f.origin].join(' · ')}
+  return {sig,title,roles,time,lines,description,summary:[title,roles,time,f.status,f.origin].join(' · ')}
 }
 
 // Old scenes used SVG paths. Prefer the verified projection for those facts,

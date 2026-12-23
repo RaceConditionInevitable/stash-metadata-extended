@@ -3,7 +3,7 @@ import {afterEach,expect,test,vi} from 'vitest'
 import {cleanup,fireEvent,render} from '@testing-library/svelte'
 import {sample,twoWearers} from '../m3/sample'
 import {openScene,planSave} from '../../src/core/sync'
-import {answer,progress,questionnaire,syncSelections,toggleOption} from '../../src/core/questionnaire'
+import {answer,progress,questionnaire,syncSelections,toggleOption,guidedSequence,builtInConfig} from '../../src/core/questionnaire'
 import {changes,answerLabel} from '../../src/core/sceneEdit'
 import {cache,recover,forget} from '../../src/adapters/stash/draft'
 import type {EditSession} from '../../src/adapters/stash/sceneEdit'
@@ -317,4 +317,40 @@ test('soundtrack is an opt-in canonical profile question and rules may hide it w
   expect(read().complete.find(s=>s.id==='soundtrack')?.answer).toMatchObject({status:'answered',explicitNone:true})
   config.profiles[0].ruleIds=[]
   expect(read().visible.find(s=>s.id==='soundtrack')?.answer).toMatchObject({status:'answered',explicitNone:true})
+})
+
+
+test('built-in Detailed groups each character with its appearances without changing authored order',()=>{
+  const base=sample(),doc=twoWearers(base)
+  const plan=questionnaire(doc,base.context,'detailed')
+  const ordered=guidedSequence(plan.visible,doc,'detailed',builtInConfig)
+  expect(ordered.map(s=>s.id)).toEqual(['roster','character','appearance','character','appearance','relationships','scene'])
+  expect(ordered.map(s=>s.key).sort()).toEqual(plan.visible.map(s=>s.key).sort())
+  const edited=structuredClone(builtInConfig);edited.revision++
+  expect(guidedSequence(plan.visible,doc,'detailed',edited)).toEqual(plan.visible)
+})
+
+test('relationship selectors use role capacity, configured sources and context',()=>{
+  const base=sample(),doc=twoWearers(base)
+  const tag=base.context.definitions.definitions[0]
+  tag.signatures.push(signature.parse({id:'group',slots:[{id:'members',label:'Members',min:2,max:null,allowedTypes:['appearance']}]}))
+  const config=structuredClone(builtInConfig)
+  const question=config.questions.find(q=>q.id==='relationships')!
+  question.tagKeys=[tag.key]
+  const relation=()=>questionnaire(doc,base.context,'detailed',config).complete.find(s=>s.id==='relationships')!
+  expect(relation().relationshipOptions?.map(o=>o.signature.id)).toEqual(['group'])
+  config.rules=[]
+  config.profiles.forEach(p=>p.ruleIds=[])
+  question.context='character'
+  expect(relation().relationshipOptions).toEqual([])
+  question.context='scene'
+  question.tagKeys=[]
+  expect(relation().relationshipOptions?.some(o=>o.signature.id==='group')).toBe(true)
+  expect(relation().relationshipOptions?.some(o=>o.signature.id===tag.signatures[0].id)).toBe(false)
+  const categories=[{id:'root',primary:null,secondary:[]},{id:'leaf',primary:'root',secondary:[]}]
+  question.categoryId='root'
+  const scoped=()=>questionnaire(doc,base.context,'detailed',config,categories)
+  expect(scoped().complete.find(s=>s.id==='relationships')?.relationshipOptions).toEqual([])
+  question.includeDescendants=true
+  expect(scoped().complete.find(s=>s.id==='relationships')?.relationshipOptions?.map(o=>o.signature.id)).toEqual(['group'])
 })
