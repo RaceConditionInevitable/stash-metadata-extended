@@ -69,7 +69,7 @@ export function withSoundtrackQuestion(configuration:RuleConfig):RuleConfig {
 export function compatibleQuestions(before:RuleConfig, after:RuleConfig) {
   for(const old of before.questions) {
     const next=after.questions.find(q=>q.id===old.id)
-    const identity=(q:typeof old)=>JSON.stringify({...q,label:undefined,archived:undefined})
+    const identity=(q:typeof old)=>JSON.stringify({...q,name:undefined,label:undefined,archived:undefined})
     if(!next || identity(old)!==identity(next)) throw Error("Existing question "+old.id+" is referenced by saved answers or drafts. Create a new question and change profile membership instead.")
   }
   for(const old of before.profiles) if(!after.profiles.some(p=>p.id===old.id)) throw Error("Keep existing profile "+old.id+" for draft recovery.")

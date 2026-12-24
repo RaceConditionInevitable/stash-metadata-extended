@@ -32,7 +32,8 @@
   const open = $derived(compact ? drawer : expanded)
   const groups = [
     {label:'Library', items:routes.slice(0,8)},
-    {label:'Workflow', items:routes.slice(8)},
+    {label:'Workflow', items:[...routes.slice(8,10),routes[11]]},
+    {label:'Configuration', items:[routes[10]]},
     ...(preview ? [{label:'Development',items:[preview]}] : [])
   ]
   async function toggleNav() {
@@ -130,7 +131,7 @@
         {/if}
       {/key}
     {:else if current.id==="categories" || current.id==="all-tags"}
-      <Taxonomy {hash}/>
+      <Taxonomy {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
     {:else}
       {#key current.id}<Dashboard {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {/if}

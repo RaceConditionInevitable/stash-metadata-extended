@@ -218,6 +218,8 @@ def rules(args):
         rule_ids = {rule["id"]: rule.get("activation", "ground") for rule in new["rules"]}
         if any(activation not in ("ground", "profile") for activation in rule_ids.values()):
             raise ValueError()
+        if any("enabled" in rule and type(rule["enabled"]) is not bool for rule in new["rules"]):
+            raise ValueError()
         for profile in new["profiles"]:
             members = profile.get("ruleIds", [])
             if (not isinstance(members, list) or len(members) != len(set(members))

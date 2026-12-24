@@ -26,7 +26,7 @@ function range(low: number, high: number, op: string, value: number): Truth {
 }
 
 export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unknown,
-  categories: RuleCategory[], overrides: readonly string[] = [], profileId?:string) {
+  categories: RuleCategory[], overrides: readonly string[] = [], profileId?:string, previewRuleId?:string) {
   const validated = validateDomain(rawScene, rawContext)
   if (!validated.ok) throw new Error(JSON.stringify(validated.issues))
   const { scene, context } = validated
@@ -227,7 +227,8 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
   }
 
   const decisions: Decision[] = []
-  for (const rule of activeRules(config,profileId)) {
+  const selected=previewRuleId===undefined?activeRules(config,profileId):config.rules.filter(rule=>rule.id===previewRuleId)
+  for (const rule of selected) {
     for (const entity of groups[rule.context]) {
       const truth = evaluate(rule.when,new Map([['current',entity],['scene',root]]))
       for (const action of rule.actions) {

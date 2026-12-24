@@ -197,7 +197,10 @@ test('soundtrack catalog, usages and restore',async({page,context})=>{
   await expect(button('Soundtrack')).toHaveAttribute('aria-pressed','true')
   if(mode==='m11-create'){
     await page.goto(base+'#rules-profiles/profiles/quick')
-    await main.getByRole('button',{name:'+ Which songs are used in this scene? scene'}).click()
+    await button('+ Question').click()
+    const picker=page.getByRole('dialog',{name:'Attach reusable question'})
+    await picker.getByRole('radio',{name:'Which songs are used in this scene? scene'}).check()
+    await picker.getByRole('button',{name:'Attach',exact:true}).click()
     await button('Validate and review').click()
     await button('Save configuration').click()
     await expect(main.getByText(/Configuration saved/)).toBeVisible()

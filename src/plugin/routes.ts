@@ -9,7 +9,7 @@ export const routes = [
   { id: 'unknown-songs', title: 'Unidentified Songs', icon: 'M9 17V5l12-2v12 M9 17a3 3 0 1 1-6 0 M21 15a3 3 0 1 1-6 0' },
   { id: 'guided-tagger', title: 'Guided Tagger', icon: 'M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9' },
   { id: 'queue', title: 'Tagging queue', icon: 'M3 5h18 M3 12h18 M3 19h12' },
-  { id: 'rules-profiles', title: 'Rules & Profiles', icon: 'M3 7h5m5 0h8 M8 4h5v6H8z M3 17h10m5 0h3 M13 14h5v6h-5z' },
+  { id: 'rules-profiles', title: 'Administration', icon: 'M3 7h5m5 0h8 M8 4h5v6H8z M3 17h10m5 0h3 M13 14h5v6h-5z' },
   { id: 'saved-filters', title: 'Saved Filters', icon: 'M5 3h14v18l-7-5-7 5z' }
 ] as const
 

@@ -58,6 +58,9 @@ query TaxonomyTags($page: Int!, $ids: [ID!]) {
     tags { id name description image_path custom_fields updated_at parents { id } }
   }
 }
+query TagAliases($id: ID!) {
+  findTag(id: $id) { id aliases }
+}
 query ScenePage($filter: FindFilterType!, $criteria: SceneFilterType!) {
   findScenes(filter: $filter, scene_filter: $criteria) {
     count

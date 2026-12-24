@@ -48,3 +48,11 @@ A successful result carries a normalized copy of the scene and context. A failur
 - Review identity is the question ID plus typed entity in this scene. Only answered reviews can record explicitNone or excludedTagKeys. Missing assignments and unknown identities imply no negative answers. Draft status, origin, external keys and the previous projection are data only. This engine performs no native synchronization.
 
 Run the suite with npm.cmd test and the isolated core type check with node_modules/.bin/tsc.cmd -p tsconfig.core.json. The latter uses ES2022 without browser or Node ambient types.
+
+## M12A.4 assignment definitions and language
+
+Each signature keeps its own default `descriptionTemplate` and optional `roleDescriptions` keyed by slot ID. New templates use `{smx:tag}` and `{smx:role:<slot-id>}` for the full list in a named role. A perspective additionally supports `{smx:subject}` and `{smx:peers}` for the selected typed reference and its same-slot peers. A participant in two roles has two perspectives. Legacy `perspectiveTemplates` retain `{role}` and `{other:role}`; the latter removes the subject from the explicitly named role, even if it is another role. Neither form changes or adds an assignment.
+
+When a requested role list or peer list is empty, the new sentence is inapplicable. Use an applicable role description, then legacy wording for that role, then the default description, then the tag and named-role summary. Unknown and malformed tokens block authoring saves. Names are rendered as text once. Optional or unset slots, unknown entities and different cardinalities share the same renderer.
+
+`smx.tag.v1.revision` tracks the edit. `definitionRevision` is the assignment compatibility revision. Label and wording changes and backward-compatible extensions keep it. For a potentially breaking contract edit, SMX checks saved scene assignments and rule references before review and again before committing. A narrowing that still validates every affected scene keeps the compatibility revision. An incompatible change with affected assignments is blocked; when there are no affected assignments, the new incompatible contract advances the revision. Existing assignment documents are never rewritten as part of this operation. Existing paused drafts continue to use conservative snapshot conflict checks.

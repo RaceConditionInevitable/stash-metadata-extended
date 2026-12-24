@@ -8,10 +8,10 @@
   import {categoryChildren,primaryPath} from './taxonomyNavigation'
   import MediaGrid from './MediaGrid.svelte'
 
-  let {kind,selected,change,categories,definitions,selectedTags=[],changeTag,artwork=[],showArtwork=true,showKeys=true,showEligibleList=true,eligibleKeys,includeDescendants=true,collection=false,changePath,activePath=[]}:{
+  let {kind,selected,change,categories,definitions,selectedTags=[],changeTag,artwork=[],showArtwork=true,showKeys=true,showEligibleList=true,eligibleKeys,includeDescendants=true,collection=false,changePath,activePath=[],startVisual=false}:{
     kind:'category'|'tag'|'question'|'selection',collection?:boolean,activePath?:string[],changePath?:(path:string[])=>void,selected:string,change:(id:string)=>void,
     categories:Category[],definitions:Pick<Definition,'key'|'displayName'|'primaryCategoryId'|'secondaryCategoryIds'>[],selectedTags?:string[],changeTag?:(id:string)=>void,
-    artwork?:{key:string,native?:string,artwork:string|null}[],showArtwork?:boolean,showKeys?:boolean,showEligibleList?:boolean,eligibleKeys?:ReadonlySet<string>,includeDescendants?:boolean
+    artwork?:{key:string,native?:string,artwork:string|null}[],showArtwork?:boolean,showKeys?:boolean,showEligibleList?:boolean,eligibleKeys?:ReadonlySet<string>,includeDescendants?:boolean,startVisual?:boolean
   }=$props()
   const question=$derived(kind==='question'||kind==='selection')
   const eligible=$derived(eligibleKeys??new Set(definitions.map(d=>d.key)))
@@ -22,7 +22,7 @@
   const showsTags=$derived(kind!=='category')
   let open=$state(false)
   let expanded=$state<string[]>([])
-  let visual=$state(untrack(()=>kind==='selection'))
+  let visual=$state(untrack(()=>kind==='selection'||startVisual))
   let query=$state('')
   let path=$state<string[]>([])
   const currentId=$derived(path.at(-1))
@@ -181,6 +181,11 @@
         <nav class="trail" aria-label="Taxonomy path"><button onclick={()=>browse([])}>All categories</button>
           {#each path as id,i}<span>/</span><button onclick={()=>browse(path.slice(0,i+1))}>{categories.find(c=>c.id===id)?.label??id}</button>{/each}
         </nav>
+        {#if question&&currentId&&currentId!=='uncategorized'}
+          <button class="source" disabled={!available.has(currentId)} aria-pressed={selected===currentId}
+            aria-label={'Select category '+(categories.find(c=>c.id===currentId)?.label??currentId)}
+            onclick={()=>pick(currentId)}>Use this category as a source</button>
+        {/if}
         <MediaGrid size={110}>
           {#each currentId==='uncategorized'?[]:children(currentId??'') as row (row.id)}
             <div class="tile"><button class="tile-open" aria-label={'Open category '+row.label} onclick={()=>browse([...path,row.id])}>{#if showArtwork}<Picture src={image(row.artwork)} fallback={{kind:'tag',id:'category/'+row.id}}/>{/if}<strong>{row.label}</strong><small>{counts.get(row.id)?.size??0} tags</small></button>
@@ -220,6 +225,7 @@
   .tools,.trail{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
   .tools input{flex:1;min-width:100px}
   .tile{min-width:0;display:grid;gap:4px}
+  .source{justify-self:start;margin-bottom:8px}
   .tile-open{display:grid;gap:4px;text-align:left;min-width:0;overflow-wrap:anywhere;white-space:normal;padding:4px}
   .tile-open small{font-size:11px}
   .reference{display:grid;gap:4px;grid-column:1/-1;min-width:0}

@@ -60,10 +60,20 @@ export function perspectives(
 
 const descriptionToken = /\{smx:(subject|peers|tag|role:([A-Za-z][A-Za-z0-9_-]*))\}/g
 
-export function validDescription(text:string, roles:ReadonlySet<string>, perspective:boolean) {
+export function descriptionProblems(text:string, roles:ReadonlySet<string>, perspective:boolean) {
+  const problems=new Set<string>()
   const rest=text.replace(descriptionToken,(token,kind:string,role:string|undefined)=>
-    role ? roles.has(role)?'':token : kind==='tag'||perspective?'':token)
-  return !/[{}]/.test(rest)
+    {
+      if(role ? !roles.has(role) : kind!=='tag'&&!perspective) problems.add('Unavailable placeholder '+token)
+      return ''
+    })
+  const remainder=rest.replace(/\{[^{}]+\}/g,token=>{problems.add('Unknown placeholder '+token);return ''})
+  if(/[{}]/.test(remainder)) problems.add('Malformed placeholder: check the braces.')
+  return [...problems]
+}
+
+export function validDescription(text:string, roles:ReadonlySet<string>, perspective:boolean) {
+  return descriptionProblems(text,roles,perspective).length===0
 }
 
 // A missing optional role or peer makes the whole template inapplicable.
@@ -83,7 +93,7 @@ export function assignmentDescription(fact:Assignment, signature:Signature, tag:
     })
     return missing?undefined:result
   }
-  if(active) {
+  if(active && slots[active.slotId]?.some(ref=>refKey(ref)===refKey(active.subject))) {
     const text=render(signature.roleDescriptions?.[active.slotId],true)
     if(text) return text
     const legacy=perspectives(fact,signature,label).find(p=>p.slotId===active.slotId&&refKey(p.subject)===refKey(active.subject))

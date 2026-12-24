@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte'
   type Panel = 'Filters'|'Inspector'
-  let {children,filters,inspector,visible=true,expanded=false}: {children:Snippet,filters:Snippet,inspector:Snippet,visible?:boolean,expanded?:boolean} = $props()
+  let {children,filters,inspector,visible=true,expanded=false,inspectorTitle='Inspector'}:
+    {children:Snippet,filters?:Snippet,inspector:Snippet,visible?:boolean,expanded?:boolean,inspectorTitle?:string} = $props()
   let width = $state(0)
   let panel = $state<Panel>()
   $effect(()=>{if(!visible) panel=undefined})
   let preferOverlay = $state(false)
-  const canDock = $derived(width >= (panel==='Filters'&&expanded?1100:1480))
+  const canDock = $derived(width >= (!filters?1060:panel==='Filters'&&expanded?1100:1480))
   const overlay = $derived(!canDock || preferOverlay)
   let opener:HTMLElement|null = null
   let aside = $state<HTMLElement>()
@@ -42,16 +43,16 @@
   <div inert={!!panel && overlay}>{@render children()}</div>
   {#if panel}
     {#if overlay}<button class="scrim" tabindex="-1" aria-label="Dismiss workspace" onclick={close}></button>{/if}
-    <aside aria-label={panel} bind:this={aside} tabindex="-1" data-layout={overlay?'overlay':'docked'}>
+    <aside aria-label={panel==='Inspector'?inspectorTitle:panel} bind:this={aside} tabindex="-1" data-layout={overlay?'overlay':'docked'}>
       <header>
-        <h2>{panel}</h2>
+        <h2>{panel==='Inspector'?inspectorTitle:panel}</h2>
         {#if canDock}<button onclick={()=>preferOverlay=!preferOverlay}>{overlay?'Dock':'Overlay'}</button>{/if}
         <button aria-label="Close workspace" onclick={close}>✕</button>
       </header>
-      <button class="switch" onclick={()=>show(panel==='Filters'?'Inspector':'Filters')}>
+      {#if filters}<button class="switch" onclick={()=>show(panel==='Filters'?'Inspector':'Filters')}>
         {panel==='Filters'?'Show inspector':'Show filters'} →
-      </button>
-      {#if panel==='Filters'}{@render filters()}{:else}{@render inspector()}{/if}
+      </button>{/if}
+      {#if panel==='Filters'&&filters}{@render filters()}{:else}{@render inspector()}{/if}
     </aside>
   {/if}
 </div>
@@ -66,4 +67,5 @@
   header h2:first-child { margin-right:auto }
   aside .switch { margin:8px 0 16px; border:none; color:var(--accent); padding-left:0 }
   div > button.scrim { position:fixed; inset:var(--bar) 0 0; width:100%; z-index:3; border:none; background:var(--overlay) }
+  @media(max-width:1059px){.docked{padding-right:0}}
 </style>

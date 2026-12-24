@@ -374,7 +374,7 @@ def check_gallery(expected):
     bundle = "".join(p.read_text(encoding="utf-8") for p in assets.iterdir())
     for marker in (
         "dev/components", "Violet crossing", "Narrow preview", "swatches",
-        "Fixture view", "Draft note", "Contextual conditions",
+        "Fixture view", "Draft note", "Layout preview only",
     ):
         require((marker in bundle) == expected, f"Unexpected gallery bundle: {marker}")
 

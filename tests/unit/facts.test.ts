@@ -3,6 +3,7 @@ import {cleanup,fireEvent,render} from '@testing-library/svelte'
 import {sample,twoWearers} from '../m3/sample'
 import {factView,newFact,participants,relationshipKeys} from '../../src/core/facts'
 import {signature} from '../../src/core/model'
+import {assignmentDescription,descriptionProblems,factKey} from '../../src/core/relationships'
 import {validateDomain} from '../../src/core/validate'
 import type {SceneDetail} from '../../src/adapters/stash/probe'
 import Facts from '../../src/ui/scenes/Facts.svelte'
@@ -99,4 +100,31 @@ test('mixed slots render one canonical assignment with independent current-membe
   expect(doc.assignments.filter(f=>f.id==='protect')).toHaveLength(1)
   sig.descriptionTemplate='{smx:subject} invalid default'
   expect(validateDomain(doc,base.context).ok).toBe(false)
+})
+
+test.each([
+  [1,3],[3,1],[3,2],[3,2,2]
+])('role arrays remain independent in a %j sample structure',(...counts)=>{
+  const slots=counts.map((count,i)=>({id:'role'+i,label:'Role '+i,allowedTypes:['appearance'],min:1,max:count===1?1:null,ordered:i===0}))
+  const sig=signature.parse({id:'mixed',slots:[...slots,{id:'optional',label:'Optional',allowedTypes:['appearance'],min:0,max:1}],
+    descriptionTemplate:slots.map(s=>'{smx:role:'+s.id+'}').join(' → '),
+    roleDescriptions:Object.fromEntries(slots.map(s=>[s.id,'{smx:subject} with {smx:peers}']))})
+  const base=sample(), def=base.context.definitions.definitions[0]
+  const fact=newFact('one-assignment',def,sig,base.context.sceneId)
+  let participant=1
+  for(const [i,count] of counts.entries()) {
+    fact.slots['role'+i]=Array.from({length:count},()=>({type:'appearance',id:String(participant++)}))
+  }
+  const key=factKey(fact,sig)
+  for(const [i,count] of counts.entries()){
+    const role='role'+i,members=fact.slots[role]
+    const active={slotId:role,subject:members.at(-1)!}
+    const text=assignmentDescription(fact,sig,'Mixed',ref=>ref.id,active)
+    if(count>1) expect(text).toContain(`${active.subject.id} with ${members[0].id}`)
+    else expect(text).toBe(assignmentDescription(fact,sig,'Mixed',ref=>ref.id))
+  }
+  expect(fact.id).toBe('one-assignment')
+  expect(factKey(fact,sig)).toBe(key)
+  expect(descriptionProblems('{smx:role:invalid}',new Set(['role0']),false)).toHaveLength(1)
+  expect(descriptionProblems('{{smx:tag}}',new Set(['role0']),false)).toContain('Malformed placeholder: check the braces.')
 })

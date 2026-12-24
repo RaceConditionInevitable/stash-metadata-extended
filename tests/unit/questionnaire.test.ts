@@ -13,6 +13,22 @@ import {resolveRoute,sceneKey,workflow} from '../../src/plugin/routes'
 const metadata={title:'Test',date:null,director:'',code:'',rating100:null,organized:false,urls:[],details:''}
 afterEach(()=>{cleanup();vi.unstubAllGlobals();forget('s')})
 
+test('replacement changes only selected references, including nested predicates',()=>{
+  const config=structuredClone(builtInConfig)
+  config.questions.push({...config.questions.find(q=>q.id==='relationships')!,id:'new-relationship'})
+  config.rules.push({id:'watch',context:'scene',priority:0,severity:'soft',
+    when:{op:'all',args:[{op:'not',arg:{op:'reviewed',target:'scene',questionId:'relationships'}}]},
+    actions:[{type:'require',questionId:'relationships'}]})
+  const original=structuredClone(config.questions)
+  expect(questionReferences(config,'relationships').rules.map(r=>r.id)).toEqual(['pair-required','watch'])
+  replaceQuestionReferences(config,'relationships','new-relationship',new Set(['detailed']),new Set(['watch']))
+  expect(config.questions).toEqual(original)
+  expect(questionReferences(config,'relationships').rules.map(r=>r.id)).toEqual(['pair-required'])
+  expect(questionReferences(config,'new-relationship').profiles.map(p=>p.id)).toEqual(['detailed'])
+  expect(config.rules[1].when).toEqual({op:'all',args:[{op:'not',arg:{op:'reviewed',target:'scene',questionId:'new-relationship'}}]})
+  expect(config.rules[1].actions).toEqual([{type:'require',questionId:'new-relationship'}])
+})
+
 test('distinct contexts share canonical answers through profile and membership changes',()=>{
   const base=sample(),doc=twoWearers(base)
   base.context.definitions.definitions[0].secondaryCategoryIds=['other','another']
@@ -354,3 +370,4 @@ test('relationship selectors use role capacity, configured sources and context',
   question.includeDescendants=true
   expect(scoped().complete.find(s=>s.id==='relationships')?.relationshipOptions?.map(o=>o.signature.id)).toEqual(['group'])
 })
+import {questionReferences,replaceQuestionReferences} from '../../src/core/rules/questions'

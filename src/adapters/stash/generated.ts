@@ -17,6 +17,7 @@ export const queries = {
   "Sync": "query Sync($scene: ID!) {\n  findScene(id: $scene) {\n    id\n    updated_at\n    title\n    date\n    details\n    director\n    code\n    rating100\n    organized\n    urls\n    custom_fields\n    files {\n      id\n      duration\n    }\n    tags {\n      id\n    }\n    performers {\n      id\n    }\n  }\n}",
   "Links": "query Links($tags: [ID!]!, $people: [ID!]!) {\n  findTags(ids: $tags, filter: {per_page: 100}) {\n    tags {\n      id\n    }\n  }\n  findPerformers(ids: $people, filter: {per_page: 100}) {\n    performers {\n      id\n    }\n  }\n}",
   "TaxonomyTags": "query TaxonomyTags($page: Int!, $ids: [ID!]) {\n  findTags(\n    ids: $ids\n    filter: {page: $page, per_page: 100, sort: \"id\", direction: ASC}\n  ) {\n    count\n    tags {\n      id\n      name\n      description\n      image_path\n      custom_fields\n      updated_at\n      parents {\n        id\n      }\n    }\n  }\n}",
+  "TagAliases": "query TagAliases($id: ID!) {\n  findTag(id: $id) {\n    id\n    aliases\n  }\n}",
   "ScenePage": "query ScenePage($filter: FindFilterType!, $criteria: SceneFilterType!) {\n  findScenes(filter: $filter, scene_filter: $criteria) {\n    count\n    scenes {\n      id\n      title\n      date\n      files {\n        id\n        basename\n        duration\n        width\n        height\n      }\n      tags {\n        id\n        name\n      }\n      performers {\n        id\n        name\n      }\n      paths {\n        screenshot\n      }\n    }\n  }\n}",
   "SceneDetail": "query SceneDetail($id: ID!) {\n  findScene(id: $id) {\n    id\n    updated_at\n    title\n    date\n    details\n    director\n    code\n    rating100\n    organized\n    urls\n    custom_fields\n    files {\n      id\n      basename\n      duration\n      width\n      height\n    }\n    tags {\n      id\n      name\n    }\n    performers {\n      id\n      name\n      image_path\n    }\n    paths {\n      screenshot\n      stream\n    }\n  }\n}",
   "SceneTags": "query SceneTags($filter: FindFilterType!) {\n  findTags(filter: $filter) {\n    count\n    tags {\n      id\n      name\n    }\n  }\n}",
@@ -2098,6 +2099,13 @@ export type TaxonomyTagsQueryVariables = Exact<{
 
 
 export type TaxonomyTagsQuery = { __typename?: 'Query', findTags: { __typename?: 'FindTagsResultType', count: number, tags: Array<{ __typename?: 'Tag', id: string, name: string, description?: string | null, image_path?: string | null, custom_fields: Record<string, unknown>, updated_at: unknown, parents: Array<{ __typename?: 'Tag', id: string }> }> } };
+
+export type TagAliasesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type TagAliasesQuery = { __typename?: 'Query', findTag?: { __typename?: 'Tag', id: string, aliases: Array<string> } | null };
 
 export type ScenePageQueryVariables = Exact<{
   filter: FindFilterType;

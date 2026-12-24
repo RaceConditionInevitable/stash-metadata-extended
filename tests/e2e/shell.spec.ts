@@ -54,7 +54,7 @@ test('Stash loader and shell', async ({page}) => {
     ['scenes', 'Scenes'], ['characters', 'Characters'],
     ['unknown-characters', 'Unknown Characters'], ['categories', 'Categories'],
     ['all-tags', 'All Tags'], ['songs', 'Songs'], ['unknown-songs','Unidentified Songs'], ['guided-tagger', 'Guided Tagger'],
-    ['rules-profiles', 'Rules & Profiles'], ['queue','Tagging queue'], ['saved-filters', 'Saved Filters'],
+    ['rules-profiles', 'Administration'], ['queue','Tagging queue'], ['saved-filters', 'Saved Filters'],
     ['dashboard', 'Dashboard']
   ]
   for (const [slug, title] of routes) {
@@ -62,7 +62,7 @@ test('Stash loader and shell', async ({page}) => {
     if (slug === 'scenes') await link.press('Enter')
     else await link.click()
     await expect(page).toHaveURL(path + '#' + slug)
-    await expect(page.locator('h1')).toHaveText(title)
+    await expect(page.locator('h1')).toHaveText(slug==='rules-profiles'?'Configuration':title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
     await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs','guided-tagger','rules-profiles','queue','saved-filters'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)

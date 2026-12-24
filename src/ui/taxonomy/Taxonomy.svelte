@@ -2,12 +2,11 @@
   import { onMount,tick } from 'svelte'
   import { ZodError } from 'zod'
   import { detailId } from '../../plugin/routes'
-  import { indexSnapshot,links,plan,type Edit,type Snapshot } from '../../core/taxonomy'
+  import { indexSnapshot,plan,type Edit,type Snapshot } from '../../core/taxonomy'
   import { stashTransport,taxonomyRepository } from '../../adapters/stash/taxonomy'
   import { all,categories,category,edit,manage,mappings,addTag,split,unclassified,view,withOrigin } from './routes'
-  import { image,paths } from './catalog'
-  import {nativeImage,type Upload} from '../../adapters/stash/artwork'
-  import Picture from './Picture.svelte'
+  import { paths } from './catalog'
+  import type {Upload} from '../../adapters/stash/artwork'
   import Catalog from './Catalog.svelte'
   import Browser from './Browser.svelte'
   import Manager from './Manager.svelte'
@@ -16,7 +15,7 @@
   import Notice from '../shared/Notice.svelte'
   import Confirm from '../shared/Confirm.svelte'
 
-  let {hash}:{hash:string}=$props()
+  let {hash,guard}:{hash:string,guard?:(dirty:boolean)=>void}=$props()
   let address=$derived(split(hash))
   let route=$derived(address.route)
   let origin=$derived(address.origin)
@@ -89,16 +88,20 @@
     }
     approved=false
     saved=failure=''
+    busy=true
     try {
       upload=file
-      proposal=plan(data,change,instance,paths)
+      const next=await repo.check(plan(data,change,instance,paths),instance)
+      if(disposed)return
+      proposal=next
+      busy=false
       await tick()
       confirm?.show()
     } catch(error) {
       failure=message(error)
       await tick()
       container.querySelector<HTMLElement>('[role=alert]')?.scrollIntoView({block:'center'})
-    }
+    } finally {busy=false}
   }
   function reconcile(action:'resume'|'abandon'){
     recovery=action
@@ -121,6 +124,7 @@
       stale=false
       saved=base.registry.pending && recovery==='abandon'?'Pending operation closed. Verified updates retained.':'Changes saved and verified.'
       if(hash===start && route===addTag) {
+        guard?.(false)
         const ids=new Set(base.tags.map(t=>t.id))
         const created=next.tags.filter(t=>!ids.has(t.id))
         location.hash=created.length===1?withOrigin(view(created[0].id),origin):all
@@ -128,7 +132,10 @@
       if(hash===start && (route===manage || categoryEdit))
         location.hash=categoryEdit && next.categories.some(c=>c.id===categoryEdit)?category(categoryEdit):
           returnSource && next.categories.some(c=>c.id===returnSource.id)?origin:categories
-      if(editing && hash===start) location.hash=withOrigin(view(editing),origin)
+      if(editing && hash===start) {
+        guard?.(false)
+        location.hash=withOrigin(view(editing),origin)
+      }
       window.scrollTo(0,0)
     } catch(error) {
       failure=message(error)+' Save not verified. Check the latest server state before trying again.'
@@ -185,45 +192,14 @@
               {#key hash}<Manager categories={data.categories} {original} parent={!original && source?.kind==='branch'?source.id:null} {review}/>{/key}
             {:else if route===addTag}
               <h1 tabindex="-1">Add tag</h1>
-              {#key hash}<TagEditor {instance} categories={data.categories} {review} cancel={origin}
+              {#key hash}<TagEditor {instance} categories={data.categories} {review} {guard} cancel={origin}
                 primary={source?.kind==='leaf'?source.id:null}/>{/key}
-            {:else if tag && editing}
-              <h1 tabindex="-1">Edit {tag.name}</h1>
-              {#key tag}<TagEditor {tag} {instance} categories={data.categories} {review}
-                cancel={withOrigin(view(tag.id),origin)}/>{/key}
-            {:else if tag && viewing}
-              {@const ext=tag.extension}
-              {@const src=nativeImage(tag)??image(ext?.artwork)}
-              <a href={origin}>← Back to {index.byId.get(detailId(origin,categories+'/view')??'')?.label??
-                (origin===unclassified?'Uncategorized tags':'All Tags')}</a>
-              <div class="detail">
-                <Picture alt={tag.name} {src} fallback={{kind:'tag',id:tag.id}}/>
-                <div>
-                  <h1 tabindex="-1">{tag.name}</h1>
-                  <p>{tag.description||'No description'}</p>
-                  <a class="action" href={withOrigin(edit(tag.id),origin)}>Edit tag</a>
-                  <h2>Memberships</h2>
-                  {#each ext?links(ext):[] as leaf,i}
-                    <p>{i?'Secondary':'Primary'} ·
-                      {#each index.trail(leaf) as c,j}
-                        {j?' / ':''}<a href={category(c.id)}>{c.label}</a>
-                      {/each}
-                    </p>
-                  {:else}<p>{ext?'Unclassified':'Legacy · not yet classified'}</p>{/each}
-                  <h2>Native tag {tag.id}</h2>
-                  <p>Genre parents · {tag.parents.map(id=>data?.tags.find(t=>t.id===id)?.name??id).join(', ')||'None'}</p>
-                  <p>Instance · {data.registry.instanceId??'No registry yet'}</p>
-                  {#if ext}
-                    <h2>Definition {ext.definitionRevision}</h2>
-                    {#each ext.signatures as sig}
-                      <h3>{sig.id} · {sig.intervalPolicy} intervals</h3>
-                      {#each sig.slots as slot}
-                        <p>{slot.label} ({slot.id}) · {slot.allowedTypes.join(', ')} · {slot.min}–{slot.max??'∞'}</p>
-                      {/each}
-                    {/each}
-                  {/if}
-                </div>
-              </div>
+            {:else if tag && (editing || viewing)}
+              {#key hash}<TagEditor {tag} {instance} categories={data.categories} {review} {guard}
+                initialEdit={!!editing} trail={index.trail} cancel={origin}
+                editLink={withOrigin(edit(tag.id),origin)} cancelEdit={withOrigin(view(tag.id),origin)}
+                backLabel={index.byId.get(detailId(origin,categories+'/view')??'')?.label??(origin===unclassified?'Uncategorized tags':'All Tags')}
+                parents={tag.parents.map(id=>data?.tags.find(t=>t.id===id)?.name??id)}/>{/key}
             {:else}
               <h1 tabindex="-1">Record not found</h1>
               <a href={route.startsWith(categories)?categories:all}>Back to collection</a>
@@ -240,8 +216,8 @@
       {:else if proposal}
         <ReviewChanges base={data} {proposal}/>
         {#if proposal.migrations.length}
-          <Notice kind="conflict" message={'Migration review required for '+proposal.migrations.join(', ')+'. Existing assignments may need remapping. No scene will be migrated.'}/>
-          <label><input type="checkbox" bind:checked={approved}/> I reviewed definition revisions and migration impact</label>
+          <Notice kind="conflict" message={'Assignment compatibility change: '+proposal.migrations.join(', ')+'. The save checks existing scenes and configuration again before writing.'}/>
+          <label><input type="checkbox" bind:checked={approved}/> I reviewed the assignment compatibility impact</label>
         {/if}
       {/if}
     </Confirm>
@@ -252,9 +228,5 @@
   .taxonomy :global(a:not(.item)) { color:var(--accent) }
   .page { padding:var(--margin); display:grid; gap:12px; grid-template-columns:minmax(0,1fr); justify-items:start }
   .page :global(form) { width:100% }
-  .detail { display:grid; grid-template-columns:min(35%,300px) minmax(0,1fr); width:100%; gap:16px }
-  .action { display:inline-block; padding:6px 12px; border:1px solid var(--edge); text-decoration:none }
-  .detail h2 { margin-top:16px }
   p { color:var(--sub); margin:8px 0 }
-  @media(max-width:600px){ .detail { grid-template-columns:minmax(0,1fr) } }
 </style>

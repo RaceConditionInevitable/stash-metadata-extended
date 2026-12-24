@@ -2,6 +2,7 @@
 import {expect,test} from 'vitest'
 import { indexLibrary,newExtension,plan,type Category,type Library,type Tag } from '../../src/core/taxonomy'
 import seed from '../../catalog/tag-definitions.seed.json'
+import {entityTypeChoice,entityTypeChoicesFor,entityTypeLabel,signatureLabel} from '../../src/ui/taxonomy/signatureHelpers'
 
 const instance='997ed08a-74f9-41e6-a69d-5e8a6c8c20dc'
 const paths=new Set(seed.definitions.map(d=>d.key))
@@ -75,6 +76,19 @@ test('definition changes are flagged, stale revisions blocked',()=>{
   changed.extension!.definitionRevision++
   expect(()=>plan(data,edit,instance,paths)).toThrow(/Stale/)
 })
+test('wording, stable role labels and widened bounds preserve assignment compatibility',()=>{
+  const data=sample(),changed=structuredClone(data.tags[0])
+  const sig=changed.extension!.signatures[0]
+  sig.slots[0].label='New label'
+  sig.slots[0].max=null
+  sig.descriptionTemplate='{smx:role:target} has {smx:tag}'
+  sig.roleDescriptions={target:'{smx:subject} is tagged'}
+  sig.perspectiveTemplates={target:'Was tagged {target}'}
+  const preview=plan(data,{type:'tags',values:[changed]},instance,paths)
+  expect(preview.migrations).toEqual([])
+  expect(preview.writes[0].after.extension).toMatchObject({revision:2,definitionRevision:1})
+  expect(preview.writes[0].after.extension!.signatures[0]).toEqual(sig)
+})
 test('catalog identity uses exact original paths, including both Pop and Rap pairs',()=>{
   expect(paths.size).toBe(177)
   for(const name of ['Pop','Rap']) {
@@ -86,4 +100,19 @@ test('catalog identity uses exact original paths, including both Pop and Rap pai
     data.tags.forEach((t,i)=>t.extension!.catalogKey=keys[i])
     expect([...index(data).mappings.keys()]).toEqual(keys)
   }
+})
+
+test('signature helper labels merge character and performer without exposing IDs',()=>{
+  expect(entityTypeChoice(['character'])).toBe('character-performer')
+  expect(entityTypeChoice(['performer'])).toBe('character-performer')
+  expect(entityTypeLabel(['performer'])).toBe('Character / Performer')
+  expect(entityTypeChoicesFor(['scene']).map(choice=>choice.label)).toEqual([
+    'Character / Performer','Appearance','Scene','Song','Recording','Song usage'
+  ])
+  expect(entityTypeChoicesFor(['scene','character'])[0]).toMatchObject({
+    value:'custom:character-performer+scene',label:'Scene · Character / Performer'
+  })
+  expect(signatureLabel({slots:[
+    {id:'protectors',label:'Protectors'},{id:'protected',label:'Protected'}
+  ]} as never)).toBe('Protectors → Protected')
 })

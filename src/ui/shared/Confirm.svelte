@@ -1,7 +1,8 @@
 <script lang="ts">
   import type {Snippet} from 'svelte'
-  let {title,children,confirm,action='Confirm',cancel,blocked}:{
-    title:string,children?:Snippet,confirm:()=>void,action?:string,cancel?:()=>void,blocked?:boolean
+  let {title,children,confirm,action='Confirm',cancel,blocked,tone}:{
+    title:string,children?:Snippet,confirm:()=>void,action?:string,cancel?:()=>void,blocked?:boolean,
+    tone?:'success'|'danger'
   } = $props()
   const id = $props.id()
   let dialog:HTMLDialogElement
@@ -35,7 +36,8 @@
   {@render children?.()}
   <footer>
     <button type="button" onclick={()=>finish(false)}>Cancel</button>
-    <button type="button" data-primary disabled={blocked} onclick={()=>finish(true)}>{action}</button>
+    <button type="button" class:success={tone==='success'} class:danger={tone==='danger'}
+      data-primary={tone===undefined?true:undefined} disabled={blocked} onclick={()=>finish(true)}>{action}</button>
   </footer>
 </dialog>
 
@@ -45,4 +47,6 @@
   dialog::backdrop { background:var(--scrim) }
   h2 { margin:0 0 1rem; font-size:18px }
   footer { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; justify-content:end }
+  button.success{color:var(--success);border-color:var(--success);background:color-mix(in srgb,var(--success) 14%,var(--panel))}
+  button.danger{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,var(--panel))}
 </style>

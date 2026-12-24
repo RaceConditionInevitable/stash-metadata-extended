@@ -32,6 +32,16 @@ const truth = (when:unknown, doc=scene()) => run([rule(when)],doc).decisions[0].
 const negate = (arg:unknown) => ({op:'not',arg})
 const root = {type:'scene' as const,id:fixture.sceneId}
 
+test('disabled rules retain memberships and only run in a deliberate preview',()=>{
+  const profile=config.profiles[0].id
+  const disabled={...rule(yes),activation:'profile',enabled:false}
+  const input={...config,profiles:[{...config.profiles[0],ruleIds:[disabled.id]}],rules:[disabled]}
+  expect(parse(input).profiles[0].ruleIds).toEqual([disabled.id])
+  expect(evaluateRules(input,scene(),context,categories,[],profile).decisions).toEqual([])
+  expect(evaluateRules(input,scene(),context,categories,[],undefined,disabled.id).decisions.map(d=>d.truth)).toEqual([true])
+  expect(evaluateRules({...input,rules:[{...disabled,enabled:undefined}]},scene(),context,categories,[],profile).decisions.map(d=>d.truth)).toEqual([true])
+})
+
 test('existing fixture profiles and rules resolve against the catalog and exact wearer role',()=>{
   const parsed = parse(config)
   expect(parsed.profiles).toEqual(config.profiles)

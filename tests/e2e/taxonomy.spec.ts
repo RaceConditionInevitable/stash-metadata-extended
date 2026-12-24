@@ -135,17 +135,20 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
       buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')})
     await expect(main.getByRole('alert')).toContainText('simple static SVG')
     await upload()
-    await button('Add signature').click()
-    await main.getByLabel('Signature ID').last().fill('appearance')
-    await main.getByLabel('Slot ID').last().fill('wearer')
-    await main.getByLabel('Slot label').last().fill('Wearer')
-    await main.getByRole('checkbox',{name:'scene',exact:true}).last().uncheck()
-    await main.getByRole('checkbox',{name:'appearance',exact:true}).last().check()
+    await button('Assignment definition').click()
+    await button('+ Signature').click()
+    await page.getByRole('dialog',{name:'Add assignment signature'}).getByRole('button',{name:'Add signature',exact:true}).click()
+    await main.getByText('Advanced signature constraints',{exact:true}).click()
+    await main.getByLabel('Signature ID').fill('appearance')
+    await main.getByText('Edit role',{exact:true}).click()
+    await main.getByText('Advanced role constraints',{exact:true}).click()
+    await main.getByLabel('Slot ID').fill('wearer')
+    await main.getByLabel('Role name').fill('Wearer')
+    await main.getByLabel('Eligible entity type',{exact:true}).selectOption('appearance')
     await button('Review changes').click()
-    await expect(button('Save changes')).toBeDisabled()
-    await main.getByLabel('I reviewed definition revisions and migration impact').check()
     await save()
-    await expect(main.getByText('Wearer (wearer) · appearance · 1–1')).toBeVisible()
+    await expect(main.locator('.signature-summary')).toContainText('Wearer')
+    await expect(main.locator('.signature-summary')).not.toContainText('appearance')
     await link('Edit tag').click()
     await main.getByLabel('Description').fill('Revised action')
     await button('Review changes').click()
@@ -229,7 +232,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
   await expect(link('SMX Action').locator('img')).toHaveJSProperty('naturalWidth',84)
   await link('New native tag').click()
   await expect(main.getByRole('paragraph').filter({hasText:'Created in SMX'})).toBeVisible()
-  await expect(main.getByRole('heading',{name:'Definition 1'})).toBeVisible()
+  await expect(main.getByText('1 assignment signature',{exact:true})).toBeVisible()
   await link('← Back to All Tags').click()
   await page.setViewportSize({width:1440,height:900})
   await capture('tags')
@@ -276,7 +279,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
       [path+categoryEditor,'Edit Music'],[path+'#all-tags/add','Add tag'],
       [path+'#all-tags/catalog','Catalog mappings'],
       [path+'#all-tags','All Tags'],[path+'#all-tags/uncategorized','Uncategorized tags'],
-      [detailUrl,'SMX Action'],[editUrl,'Edit SMX Action']
+      [detailUrl,'SMX Action'],[editUrl,'SMX Action']
     ]
     for(const [url,name] of direct){
       await page.goto(path+'#dashboard')
@@ -311,7 +314,7 @@ test('M4 isolated taxonomy '+mode,async ({page,context})=>{
     await button('Remove artwork').click()
     await button('Review changes').click()
     await save()
-    await expect(main.locator('.detail [data-cover="tag"]')).toBeVisible()
+    await expect(main.locator('.tag-detail [data-cover="tag"]')).toBeVisible()
   }
   await page.getByRole('link',{name:'Classic Stash'}).click()
   await expect(page).toHaveURL('/')

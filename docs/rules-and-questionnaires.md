@@ -72,3 +72,11 @@ Field equals with Gender uses the six choices from the pinned Stash v0.32.1 Gend
 ### M11 optional soundtrack question
 
 In the profile editor, add **Which songs are used in this scene?** from **Add existing question**. The stable scene-level question ID is `soundtrack`, shared with the Free-form Soundtrack review. Existing profiles, including Quick and Detailed, keep their previous membership until the user adds this question. Move it within the sequence or conditionally hide it with a rule. Removing the question or hiding it preserves saved usages and review state. Selecting Free-form opens the metadata tabs while retaining the shared draft and rule validation.
+
+## M12A.4 configuration workflow
+
+**Configuration** has separate Profiles, Questions and Rules collections. The existing `#rules-profiles` routes still resolve, with `#rules-profiles/questions/{id}` for question details. A profile edits a sequence of canonical references: attach, drag or use the keyboard move controls, and detach without deleting the question. The sequence preview shows context without sorting the saved order.
+
+The Questions collection includes unattached and archived records. Search by name or prompt and filter by context or unused status. A tag-selection question can reference one dynamic category subtree and explicit tag IDs through the shared Visual/Tree browser. The preview uses eligible signatures and deduplicated current descendants. Name and prompt can be edited in place. To change selection semantics or context, duplicate the question and explicitly replace the chosen profile or rule references. Answers stay on the original ID, including answers in paused scene drafts.
+
+Rules read as IF and THEN blocks, with optional starting templates and advanced settings. An absent `enabled` flag means enabled. Disabling preserves rule configuration and profile memberships. It removes the rule from ordinary evaluation, including ordinary ground/profile diagnostic runs. **Selected rule only (including disabled)** deliberately evaluates that rule in the read-only preview. Severity, scope, priority, activation, requirements and completeness keep their existing meanings. The three views share a staged configuration and one revision-checked save.

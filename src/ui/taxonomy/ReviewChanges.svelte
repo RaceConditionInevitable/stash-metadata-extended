@@ -3,6 +3,7 @@
   import { equal,links } from '../../core/taxonomy'
   import { indexSnapshot } from '../../core/taxonomy'
   import { paths } from './catalog'
+  import {entityTypeLabel} from './signatureHelpers'
   import Review from '../shared/Review.svelte'
   let {base,proposal}:{base:Snapshot,proposal:Journal|ReturnType<typeof plan>}=$props()
   const labels=$derived(new Map([...base.categories,...proposal.categories].map(c=>[c.id,c.label])))
@@ -13,6 +14,27 @@
   function describe(row?:Category) {
     return row?[row.label,row.kind,'order '+row.order,membership(row),row.description,row.artwork].filter(Boolean).join(' · '):'None'
   }
+  function signatureChanges(before:TagSignatures,after:TagSignatures) {
+    const change:{label:string,before:string,after:string}[]=[]
+    function add(label:string,a:string,b:string){if(a!==b)change.push({label,before:a,after:b})}
+    for(const id of new Set([...before,...after].map(s=>s.id))){
+      const old=before.find(s=>s.id===id),next=after.find(s=>s.id===id)
+      const structure=(sig:TagSignatures[number]|undefined)=>sig?sig.slots.map(slot=>
+        `${slot.label} (${slot.id}): ${entityTypeLabel(slot.allowedTypes)} · ${slot.min}–${slot.max??'∞'}`+
+        `${slot.ordered?' · ordered':''}${slot.allowDuplicates?' · duplicates allowed':''}${slot.exclusiveGroup?' · exclusive '+slot.exclusiveGroup:''}`
+      ).join('; ') + ` · ${sig.intervalPolicy} intervals · distinct by ${sig.distinctBy}`+
+        `${sig.repeatable?' · repeatable':''}${sig.allowSameEntityAcrossSlots?' · shared participants allowed':''}`:'—'
+      add(`${id} · Structure`,structure(old),structure(next))
+      add(`${id} · Default description`,old?.descriptionTemplate??'—',next?.descriptionTemplate??'—')
+      for(const field of ['roleDescriptions','perspectiveTemplates'] as const){
+        const left=old?.[field]??{},right=next?.[field]??{}
+        for(const slot of new Set([...Object.keys(left),...Object.keys(right)]))
+          add(`${id} · ${slot} ${field==='roleDescriptions'?'perspective':'legacy template'}`,left[slot]??'—',right[slot]??'—')
+      }
+    }
+    return change
+  }
+  type TagSignatures = NonNullable<Snapshot['tags'][number]['extension']>['signatures']
   const changes=$derived.by(()=>{
     const before=new Map(base.categories.map(c=>[c.id,c]))
     const after=new Map(proposal.categories.map(c=>[c.id,c]))
@@ -63,7 +85,8 @@
     {label:'Memberships',before:a.extension?membership(a.extension):'Legacy',after:membership(b.extension!)},
     {label:'Catalog path',before:a.extension?.catalogKey??'Unmapped',after:b.extension?.catalogKey??'Unmapped'},
     {label:'Artwork',before:a.extension?.artwork??'—',after:b.extension?.artwork??'—'},
-    {label:'Signatures',before:JSON.stringify(a.extension?.signatures??[]),after:JSON.stringify(b.extension!.signatures)},
+    ...signatureChanges(a.extension?.signatures??[],b.extension!.signatures),
+    {label:'Assignment compatibility revision',before:String(a.extension?.definitionRevision??0),after:String(b.extension!.definitionRevision)},
     {label:'SMX revision',before:String(a.extension?.revision??0),after:String(b.extension!.revision)}
   ].filter(change=>change.before!==change.after)}/>
 {/each}

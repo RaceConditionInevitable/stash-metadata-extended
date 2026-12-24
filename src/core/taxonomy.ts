@@ -32,7 +32,33 @@ export type Registry = z.infer<typeof registrySchema>
 export type Library = {categories:Category[],tags:Tag[]}
 export type Snapshot = Library & {registry:Registry}
 export type Journal = z.infer<typeof journalSchema>
-export const equal = (a:unknown,b:unknown) => JSON.stringify(a)===JSON.stringify(b)
+function canonicalJSON(value:unknown) {
+  return JSON.stringify(value,(_key,entry:unknown)=>{
+    if(!entry || typeof entry!=='object' || Array.isArray(entry)) return entry
+    // The Stash helper transport can reorder JSON object keys, including
+    // template maps keyed by role. Array order still carries meaning.
+    return Object.fromEntries(Object.entries(entry).sort(([a],[b])=>a<b?-1:a>b?1:0))
+  })
+}
+export const equal = (a:unknown,b:unknown) => canonicalJSON(a)===canonicalJSON(b)
+
+// An existing assignment retains its revision through wording, labels and
+// extensions of its contract. Compare only properties that affect facts.
+export function compatibleSignatures(before:Extension['signatures'],after:Extension['signatures']) {
+  return before.every(old=>{
+    const next=after.find(s=>s.id===old.id)
+    if(!next || old.distinctBy!==next.distinctBy || (old.repeatable&&!next.repeatable) ||
+      (old.allowSameEntityAcrossSlots&&!next.allowSameEntityAcrossSlots) ||
+      (old.intervalPolicy!==next.intervalPolicy&&next.intervalPolicy!=='optional')) return false
+    return old.slots.every(slot=>{
+      const target=next.slots.find(s=>s.id===slot.id)
+      return !!target && target.min<=slot.min && (target.max===null || (slot.max!==null&&target.max>=slot.max)) &&
+        slot.allowedTypes.every(type=>target.allowedTypes.includes(type)) && slot.ordered===target.ordered &&
+        (!slot.allowDuplicates||target.allowDuplicates) &&
+        (!target.exclusiveGroup||target.exclusiveGroup===slot.exclusiveGroup)
+    }) && next.slots.every(slot=>slot.min===0 || old.slots.some(s=>s.id===slot.id))
+  })
+}
 export const links = (row:Pick<Category,'primary'|'secondary'>) =>
   row.primary===null ? row.secondary : [row.primary,...row.secondary]
 
@@ -217,11 +243,11 @@ export function plan(base:Library, edit:Edit, instance:string, paths:ReadonlySet
     const old=before.extension, next=tag.extension!
     if(old && (old.revision!==next.revision || old.definitionRevision!==next.definitionRevision))
       throw Error('Stale definition revision for '+tag.name)
-    const changed=old && !equal(old.signatures,next.signatures)
-    if(changed || (old?.catalogKey && old.catalogKey!==next.catalogKey)) migrations.push(tag.name)
+    const incompatible=old && !compatibleSignatures(old.signatures,next.signatures)
+    if(incompatible || (old?.catalogKey && old.catalogKey!==next.catalogKey)) migrations.push(tag.name)
     const artworkChanged=(old?.artwork??null)!==next.artwork
     const after=tagSchema.parse({...tag,...(artworkChanged && {nativeImage:!!next.artwork}),extension:{...next,revision:(old?.revision??0)+1,
-      definitionRevision:old?old.definitionRevision+(changed?1:0):1}})
+      definitionRevision:old?old.definitionRevision+(incompatible?1:0):1}})
     writes.push({before,after})
     return after
   })

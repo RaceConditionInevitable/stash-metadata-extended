@@ -65,13 +65,13 @@ export const ruleSchema = z.strictObject({
   schema_version: z.literal(1), note: z.string().optional(), revision: z.int().nonnegative().default(0),
   profiles: z.array(z.strictObject({ id, label: id, questions: z.array(id).min(1), ruleIds: z.array(id).optional() })).default([]),
   questions: z.array(z.strictObject({
-    id, label: id.optional(), archived: z.boolean().optional(), context, kind: z.enum(['roster','tag-selection','relationship-editor','song-usages','review']),
+    id, name:id.optional(), label: id.optional(), archived: z.boolean().optional(), context, kind: z.enum(['roster','tag-selection','relationship-editor','song-usages','review']),
     categoryId: id.optional(), includeDescendants: z.boolean().default(false),
     tagKeys: z.array(id).default([]), closedWorld: z.boolean().default(false),
     defaultVisible: z.boolean().default(true), availableFrom: z.literal('M11').optional()
   })),
   rules: z.array(z.strictObject({
-    id, label: id.optional(), activation: z.enum(['ground','profile']).optional(), context, priority: z.int().default(0), severity: z.enum(['hard','soft']),
+    id, label: id.optional(), activation: z.enum(['ground','profile']).optional(), enabled:z.boolean().optional(), context, priority: z.int().default(0), severity: z.enum(['hard','soft']),
     when: expression, actions: z.array(action).min(1)
   })).max(256)
 })
@@ -83,7 +83,7 @@ export function isGroundRule(rule:Rule) {
 }
 export function activeRules(config:RuleConfig,profileId?:string) {
   const members=new Set(config.profiles.find(p=>p.id===profileId)?.ruleIds??[])
-  return config.rules.filter(rule=>isGroundRule(rule)||members.has(rule.id))
+  return config.rules.filter(rule=>rule.enabled!==false && (isGroundRule(rule)||members.has(rule.id)))
 }
 export type RuleCategory = Pick<Category, 'id'|'primary'|'secondary'>
 export function categoryTagKeys(filter:Pick<CategoryFilter,'categoryId'|'includeDescendants'>,definitions:Definition[],categories:RuleCategory[]) {
@@ -269,6 +269,6 @@ export function parseRules(input: unknown, definitions: Definition[], categories
   }
   checkCycles(activeRules(config))
   for(const profile of config.profiles) checkCycles(activeRules(config,profile.id))
-  for(const rule of config.rules) if(!isGroundRule(rule)) checkCycles([rule])
+  for(const rule of config.rules) if(rule.enabled===false || !isGroundRule(rule)) checkCycles([rule])
   return config
 }

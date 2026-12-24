@@ -12,6 +12,7 @@ type Variables = {
   ScenePerformer: G.ScenePerformerQueryVariables
   ScenePerformers: G.ScenePerformersQueryVariables
   TaxonomyTags: G.TaxonomyTagsQueryVariables
+  TagAliases: G.TagAliasesQueryVariables
   Sync: G.SyncQueryVariables
   Links: G.LinksQueryVariables
   Version: G.VersionQueryVariables
@@ -62,6 +63,7 @@ const result = {
   TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
     name:z.string(),image_path:z.string().nullable().optional(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
   }).array()})}),
+  TagAliases:z.object({findTag:id.extend({aliases:z.string().array()}).nullable()}),
   Sync:z.object({findScene:entity.extend({
     ...editable, tags:id.array(), performers:id.array(),
     files:id.extend({duration:z.number()}).array()

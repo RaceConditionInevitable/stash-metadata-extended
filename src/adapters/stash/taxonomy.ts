@@ -1,5 +1,6 @@
 import { assets,digest,nativeImage,type Upload } from './artwork'
 import { adapter, type Request, type Wire } from './probe'
+import {checkDefinitionImpact} from './tagUsage'
 import { equal, extensionSchema, indexLibrary, indexSnapshot, plan, registrySchema, tagSchema,
   type Journal, type Registry, type Snapshot, type Tag } from '../../core/taxonomy'
 
@@ -130,11 +131,23 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
     return verified
   }
 
+  async function check(proposal:ReturnType<typeof plan>,instanceId:string) {
+    const keep=await checkDefinitionImpact(api,proposal.writes,proposal.tags,proposal.categories,instanceId)
+    if(!keep.size) return proposal
+    const writes=proposal.writes.map(write=>keep.has(write.after.id)?{...write,after:{
+      ...write.after,extension:{...write.after.extension!,definitionRevision:write.before.extension!.definitionRevision}
+    }}:write)
+    const updated=new Map(writes.map(write=>[write.after.id,write.after]))
+    return {...proposal,writes,tags:proposal.tags.map(tag=>updated.get(tag.id)??tag)}
+  }
+
   async function save(base:Snapshot,proposal:ReturnType<typeof plan>,instanceId:string,upload?:Upload):Promise<Snapshot> {
     if(base.registry.pending || (base.registry.instanceId && base.registry.instanceId!==instanceId))
       throw Error('Unresolved operation or instance mismatch')
     indexLibrary(proposal,instanceId,paths)
     await reread(base)
+    const checked=await check(proposal,instanceId)
+    if(!equal(checked.writes,proposal.writes)) throw Error('Assignment usage changed. Review the definition again.')
     if(upload) await artwork.put(upload)
     if(proposal.create) {
       const draft=proposal.create
@@ -173,7 +186,11 @@ export function taxonomyRepository(send:(request:Request)=>Promise<Wire>,paths:R
       throw Error('Invalid operation. Review the registry.')
     const future={categories:pending.categories,tags:base.tags.map(t=>planned.get(t.id)??t)}
     indexLibrary(future,state.instanceId,paths)
+    if(!state.instanceId) throw Error('Missing registry instance.')
+    const keep=await checkDefinitionImpact(api,pending.writes,future.tags,future.categories,state.instanceId)
+    if(pending.writes.some(({before,after})=>keep.has(after.id) && before.extension?.definitionRevision!==after.extension?.definitionRevision))
+      throw Error('Assignment usage changed. Close the pending operation and review the definition again.')
     return complete(state)
   }
-  return {read,save,recover}
+  return {read,check,save,recover}
 }
