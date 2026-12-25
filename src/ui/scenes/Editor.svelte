@@ -621,9 +621,19 @@
   h3 {font-size:14px;margin:12px 0 4px}
   a {color:var(--accent)}
   .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .link-change{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
+  .link-change p{margin:0;flex:1 1 220px;color:var(--ink)}
+  .link-choice{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .link-choice label{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 8px;border:1px solid currentColor;
+    border-radius:var(--radius);background:var(--panel);font-size:12px;cursor:pointer;color:var(--sub)}
+  .link-choice label.remove{color:var(--danger)}
+  .link-choice label.keep{color:var(--success)}
+  .link-choice label.remove:has(input:checked){background:color-mix(in srgb,var(--danger) 18%,var(--panel));font-weight:600}
+  .link-choice label.keep:has(input:checked){background:color-mix(in srgb,var(--success) 18%,var(--panel));font-weight:600}
+  .link-choice input{margin:0;padding:0;min-height:0;width:14px;height:14px;accent-color:currentColor}
   @media(max-width:410px) {.pair {grid-template-columns:minmax(0,1fr)}}
   small {color:var(--sub)}
   label {display:block;margin:6px 0}
-  textarea,input:not([type=checkbox]) {display:block;width:100%;margin-top:5px}
+  textarea,input:not([type=checkbox]):not([type=radio]) {display:block;width:100%;margin-top:5px}
   p {white-space:pre-wrap;margin:8px 0}
 </style>
