@@ -19,10 +19,10 @@ export const queries = {
   "TaxonomyTags": "query TaxonomyTags($page: Int!, $ids: [ID!]) {\n  findTags(\n    ids: $ids\n    filter: {page: $page, per_page: 100, sort: \"id\", direction: ASC}\n  ) {\n    count\n    tags {\n      id\n      name\n      description\n      image_path\n      custom_fields\n      updated_at\n      parents {\n        id\n      }\n    }\n  }\n}",
   "TagAliases": "query TagAliases($id: ID!) {\n  findTag(id: $id) {\n    id\n    aliases\n  }\n}",
   "ScenePage": "query ScenePage($filter: FindFilterType!, $criteria: SceneFilterType!) {\n  findScenes(filter: $filter, scene_filter: $criteria) {\n    count\n    scenes {\n      id\n      title\n      date\n      files {\n        id\n        basename\n        duration\n        width\n        height\n      }\n      tags {\n        id\n        name\n      }\n      performers {\n        id\n        name\n      }\n      paths {\n        screenshot\n      }\n    }\n  }\n}",
-  "SceneDetail": "query SceneDetail($id: ID!) {\n  findScene(id: $id) {\n    id\n    updated_at\n    title\n    date\n    details\n    director\n    code\n    rating100\n    organized\n    urls\n    custom_fields\n    files {\n      id\n      basename\n      duration\n      width\n      height\n    }\n    tags {\n      id\n      name\n    }\n    performers {\n      id\n      name\n      image_path\n    }\n    paths {\n      screenshot\n      stream\n    }\n  }\n}",
+  "SceneDetail": "query SceneDetail($id: ID!) {\n  findScene(id: $id) {\n    id\n    updated_at\n    title\n    date\n    details\n    director\n    code\n    rating100\n    organized\n    urls\n    custom_fields\n    files {\n      id\n      basename\n      duration\n      width\n      height\n    }\n    tags {\n      id\n      name\n    }\n    performers {\n      id\n      name\n      image_path\n      gender\n    }\n    paths {\n      screenshot\n      stream\n    }\n  }\n}",
   "SceneTags": "query SceneTags($filter: FindFilterType!) {\n  findTags(filter: $filter) {\n    count\n    tags {\n      id\n      name\n    }\n  }\n}",
-  "ScenePerformers": "query ScenePerformers($filter: FindFilterType!) {\n  findPerformers(filter: $filter) {\n    count\n    performers {\n      id\n      name\n      image_path\n    }\n  }\n}",
-  "ScenePerformer": "query ScenePerformer($id: ID!) {\n  findPerformer(id: $id) {\n    id\n    name\n    image_path\n  }\n}",
+  "ScenePerformers": "query ScenePerformers($filter: FindFilterType!) {\n  findPerformers(filter: $filter) {\n    count\n    performers {\n      id\n      name\n      image_path\n      gender\n    }\n  }\n}",
+  "ScenePerformer": "query ScenePerformer($id: ID!) {\n  findPerformer(id: $id) {\n    id\n    name\n    image_path\n    gender\n  }\n}",
   "CharacterPage": "query CharacterPage($filter: FindFilterType!) {\n  findScenes(filter: $filter) {\n    count\n    scenes {\n      id\n      title\n      custom_fields\n      files {\n        id\n        basename\n      }\n      performers {\n        id\n        name\n        image_path\n      }\n    }\n  }\n}",
   "SearchPage": "query SearchPage($filter: FindFilterType!, $criteria: SceneFilterType!) {\n  findScenes(filter: $filter, scene_filter: $criteria) {\n    count\n    scenes {\n      custom_fields\n      id\n      title\n      date\n      files {\n        id\n        basename\n        duration\n        width\n        height\n      }\n      tags {\n        id\n        name\n      }\n      performers {\n        id\n        name\n      }\n      paths {\n        screenshot\n      }\n    }\n  }\n}"
 } as const
@@ -2120,7 +2120,7 @@ export type SceneDetailQueryVariables = Exact<{
 }>;
 
 
-export type SceneDetailQuery = { __typename?: 'Query', findScene?: { __typename?: 'Scene', id: string, updated_at: unknown, title?: string | null, date?: string | null, details?: string | null, director?: string | null, code?: string | null, rating100?: number | null, organized: boolean, urls: Array<string>, custom_fields: Record<string, unknown>, files: Array<{ __typename?: 'VideoFile', id: string, basename: string, duration: number, width: number, height: number }>, tags: Array<{ __typename?: 'Tag', id: string, name: string }>, performers: Array<{ __typename?: 'Performer', id: string, name: string, image_path?: string | null }>, paths: { __typename?: 'ScenePathsType', screenshot?: string | null, stream?: string | null } } | null };
+export type SceneDetailQuery = { __typename?: 'Query', findScene?: { __typename?: 'Scene', id: string, updated_at: unknown, title?: string | null, date?: string | null, details?: string | null, director?: string | null, code?: string | null, rating100?: number | null, organized: boolean, urls: Array<string>, custom_fields: Record<string, unknown>, files: Array<{ __typename?: 'VideoFile', id: string, basename: string, duration: number, width: number, height: number }>, tags: Array<{ __typename?: 'Tag', id: string, name: string }>, performers: Array<{ __typename?: 'Performer', id: string, name: string, image_path?: string | null, gender?: GenderEnum | null }>, paths: { __typename?: 'ScenePathsType', screenshot?: string | null, stream?: string | null } } | null };
 
 export type SceneTagsQueryVariables = Exact<{
   filter: FindFilterType;
@@ -2134,14 +2134,14 @@ export type ScenePerformersQueryVariables = Exact<{
 }>;
 
 
-export type ScenePerformersQuery = { __typename?: 'Query', findPerformers: { __typename?: 'FindPerformersResultType', count: number, performers: Array<{ __typename?: 'Performer', id: string, name: string, image_path?: string | null }> } };
+export type ScenePerformersQuery = { __typename?: 'Query', findPerformers: { __typename?: 'FindPerformersResultType', count: number, performers: Array<{ __typename?: 'Performer', id: string, name: string, image_path?: string | null, gender?: GenderEnum | null }> } };
 
 export type ScenePerformerQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type ScenePerformerQuery = { __typename?: 'Query', findPerformer?: { __typename?: 'Performer', id: string, name: string, image_path?: string | null } | null };
+export type ScenePerformerQuery = { __typename?: 'Query', findPerformer?: { __typename?: 'Performer', id: string, name: string, image_path?: string | null, gender?: GenderEnum | null } | null };
 
 export type CharacterPageQueryVariables = Exact<{
   filter: FindFilterType;

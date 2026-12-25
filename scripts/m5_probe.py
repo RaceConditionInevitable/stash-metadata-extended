@@ -92,7 +92,11 @@ def main():
             dev.gql(
                 "mutation($i:PerformerUpdateInput!){performerUpdate(input:$i){id}}",
                 i={"id": ids["Bo"], "image": "data:image/jpeg;base64," +
-                   base64.b64encode(thumbnail(ids["group"])).decode()},
+                   base64.b64encode(thumbnail(ids["group"])).decode(), "gender": "FEMALE"},
+            )
+            dev.gql(
+                "mutation($i:PerformerUpdateInput!){performerUpdate(input:$i){id}}",
+                i={"id": ids["Cy"], "gender": "MALE"},
             )
             browser("create", scene)
             row = native(scene)
@@ -124,12 +128,26 @@ def main():
             assert {p["id"] for p in row["performers"]} == {ids["Ada"], ids["Bo"]}
             doc = json.loads(row["custom_fields"]["smx.scene.v1"])
             expected = first["characters"]
-            expected[0].update(identityStatus="identified", performerId=ids["Bo"])
+            expected[0].update(identityStatus="identified", performerId=ids["Bo"], label="SMX Bo", gender="FEMALE")
             for key in ("characters", "appearances", "assignments", "reviewStates"):
                 assert doc[key] == first[key], key
             assert thumbnail(scene) == cover
             assert dev.gql("{findPerformers(filter:{per_page:1}){count}}")["findPerformers"]["count"] == 3
             browser("restart", scene)
+            browser("add", scene)
+            added = json.loads(native(scene)["custom_fields"]["smx.scene.v1"])
+            assert added["characters"][2]["performerId"] == ids["Ada"]
+            assert added["appearances"][-1]["characterId"] == added["characters"][2]["id"]
+            browser("unlink", scene)
+            unlinked = native(scene)
+            assert unlinked["performers"] == [{"id": ids["Bo"]}]
+            unlinked_doc = json.loads(unlinked["custom_fields"]["smx.scene.v1"])
+            assert unlinked_doc["characters"] == doc["characters"]
+            assert unlinked_doc["appearances"] == doc["appearances"]
+            dev.gql(
+                "mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}",
+                i={"id": scene, "performer_ids": [ids["Ada"], ids["Bo"]]},
+            )
             browser("add", scene)
             added = json.loads(native(scene)["custom_fields"]["smx.scene.v1"])
             assert added["characters"][2]["performerId"] == ids["Ada"]
@@ -154,7 +172,7 @@ def main():
             )
             browser("missing", scene)
             repaired = json.loads(native(scene)["custom_fields"]["smx.scene.v1"])
-            assert repaired["characters"][0] == {**doc["characters"][0], "performerId": ids["Cy"]}
+            assert repaired["characters"][0] == {**doc["characters"][0], "performerId": ids["Cy"], "label": "SMX Cy", "gender": "MALE"}
             for key in ("appearances", "assignments", "reviewStates"):
                 assert repaired[key] == doc[key]
             assert native(scene)["performers"] == [{"id": ids["Cy"]}]

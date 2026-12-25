@@ -21,7 +21,7 @@ Supply a version-checked Stash transport and a current instance-scoped catalog p
 Call `preview(base, draft, decisions)` and inspect the plan. It includes native drift since opening, three-way scene field changes, proposed owners, additions, removals, retained links and conflicts. A stale base requires review and a new preview against the current snapshot. Never automatically rebase. Discarding a preview cancels it. Only invoke its `save()` on explicit confirmation.
 
 - `release-external` adopts a currently linked ID with a local owner. Release and last-owner removal require separate reviews.
-- `remove` clears an ambiguous link after its last local owner disappears. Omitting that decision preserves the link as external.
+- `remove` clears an ambiguous link after its last local owner disappears, including a local owner layered over a preserved external link. Omitting that decision preserves the link as external; scene review requires an explicit remove or keep-external choice for each affected tag or performer link.
 - `restore` repairs an externally removed local projection. To accept the removal, drop the local owners in the draft and select `accept-removal`.
 
 The scene field contains the intended projection in the same mutation as the links. Treat it as a comparison baseline on load. Only a matching read-back verifies a save. On `inconsistent`, compare expected and observed state. On `unverified`, read again before reconciliation. Never automatically repeat a mutation. A matching read-back after a lost response returns `verified` with `recovered` set. Same-set outside intent and writes between the final read and mutation remain undetectable in general.

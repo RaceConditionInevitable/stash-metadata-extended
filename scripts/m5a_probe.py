@@ -77,7 +77,7 @@ def main():
             field(other, {KEY: json.dumps(clone)})
             dev.gql(
                 "mutation($i:PerformerUpdateInput!){performerUpdate(input:$i){id}}",
-                i={"id": ids["Bo"], "image": "data:image/png;base64," + portraits[-1]},
+                i={"id": ids["Bo"], "image": "data:image/png;base64," + portraits[-1], "gender": "FEMALE"},
             )
             check_gallery("m5a-identify", ids, original)
         with running():
@@ -85,7 +85,7 @@ def main():
             assert row["custom_fields"]["sentinel"] == "keep"
             assert {p["id"] for p in row["performers"]} == {ids["Ada"], ids["Bo"]}
             expected = copy.deepcopy(original)
-            expected["characters"][0].update(identityStatus="identified", performerId=ids["Bo"])
+            expected["characters"][0].update(identityStatus="identified", performerId=ids["Bo"], label="SMX Bo", gender="FEMALE")
             saved = json.loads(row["custom_fields"][KEY])
             for key in ("characters", "appearances", "reviewStates", "assignments"):
                 assert saved[key] == expected[key], key

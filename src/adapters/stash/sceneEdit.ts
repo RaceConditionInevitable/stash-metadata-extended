@@ -61,6 +61,8 @@ export function safeSceneUrl(value:string) {
 
 export type SceneTag=Pick<Tag,'id'|'name'|'stamp'> & {revision:number}
 export type TagEdits={add:SceneTag[],remove:string[]}
+export type NativeChoice='remove'|'external'
+export type NativeChoices={tags?:Record<string,NativeChoice>,performers?:Record<string,NativeChoice>}
 
 function sceneOptions(entries:Snapshot) {
   if(entries.registry.pending) throw Error('Finish the pending taxonomy operation first.')
@@ -141,7 +143,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     return sceneOptions(entries)
   }
   async function review(draft:Scene,metadata:Metadata,uploads:Upload[],restore:string[]=[],
-    tags:TagEdits={add:[],remove:[]},release:string[]=[]) {
+    tags:TagEdits={add:[],remove:[]},choices:NativeChoices={}) {
     if(!same(native.urls,metadata.urls)) {
       if(metadata.urls.some(value=>!native.urls.includes(value) && !safeSceneUrl(value)))
         throw Error('Enter complete HTTP or HTTPS URLs without credentials, or remove empty rows.')
@@ -159,7 +161,13 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
       if(!removableTag(original,nativeId)) throw Error('Cannot remove a protected scene tag.')
       decisions.push({kind:'tag',nativeId,action:base.tags.includes(nativeId)?'remove':'accept-removal'})
     }
-    for(const nativeId of release) decisions.push({kind:'tag',nativeId,action:'remove'})
+    for(const [nativeId,choice] of Object.entries(choices.tags??{})) {
+      if(choice==='remove' && !tags.remove.includes(nativeId))
+        decisions.push({kind:'tag',nativeId,action:base.tags.includes(nativeId)?'remove':'accept-removal'})
+    }
+    for(const [nativeId,choice] of Object.entries(choices.performers??{})) {
+      if(choice==='remove') decisions.push({kind:'performer',nativeId,action:'remove'})
+    }
     people=sorted([...retained,...row.performers.map(p=>p.id),...linked(draft)])
     const snapshot={...base,context:{...base.context,performerIds:people}}
     const check=validateDomain(draft,snapshot.context)
@@ -187,7 +195,14 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     const ids=new Set([...draft.characters,...draft.appearances].flatMap(c=>c.references?.map(r=>r.assetId)??[]))
     const pending=uploads.filter(u=>ids.has(u.key))
     const initialize=initialId===proposed && plan.writeDocument
+    const optional=plan.ambiguous.filter(l=>l.kind==='tag' && !tags.remove.includes(l.nativeId)).map(l=>l.nativeId)
+    const optionalPerformers=plan.ambiguous.filter(l=>l.kind==='performer').map(l=>l.nativeId)
+    const missingChoices=[
+      ...optional.filter(id=>!Object.hasOwn(choices.tags??{},id)).map(id=>'tag '+id),
+      ...optionalPerformers.filter(id=>!Object.hasOwn(choices.performers??{},id)).map(id=>'performer '+id)
+    ]
     async function save(){
+      if(missingChoices.length) throw Error('Choose whether to remove or keep each affected native link before saving: '+missingChoices.join(', ')+'.')
       if((await readRules(signal)).revision!==ruleConfig.revision) throw Error('Rules or profiles changed. Review the scene again.')
       if(initialize) {
         const state=await registry()
@@ -210,8 +225,10 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
     for(const tag of selected) edits.push({label:'Scene tag',before:'Absent',after:tag.name+' (#'+tag.id+')'})
     for(const id of tags.remove) {
       const tag=row.tags.find(t=>t.id===id)
+      const choice=choices.tags?.[id]??(tags.remove.includes(id)?'remove':undefined)
       edits.push({label:'Scene tag',before:tag?tag.name+' (#'+id+')':'Missing #'+id,
-        after:tag?'Remove native link':'Accept external removal'})
+        after:choice==='remove'?(tag?'Remove native link':'Accept external removal'):
+          choice==='external'?'Keep native link as external':'Choose remove or keep external'})
     }
     const describe=(doc:Scene,f:Scene['assignments'][number])=>
       factView(f,base.context.definitions.definitions,participants(doc,row.performers).label).summary
@@ -222,7 +239,7 @@ export async function beginEdit(row:SceneDetail,paths:ReadonlySet<string>,signal
         before:a?describe(original,a):'New',after:b?describe(plan.next,b):'Removed'})
     }
     const ownership=plan.next.lastProjection.owners??[]
-    return {ownership,optional:plan.ambiguous.filter(l=>l.kind==='tag' && !tags.remove.includes(l.nativeId)).map(l=>l.nativeId),save,initialize,changes:edits,
+    return {ownership,optional,optionalPerformers,save,initialize,changes:edits,
       tags:plan.tags,performers:plan.performers,frames:pending.length}
   }
   // Keep the stale check independent of temporary IDs for an uninitialized library.

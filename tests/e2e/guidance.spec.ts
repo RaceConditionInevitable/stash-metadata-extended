@@ -108,7 +108,7 @@ test('guided editing '+mode,async({page,context})=>{
     await button('Add unknown').click();await expect(button('Edit Unknown 1')).toBeVisible()
     await capture('roster-unidentified')
     await button('Identify Unknown 1').click();await button('SMX Bo').click()
-    await button('Remove Unknown 1').click();await button('Stage removal').click()
+    await button('Remove SMX Bo').click();await button('Stage removal').click()
     await button('Remove SMX Ada').click();await button('Stage removal').click()
     await button('Edit Passenger').click()
     await capture('character-editor')

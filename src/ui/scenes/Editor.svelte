@@ -5,7 +5,7 @@
   import type {RuleConfig} from "../../core/rules/config"
   import {onDestroy,tick,untrack} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
-  import {safeSceneUrl,type TagEdits,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
+  import {safeSceneUrl,type TagEdits,type NativeChoice,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
   import {sceneReader} from '../../adapters/stash/scenes'
   import type {Upload} from '../../adapters/stash/artwork'
   import {metadataSchema,answerLabel} from '../../core/sceneEdit'
@@ -193,6 +193,7 @@
     uncached=false
     selectedFact=undefined
     characterEditorOpen=false
+    clearLinkChoices()
     session=undefined
     proposal=undefined
     error=''
@@ -271,9 +272,19 @@
       restore.push(id)
     })
   }
-  let release=$state<string[]>([])
   let selectedFact=$state<string>()
-  function review(remove:string[]=[]){
+  let tagChoices=$state<Record<string,NativeChoice>>({})
+  let performerChoices=$state<Record<string,NativeChoice>>({})
+  const unresolvedChoices=$derived(!proposal?0:
+    proposal.optional.filter(id=>!tagChoices[id]).length+
+    (proposal.optionalPerformers??[]).filter(id=>!performerChoices[id]).length)
+  function clearLinkChoices(){tagChoices={};performerChoices={}}
+  function chooseLink(kind:'tag'|'performer',id:string,choice:NativeChoice){
+    if(kind==='tag')tagChoices={...tagChoices,[id]:choice}
+    else performerChoices={...performerChoices,[id]:choice}
+    void review(true)
+  }
+  function review(keepChoices=false){
     return run(async()=>{
       if(!session) return
       if((await readRules(controller.signal)).revision!==configuration.revision) throw Error('Rules or profiles changed. Pause and resume to migrate this draft.')
@@ -283,11 +294,13 @@
       if(plan?.valid && session.draft.assignments.some(f=>f.status==='draft'&&!stored?.assignments.some(old=>old.id===f.id))) throw Error('Confirm new assignments before reviewing scene changes.')
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
-      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),remove)
-      if(mode && mode!=='review') navigate('review')
-      release=remove
-      await tick()
-      reviewHeading?.focus()
+      if(!keepChoices) clearLinkChoices()
+      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),{
+        tags:$state.snapshot(tagChoices),performers:$state.snapshot(performerChoices)
+      })
+      if(!keepChoices && mode && mode!=='review') navigate('review')
+      if(!keepChoices) await tick()
+      if(!keepChoices) reviewHeading?.focus()
     })
   }
   const queued=$derived(queue?.ids[queue.cursor]===row.id)
@@ -356,6 +369,10 @@
   {#if uncached}<Notice kind="partial" message="Latest edits could not be cached. Correct invalid fields or keep this tab open."/>{/if}
   {#if error}<Notice kind="error" message={error}/>{/if}
   {#if success}<Notice kind="success" message="Scene saved and verified."/>{/if}
+  {#if !proposal && unlinkedPeople.length}
+    <Notice kind="conflict" message={'Native performer link'+(unlinkedPeople.length===1?'':'s')+' without an SMX character: '+
+      unlinkedPeople.map(p=>p.name+' (#'+p.id+')').join(', ')+'. Add '+(unlinkedPeople.length===1?'it':'them')+' as character or remove the native link.'}/>
+  {/if}
   {#if busy}<Notice kind="loading" message="Working…"/>{/if}
   <fieldset disabled={busy}>
     {#if proposal}
@@ -370,14 +387,37 @@
       {#each [...proposal.tags.add,...proposal.tags.remove,...proposal.tags.retain] as id}
         {@const owners=proposal.ownership.filter(o=>o.kind==='tag' && o.nativeId===id)}
         {@const key=session?.mappings.find(m=>m.tagId===id)?.key}
-        <p>{proposal.tags.add.includes(id)?'Add':proposal.tags.remove.includes(id)?'Remove':'Keep'} · {row.tags.find(t=>t.id===id)?.name??session?.context.definitions.definitions.find(d=>d.key===key)?.displayName??tagEdits.add.find(t=>t.id===id)?.name} #{id}
-          · {owners.map(o=>o.source+(o.localId?' '+o.localId.slice(0,8):'')).join(', ')||'No owners'}</p>
-        {#if proposal.optional.includes(id)}
-          <button onclick={()=>review(release.includes(id)?release.filter(v=>v!==id):[...release,id])}>
-            {release.includes(id)?'Keep as external':'Remove last native link'} #{id}
-          </button>
-        {/if}
+        {@const tagName=row.tags.find(t=>t.id===id)?.name??session?.context.definitions.definitions.find(d=>d.key===key)?.displayName??tagEdits.add.find(t=>t.id===id)?.name??('Tag #'+id)}
+        {@const needsChoice=proposal.optional.includes(id)}
+        <div class="link-change">
+          <p>{proposal.tags.add.includes(id)?'Add':proposal.tags.remove.includes(id)?'Remove':'Keep'} · {tagName} #{id}
+            · {owners.map(o=>o.source+(o.localId?' '+o.localId.slice(0,8):'')).join(', ')||'No owners'}</p>
+          {#if needsChoice}
+            <div class="link-choice" role="radiogroup" aria-label={'Native tag link for '+tagName+' #'+id}>
+              <label class="remove"><input type="radio" name={'tag-link-'+id} checked={tagChoices[id]==='remove'}
+                onchange={()=>chooseLink('tag',id,'remove')}/>Remove last native link</label>
+              <label class="keep"><input type="radio" name={'tag-link-'+id} checked={tagChoices[id]==='external'}
+                onchange={()=>chooseLink('tag',id,'external')}/>Keep as external</label>
+            </div>
+          {/if}
+        </div>
       {/each}
+      {#each proposal.optionalPerformers??[] as id}
+        {@const person=people.find(p=>p.id===id)??row.performers.find(p=>p.id===id)}
+        <div class="link-change">
+          <p>Native performer link without an SMX character · {person?.name??('Performer #'+id)} #{id}
+            · {performerChoices[id]==='remove'?'Remove':'Keep as external'}</p>
+          <div class="link-choice" role="radiogroup" aria-label={'Native performer link for '+(person?.name??id)+' #'+id}>
+            <label class="remove"><input type="radio" name={'performer-link-'+id} checked={performerChoices[id]==='remove'}
+              onchange={()=>chooseLink('performer',id,'remove')}/>Remove last native link</label>
+            <label class="keep"><input type="radio" name={'performer-link-'+id} checked={performerChoices[id]==='external'}
+              onchange={()=>chooseLink('performer',id,'external')}/>Keep as external</label>
+          </div>
+        </div>
+      {/each}
+      {#if unresolvedChoices>0}
+        <Notice kind="conflict" message={'Choose how to handle '+unresolvedChoices+' affected native link'+(unresolvedChoices===1?'':'s')+' before saving.'}/>
+      {/if}
       <p>Performers retained · {proposal.performers.retain.map(id=>row.performers.find(p=>p.id===id)?.name??id).join(', ')||'None'}</p>
       {#each proposal.performers.add as id}
         <p>Link performer · {people.find(p=>p.id===id)?.name} (#{id})</p>
@@ -386,9 +426,9 @@
       {#if proposal.frames}<p>Store {proposal.frames} new frame references. The scene thumbnail stays unchanged.</p>{/if}
       <p>Keep this scene open in only one editing tab. Stash cannot lock out concurrent edits.</p>
       <div class="actions">
-        <button onclick={()=>{proposal=undefined;if(mode) navigate(previous)}}>Back to editing</button>
-        <button data-primary onclick={()=>save()}>Save changes</button>
-        {#if queued}<button data-primary onclick={()=>save(true)}>Save & next</button>{/if}
+        <button onclick={()=>{proposal=undefined;clearLinkChoices();if(mode) navigate(previous)}}>Back to editing</button>
+        <button data-primary disabled={unresolvedChoices>0} onclick={()=>save()}>Save changes</button>
+        {#if queued}<button data-primary disabled={unresolvedChoices>0} onclick={()=>save(true)}>Save & next</button>{/if}
       </div>
     {:else}
       {#if session && mode}

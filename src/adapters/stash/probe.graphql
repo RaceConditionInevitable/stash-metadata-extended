@@ -75,7 +75,7 @@ query SceneDetail($id: ID!) {
   findScene(id: $id) {
     id updated_at title date details director code rating100 organized urls custom_fields
     files { id basename duration width height }
-    tags { id name } performers { id name image_path }
+    tags { id name } performers { id name image_path gender }
     paths { screenshot stream }
   }
 }
@@ -83,10 +83,10 @@ query SceneTags($filter: FindFilterType!) {
   findTags(filter: $filter) { count tags { id name } }
 }
 query ScenePerformers($filter: FindFilterType!) {
-  findPerformers(filter: $filter) { count performers { id name image_path } }
+  findPerformers(filter: $filter) { count performers { id name image_path gender } }
 }
 query ScenePerformer($id: ID!) {
-  findPerformer(id: $id) { id name image_path }
+  findPerformer(id: $id) { id name image_path gender }
 }
 query CharacterPage($filter: FindFilterType!) {
   findScenes(filter: $filter) {

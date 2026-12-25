@@ -28,7 +28,7 @@
       const index=session.draft.characters.findIndex(c=>c.id===id)
       const character=session.draft.characters[index]
       if(character?.identityStatus!=='unknown') throw Error('Character changed. Reload the scene.')
-      session.draft.characters[index]=linkPerformer(character,person.id)
+      session.draft.characters[index]=linkPerformer(character,person.id,person)
       proposal=await session.review(session.draft,session.metadata,[])
     } catch(e) {error=e instanceof Error && e.name!=='ZodError'?e.message:'Cannot review identification.'}
     finally {busy=false;void focus()}

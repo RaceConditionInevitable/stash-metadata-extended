@@ -117,16 +117,20 @@ function reconcile(current:Snapshot, previous:Scene, draft:Scene, decisions:Deci
           conflicts.push('Externally removed '+kind+' '+nativeId)
         continue
       }
+      const localBefore = old.some(o => matches(o,link) && o.source !== 'external')
       const external = !prior?.owners || !last.includes(nativeId) || !wasOwned ||
         prior.owners.some(o => matches(o,link) && o.source === 'external')
-      if (external) {
-        if (wanted && choose(link,'release-external')) continue
-      } else if (wanted) continue
-      else {
-        ambiguous.push(link)
-        if (choose(link,'remove')) continue
+      if (wanted) {
+        if (external && !choose(link,'release-external'))
+          owners.push({...link,source:'external'})
+        continue
       }
-      owners.push({...link,source:'external'})
+      if (!localBefore && external) {
+        owners.push({...link,source:'external'})
+        continue
+      }
+      ambiguous.push(link)
+      if (!choose(link,'remove')) owners.push({...link,source:'external'})
     }
   }
   if (applied.size !== decisions.length) conflicts.push('Invalid or obsolete ownership decision')

@@ -23,14 +23,14 @@
   export function create(person?:Named){
     while(doc.characters.some(c=>c.label==='Unknown '+serial)) serial++
     const {character,appearance}=newCharacter(crypto.randomUUID(),crypto.randomUUID(),person?.name||'Unknown '+serial++)
-    doc.characters.push(person?linkPerformer(character,person.id):character)
+    doc.characters.push(person?linkPerformer(character,person.id,person):character)
     doc.appearances.push(appearance)
     selected=character.id;selectedLook=appearance.id
   }
   function choose(person:Named){
     if(!people.some(p=>p.id===person.id)) people.push(person)
     const index=doc.characters.findIndex(c=>c.id===target)
-    if(index>=0) doc.characters[index]=linkPerformer(doc.characters[index],person.id)
+    if(index>=0) doc.characters[index]=linkPerformer(doc.characters[index],person.id,person)
     else if(target==='') create(person)
     target=undefined
   }
@@ -169,7 +169,7 @@
 <Confirm bind:this={confirm} title="Review removal" action="Stage removal" blocked={!!pending?.blockers.length} confirm={remove}>
   {#if pending}
     <p>{[...pending.people,...pending.looks].map(r=>r.label).join(', ')}</p>
-    <p>{pending.references} references will be detached. Native links and stored images are retained.</p>
+    <p>{pending.references} references will be detached. Stored images are retained. Review any affected native performer link before saving.</p>
     {#each pending.blockers as reason}<p>Blocked · {reason}</p>{/each}
   {/if}
 </Confirm>

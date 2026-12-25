@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { timingFields } from './time.ts'
+import { normalizeGender } from './gender.ts'
 
 const id = z.string().regex(/\S/)
 const revision = z.int().nonnegative()
@@ -149,8 +150,15 @@ export function newCharacter(characterId: string, appearanceId: string, label: s
   }
 }
 
-export function linkPerformer(local: Character, performerId: string): Character {
-  return character.parse({ ...local, identityStatus: 'identified', performerId })
+export function linkPerformer(local: Character, performerId: string,
+  profile?: {name: string, gender?: string | null}): Character {
+  if (!profile) return character.parse({ ...local, identityStatus: 'identified', performerId })
+  const { gender: _gender, ...fields } = local
+  const gender = normalizeGender(profile.gender)
+  return character.parse({
+    ...fields, label: profile.name, identityStatus: 'identified', performerId,
+    ...(gender ? { gender } : {})
+  })
 }
 
 export function linkRecording(local: SongUsage, recordingId: string): SongUsage {
