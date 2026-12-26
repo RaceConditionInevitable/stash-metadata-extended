@@ -1,0 +1,271 @@
+import {test,expect,type Locator} from '@playwright/test'
+import {queries} from '../../src/adapters/stash/generated'
+
+const mode=process.env.SMX_MODE
+test('M12A.4a identity and synchronization '+mode,async({page,context})=>{
+  test.skip(!mode?.startsWith('m12a4a-'))
+  test.setTimeout(90000)
+  page.setDefaultTimeout(10000)
+  const {SMX_LAB_DB:db,SMX_SCENE:scene,SMX_OTHER:other,SMX_ADA:ada}=process.env
+  if(!db||!/[\\/]\.dev[\\/]run[\\/]m1-[\w-]+[\\/]database[\\/]stash\.sqlite$/.test(db)||!scene||!other||!ada)
+    throw Error('Run through m12a4a_probe.')
+  await context.route('**/*',route=>new URL(route.request().url()).origin==='http://127.0.0.1:9998'?route.continue():route.abort())
+  const version=await page.request.post('/graphql',{data:{query:queries.Version},maxRedirects:0})
+  expect((await version.json()).data.systemStatus.databasePath).toBe(db)
+
+  const url='/plugin/smx/assets/index.html'
+  const main=page.getByRole('main')
+  const button=(name:string)=>main.getByRole('button',{name,exact:true})
+  const roster=main.getByRole('region',{name:'Scene roster'})
+  const open=(hash:string)=>page.goto(url+hash)
+  const picker=main.getByRole('searchbox',{name:'Search Performers'}).locator('..')
+  const choose=(name:string)=>picker.getByRole('button',{name,exact:true})
+  const group=(name:RegExp)=>main.getByRole('radiogroup',{name})
+  const fact=(id:string)=>main.locator(`[data-fact="${id}"]`)
+  async function gql(query:string,variables:Record<string,unknown>={}) {
+    const body=await (await page.request.post('/graphql',{data:{query,variables},maxRedirects:0})).json()
+    expect(body.errors).toBeUndefined()
+    return body.data
+  }
+  async function review(){
+    await button('Review changes').click()
+    await expect(main.getByRole('heading',{name:'Review scene changes'})).toBeFocused()
+  }
+  async function save(){
+    await button('Save changes').click()
+    await expect(main.getByText('Scene saved and verified.',{exact:true})).toBeVisible()
+  }
+  async function removeFact(id:string) {
+    await fact(id).getByRole('button',{name:'Edit assignment'}).click()
+    await fact(id).getByRole('button',{name:'Remove assignment'}).click()
+  }
+  const theme=process.env.SMX_A4A_LIGHT==='1'?'light':'dark'
+  async function capture(name:string,target:Locator) {
+    const sizes=theme==='light'?[[375,812]]:[[1920,1080],[1440,900],[375,812]]
+    for(const [width,height] of sizes){
+      await page.setViewportSize({width,height})
+      await expect(main).toHaveCSS('color-scheme',theme)
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await target.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}))
+      await expect(target).toBeInViewport()
+      await page.screenshot({path:`.dev/run/m12a4a-review/${name}-${width}-${theme}.png`})
+    }
+  }
+  await page.setViewportSize({width:1440,height:900})
+  if(theme==='light'){
+    await open('#dev/components')
+    await page.getByLabel('Colour scheme').selectOption('light')
+  }
+  if(mode==='m12a4a-roster'){
+    await open('#characters')
+    await expect(button('SMX No scenes')).toBeVisible()
+    await expect(button('SMX Ada')).toHaveCount(1)
+    await main.getByRole('searchbox',{name:'Search Characters'}).fill('Leader alias')
+    await expect(button('SMX Ada')).toBeVisible()
+    await expect(button('SMX No scenes')).toHaveCount(0)
+    await main.getByRole('searchbox',{name:'Search Characters'}).fill('')
+    await button('SMX No scenes').press('Enter')
+    await expect(main.getByText('No scene associations or occurrences.')).toBeVisible()
+    await page.goBack()
+    await expect(button('SMX No scenes')).toBeFocused()
+    await expect(main.getByText('0 native scenes · 0 appearances')).toBeVisible()
+    await capture('global-characters',main.getByRole('heading',{name:'Characters',exact:true}))
+
+    await open('#scenes/'+scene)
+    await expect(button('Add SMX Ada as character')).toBeVisible()
+    await button('Guided tagging').click()
+    await expect(roster.getByText('Native only')).toHaveCount(2)
+    const adopt=roster.getByRole('button',{name:'Adopt all native performers'})
+    await capture('native-only-roster',adopt)
+    await adopt.click()
+    await expect(roster.getByText('Native only')).toHaveCount(0)
+    await button('Add from performer').click()
+    await expect(choose('SMX Ada')).toContainText('Already in this scene')
+    await choose('SMX Ada').press('Enter')
+    await expect(roster.getByRole('button',{name:'SMX Ada',exact:true})).toHaveCount(1)
+    await roster.getByRole('button',{name:'+ Unknown'}).click()
+    await button('Free-form').click()
+    await expect(button('Characters (3)')).toBeVisible()
+    await review()
+    await save()
+  } else if(mode==='m12a4a-merge') {
+    await open('#unknown-characters')
+    await button('Unknown 1').click()
+    await button('Identify').click()
+    await choose('SMX Ada').click()
+    const merge=main.getByRole('region',{name:'Review occurrence merge'})
+    await expect(merge.getByRole('heading')).toBeFocused()
+    await expect(button('Stage occurrence merge')).toBeDisabled()
+    await expect(merge.getByText(/opposite-roles/)).toBeVisible()
+    await merge.getByRole('radio',{name:/Keep destination answer/}).check()
+    await capture('merge',merge.getByRole('heading'))
+    await button('Stage occurrence merge').click()
+    await expect(roster.getByRole('button',{name:'Unknown 1',exact:true})).toHaveCount(0)
+    await expect(fact('clash')).toBeVisible()
+    await button('Review changes').click()
+    await expect(main.getByRole('alert').filter({hasText:'opposite-roles'})).toBeVisible()
+    await removeFact('clash')
+    await review()
+    await group(/Clash/).getByRole('radio',{name:'Remove native scene tag'}).check()
+    await save()
+    await open('#characters/'+scene+'/'+process.env.SMX_OLD_OCCURRENCE+'/appearances/'+process.env.SMX_MOVED_APPEARANCE)
+    await expect(main.getByRole('link',{name:/Global character · SMX Ada/})).toBeVisible()
+  } else if(mode==='m12a4a-tags') {
+    await open('#scenes/'+scene+'/edit')
+    await button('Relationships').click()
+    await removeFact('cape')
+    await removeFact('ribbon')
+    await review()
+    const keep=group(/Cape/).getByRole('radio',{name:'Keep native scene tag'})
+    const remove=group(/Ribbon/).getByRole('radio',{name:'Remove native scene tag'})
+    const finalTags=main.getByRole('region',{name:'Final native tag links'})
+    const radios=finalTags.getByRole('radio')
+    await expect(radios).toHaveCount(4)
+    for(const radio of await radios.all()) await expect(radio).not.toBeChecked()
+    await expect(finalTags.locator('img')).toHaveCount(2)
+    for(const image of await finalTags.locator('img').all())
+      await image.evaluate(el=>(el as HTMLImageElement).decode())
+    await expect(button('Save changes')).toBeDisabled()
+    await expect(button('Save & next')).toBeDisabled()
+    await capture('final-tags',finalTags)
+    await keep.check()
+    await expect(button('Save & next')).toBeDisabled()
+    await remove.check()
+    await expect(button('Save & next')).toBeEnabled()
+    await button('Save & next').click()
+    await expect(page).toHaveURL(url+'#guided-tagger/'+other)
+  } else if(mode==='m12a4a-duplicate'){
+    await open('#characters/occurrences')
+    await expect(main.getByText('Incomplete results. Invalid or mismatched scene data in 1 scenes.')).toBeVisible()
+    await open('#scenes/'+scene+'/edit')
+    await expect(main.getByRole('alert').filter({hasText:'Duplicate occurrences for performer'})).toBeVisible()
+    await button('Review changes').click()
+    await expect(main.getByText(/Cannot save.*duplicate-performer/)).toBeVisible()
+    await button('Characters (3)').click()
+    await main.getByRole('button',{name:/Review merge · Extra occurrence/}).click()
+    await button('Stage occurrence merge').click()
+    await expect(button('Characters (2)')).toBeVisible()
+    await review()
+    await save()
+  } else if(mode==='m12a4a-create') {
+    await open('#scenes/'+other+'/edit')
+    await button('Characters (0)').click()
+    await button('Add unknown').click()
+    await button('Identify Unknown 1').click()
+    await button('Create global character').click()
+    const create=main.getByRole('region',{name:'Create global character'})
+    await create.getByLabel('Global name').fill('SMX New character')
+    await create.getByLabel('Global gender').selectOption('NON_BINARY')
+    await button('Review new performer').click()
+    await page.route('**/graphql',async route=>{
+      if(route.request().postDataJSON().query!==queries.PerformerCreate) return route.continue()
+      const observed=await route.fetch()
+      expect((await observed.json()).data.performerCreate.id).toBeTruthy()
+      return route.fulfill({status:503})
+    })
+    await button('Create and verify performer').click()
+    await expect(roster.getByRole('button',{name:'SMX New character',exact:true})).toBeVisible()
+    await page.unroute('**/graphql')
+    await review()
+    await page.route('**/graphql',route=>route.request().postDataJSON().query===queries.SceneWrite?
+      route.fulfill({status:503}):route.continue())
+    await button('Save changes').click()
+    await expect(main.getByRole('alert')).toContainText('Save could not be verified')
+    await page.unroute('**/graphql')
+    page.on('dialog',dialog=>dialog.accept())
+    await open('#scenes/'+other+'/edit')
+    await page.reload()
+    await expect(main.getByText('Draft resumed in this tab.')).toBeVisible()
+    await expect(roster.getByRole('button',{name:'SMX New character',exact:true})).toBeVisible()
+    await review()
+    await save()
+  } else if(mode==='m12a4a-profile'){
+    await open('#characters/performers/'+ada+'/edit')
+    await main.getByLabel('Global name').fill('SMX Ada renamed')
+    await main.getByLabel('Global gender').selectOption('FEMALE')
+    await main.getByLabel('Aliases (one per line)').fill('Leader alias\nSecond alias')
+    await main.getByLabel('Global description').fill('Native profile across scenes')
+    await button('Choose general tags').click()
+    await main.getByRole('searchbox',{name:'Search Native tags'}).fill('Clash')
+    await button('Clash').click()
+    const data=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=160;canvas.height=240
+      const context=canvas.getContext('2d')!
+      context.fillStyle='#336699';context.fillRect(0,0,canvas.width,canvas.height)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await main.getByLabel('Replace global portrait').setInputFiles({
+      name:'prototype.png',mimeType:'image/png',
+      buffer:Buffer.from(data,'base64')
+    })
+    await expect(button('Discard proposed portrait')).toBeVisible()
+    await button('Review global changes').click()
+    await expect(main.getByRole('heading',{name:'Review global character changes'})).toBeFocused()
+    await capture('global-profile',main.getByRole('heading',{name:'Review global character changes'}))
+    await button('Save global character').click()
+    await expect(main.getByText('Global character saved and verified.')).toBeVisible()
+    await open('#scenes/'+scene)
+    await expect(main.getByLabel('Overview characters').getByRole('button',{name:'SMX Ada renamed',exact:true})).toBeVisible()
+    await open('#scenes/'+other)
+    await expect(button('Add SMX Ada renamed as character')).toBeVisible()
+  } else if(mode==='m12a4a-profile-drift'){
+    const before=(await gql(queries.Sync,{scene})).findScene
+    await open('#scenes/'+scene+'/edit')
+    await main.getByRole('textbox',{name:'Title',exact:true}).fill('Stale title proposal')
+    await review()
+    await gql(queries.PerformerWrite,{input:{id:ada,gender:'MALE'}})
+    await button('Save changes').click()
+    await expect(main.getByRole('alert').filter({hasText:'Scene changed since review'})).toBeVisible()
+    expect((await gql(queries.Sync,{scene})).findScene).toEqual(before)
+    await gql(queries.PerformerWrite,{input:{id:ada,gender:'FEMALE'}})
+  } else if(mode==='m12a4a-unlink'){
+    await open('#scenes/'+other+'/edit')
+    await button('Characters (1)').click()
+    await button('Remove SMX New character').click()
+    await button('Stage removal').click()
+    await review()
+    const remove=group(/Native performer link for SMX New character/).getByRole('radio',{name:'Remove last native link'})
+    await expect(remove).not.toBeChecked()
+    await expect(button('Save changes')).toBeDisabled()
+    await remove.check()
+    await save()
+    await expect(button('Characters (0)')).toBeVisible()
+  } else {
+    const field='smx.performer.v1'
+    const before=(await gql(queries.PerformerProfile,{id:ada})).findPerformer
+    const sceneBefore=(await gql(queries.Sync,{scene})).findScene
+    const {exportObjects}=await gql(queries.Export,{input:{performers:{ids:[ada]}}})
+    const download=new URL(exportObjects,'http://127.0.0.1:9998')
+    expect(download.origin).toBe('http://127.0.0.1:9998')
+    expect(download.pathname).toMatch(/^\/downloads\//)
+    const archive=await page.request.get(download.href,{maxRedirects:0})
+    expect(archive.ok()).toBe(true)
+    await gql(queries.PerformerWrite,{input:{id:ada,custom_fields:{remove:[field]}}})
+    expect((await gql(queries.PerformerProfile,{id:ada})).findPerformer.custom_fields).toEqual({sentinel:'keep'})
+    const imported=await page.request.post('/graphql',{maxRedirects:0,multipart:{
+      operations:JSON.stringify({query:queries.Import,variables:{input:{file:null,duplicateBehaviour:'OVERWRITE',missingRefBehaviour:'IGNORE'}}}),
+      map:JSON.stringify({file:['variables.input.file']}),
+      file:{name:'performer.zip',mimeType:'application/zip',buffer:await archive.body()}
+    }})
+    const result=await imported.json()
+    expect(result.errors).toBeUndefined()
+    await expect.poll(async()=>(await gql(queries.Job,{input:{id:result.data.importObjects}})).findJob.status).toBe('FINISHED')
+    const restored=(await gql(queries.PerformerProfile,{id:ada})).findPerformer
+    expect(restored.custom_fields).toEqual(before.custom_fields)
+    expect(restored.alias_list).toEqual(before.alias_list)
+    expect(restored.tags).toEqual(before.tags)
+    expect((await gql(queries.Sync,{scene})).findScene).toEqual(sceneBefore)
+    await open('#characters/performers/'+ada)
+    await expect(main.getByRole('heading',{name:'SMX Ada renamed',exact:true})).toBeVisible()
+    await expect(main.getByText('Native profile across scenes',{exact:true})).toBeVisible()
+    await main.locator('img[src*="/performer/"]').first().evaluate(el=>(el as HTMLImageElement).decode())
+    await expect(main.getByRole('link',{name:/Open occurrence/})).toBeVisible()
+    await expect(main.getByText(/Native association · no recorded occurrence/).first()).toBeVisible()
+    await capture('global-detail',main.getByRole('heading',{name:'SMX Ada renamed',exact:true}))
+    await open('#characters')
+    await expect(button('SMX New character')).toHaveCount(1)
+    await main.getByRole('link',{name:'Classic Stash',exact:true}).or(page.getByRole('link',{name:'Classic Stash',exact:true})).click()
+    await expect(page).toHaveURL('/')
+  }
+})

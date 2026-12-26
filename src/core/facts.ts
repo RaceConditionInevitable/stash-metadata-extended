@@ -1,8 +1,9 @@
 import type {Assignment,Definition,EntityRef,Scene,Signature,Registry} from './model.ts'
 import {assignmentDescription,perspectives,refKey} from './relationships.ts'
 import {timingOf} from './time.ts'
+import {characterName,type CharacterProfile} from './identity.ts'
 
-export function participants(doc:Scene, people:{id:string,name:string}[],registry?:Registry) {
+export function participants(doc:Scene, people:readonly CharacterProfile[],registry?:Registry) {
   const options:{ref:EntityRef,label:string}[]=[]
   function add(type:EntityRef['type'],id:string,label:string) {
     options.push({ref:{type,id},label})
@@ -10,7 +11,7 @@ export function participants(doc:Scene, people:{id:string,name:string}[],registr
   add('scene',doc.sceneId,'Scene #'+doc.sceneId)
   for(const p of people) add('performer',p.id,p.name+' #'+p.id)
   for(const [i,c] of doc.characters.entries()) {
-    const name=c.label+' · '+(i+1)
+    const name=characterName(c,people)+' · '+(i+1)
     add('character',c.id,name)
     doc.appearances.filter(a=>a.characterId===c.id).forEach((a,j)=>
       add('appearance',a.id,name+' / '+a.label+' · '+(j+1)))

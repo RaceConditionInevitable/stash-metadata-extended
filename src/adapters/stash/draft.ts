@@ -7,9 +7,9 @@ import {safeSceneUrl,type EditSession} from './sceneEdit'
 const id=z.string().regex(/^[1-9]\d*$/)
 const person=z.object({id,name:z.string()})
 const recovery=z.strictObject({
-  version:z.literal(1),revision:z.int().nonnegative(),base:z.string(),
+  version:z.literal(2),revision:z.int().nonnegative(),base:z.string(),
   profile:z.string().min(1),cursor:z.string(),draft:sceneSchema,metadata:metadataSchema,
-  restore:z.array(id),people:z.array(person),
+  restore:z.array(id),
   uploads:z.array(z.object({key:z.string().regex(/^png:[a-f0-9]{64}$/),data:z.string().max(1500000)})),
   tagEdits:z.object({add:z.array(person.extend({revision:z.int(),stamp:z.string()})),remove:z.array(id)})
 })
@@ -21,7 +21,7 @@ export function forget(scene:string) {
 }
 export function cache(copy:Omit<Copy,'version'|'revision'>,revision=profileRevision) {
   if(copy.metadata.urls.some(url=>!safeSceneUrl(url))) throw Error('Invalid URL')
-  const snapshot=recovery.parse({...copy,version:1,revision})
+  const snapshot=recovery.parse({...copy,version:2,revision})
   sessionStorage.setItem(key(copy.draft.sceneId),JSON.stringify(snapshot))
 }
 

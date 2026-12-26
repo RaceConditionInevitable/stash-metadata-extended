@@ -74,20 +74,18 @@ describe('versioned documents and references', () => {
       .toContain('scope-mismatch')
   })
 
-  test('identification adopts the linked performer label and gender without replacing local identity', () => {
+  test('identification retains local evidence without copying native profile fields', () => {
     const local=sample.scene.characters[2]
-    local.notes='Keep note'
-    const linked=linkPerformer({...local,gender:'MALE'},'performer-a',{name:'Aki',gender:'FEMALE'})
-    expect(linked).toMatchObject({id:local.id,label:'Aki',gender:'FEMALE',identityStatus:'identified',performerId:'performer-a',notes:'Keep note'})
-    const cleared=linkPerformer(linked,'performer-a',{name:'Aki Renamed',gender:null})
-    expect(cleared.label).toBe('Aki Renamed')
-    expect('gender' in cleared).toBe(false)
-    expect(local.label).not.toBe('Aki')
+    const linked=linkPerformer({...local,gender:'MALE',notes:'Keep note'},'performer-a')
+    expect(linked).toMatchObject({id:local.id,label:local.label,gender:'MALE',identityStatus:'identified',performerId:'performer-a',notes:'Keep note'})
+    expect(local.performerId).toBeNull()
   })
 
-  test('identifies locals without changing their references or merging performer matches', () => {
-    const {scene} = valid(check(s => {
-      s.characters[2] = linkPerformer(s.characters[2],'performer-a')
+  test('identifies locals without changing references and rejects earlier performer matches', () => {
+    expect(issues(check(s=>{s.characters[2]=linkPerformer(s.characters[2],'performer-a')}))).toContain('duplicate-performer')
+    const {scene} = valid(check((s,c) => {
+      c.performerIds.push('performer-c')
+      s.characters[2] = linkPerformer(s.characters[2],'performer-c')
       s.songUsages[1] = linkRecording(s.songUsages[1],'rec-2')
     }))
     expect(scene.characters).toHaveLength(3)

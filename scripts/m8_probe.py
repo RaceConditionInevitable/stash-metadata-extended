@@ -13,7 +13,7 @@ def journey(stage, scene):
     dev.owned()
     assert (dev.D / "m1-only").is_file()
     dev.npm("smoke", SMX_MODE="m8-" + stage, SMX_SCENE=scene,
-            SMX_EMPTY=json.loads(dev.MAP.read_text())["group"], SMX_LAB_DB=dev.config()["database"])
+            SMX_EMPTY=json.loads(dev.MAP.read_text())["unknown"], SMX_LAB_DB=dev.config()["database"])
 
 
 def main():
@@ -47,7 +47,7 @@ def main():
             dev.gql("mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}", i={
                 "id": tag, "custom_fields": {"partial": {"smx.tag.v1": json.dumps(ext)}}
             })
-            empty = json.loads(dev.MAP.read_text())["group"]
+            empty = json.loads(dev.MAP.read_text())["unknown"]
             untouched = native(empty)
             journey("cancel", scene)
             assert native(empty) == untouched

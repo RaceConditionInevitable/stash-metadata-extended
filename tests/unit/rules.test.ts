@@ -13,6 +13,7 @@ import { parseRules, type RuleCategory } from '../../src/core/rules/config'
 const context = contextSchema.parse({
   instanceId:'local-test', sceneId:fixture.sceneId, fileId:fixture.fileId,
   durationSeconds:120, performerIds:['performer-a','performer-b'], registry,
+  performerGenders:{'performer-a':'MALE','performer-b':'FEMALE'},
   definitions:{ schema_version:1, definitions:[...catalog.definitions,...extra.definitions] }
 })
 const categories: RuleCategory[] = tree.categories.map(c => ({id:c.id,primary:c.primaryParentId,secondary:c.secondaryParentIds}))
@@ -87,19 +88,21 @@ test('explicit exclusions, closed-world none and review status remain distinct',
 
 test('gender absence requires a complete roster and known evidence for every character',()=>{
   const doc = scene()
+  const live={...context,performerGenders:{...context.performerGenders,'performer-a':'MALE'}}
   const where = {op:'equals',field:'gender',target:'person',value:'male'}
   const absent = negate({op:'exists',entityType:'character',as:'person',where})
-  const check = () => run([rule(absent,[hide])],doc)
+  const evaluate=(when:unknown)=>evaluateRules({...config,rules:[rule(when,[hide])]},doc,live,categories)
+  const check = () => evaluate(absent)
   expect(check().decisions[0].truth).toBe(false)
-  doc.characters[0].gender='female'
+  live.performerGenders['performer-a']='FEMALE'
   doc.reviewStates.push({entity:root,questionId:'roster',status:'answered',explicitNone:false,excludedTagKeys:[]})
   expect(check().decisions[0].truth).toBe('unknown')
   expect(check().applicability).toEqual([])
   const count = {op:'count',entityType:'character',as:'person',where,comparison:'eq',value:0}
-  expect(truth(count,doc)).toBe('unknown')
+  expect(evaluate(count).decisions[0].truth).toBe('unknown')
   doc.characters[2].gender='female'
   expect(check().applicability).toHaveLength(1)
-  expect(truth({...count,where:undefined,value:3},doc)).toBe(true)
+  expect(evaluate({...count,where:undefined,value:3}).decisions[0].truth).toBe(true)
   doc.reviewStates.pop()
   expect(check().decisions[0].truth).toBe('unknown')
 })
@@ -251,14 +254,16 @@ test('ground rules apply independently of profile membership and profile rules a
   expect(()=>parse({...input,profiles:[{...profiles[0],ruleIds:['missing']}]})).toThrow(/profile rule reference/)
 })
 
-test('gender comparisons accept pinned enum values and legacy display labels and preserve unknown evidence',()=>{
+test('gender comparisons use native gender for identified characters and accept local labels for unidentified ones',()=>{
   const doc=scene()
-  // Use a scene rule with a bound character predicate to avoid depending on a particular question.
-  const truthFor=(value:string)=>truth({op:'exists',entityType:'character',as:'c',
-    where:{op:'equals',field:'gender',target:'c',value}},doc)
-  doc.characters[0].gender='Transgender Male'
+  doc.characters[0].gender='MALE'
+  doc.characters[2].gender='non-binary'
+  const live={...context,performerGenders:{'performer-a':'TRANSGENDER_MALE' as string|null,'performer-b':'FEMALE'}}
+  const truthFor=(value:string)=>evaluateRules({...config,rules:[rule({op:'exists',entityType:'character',as:'c',
+    where:{op:'equals',field:'gender',target:'c',value}})]},doc,live,categories).decisions[0].truth
   expect(truthFor('TRANSGENDER_MALE')).toBe(true)
-  doc.characters[0].gender='non-binary'
   expect(truthFor('NON_BINARY')).toBe(true)
+  live.performerGenders['performer-a']=null
+  expect(truthFor('MALE')).toBe('unknown')
   expect(()=>truthFor('1')).toThrow(/gender value/)
 })

@@ -129,6 +129,12 @@ test('guided editing '+mode,async({page,context})=>{
     await main.getByRole('region',{name:'Scene roster'}).locator('article button.item').nth(1).click()
     await button('Remove Unknown 2').click()
     await button('Stage removal').click()
+    // The remaining native-only performer keeps the roster open until resolved.
+    await expect(steps.filter({hasText:/Relationships/})).toHaveCount(1)
+    await roster.getByRole('button',{name:'Passenger',exact:true}).click()
+    await button('Identify Passenger').click()
+    await main.getByRole('searchbox',{name:'Search Performers'}).locator('..')
+      .getByRole('button',{name:'SMX Ada',exact:true}).click()
     await expect(steps.filter({hasText:/Relationships/})).toHaveCount(0)
     await button('Review changes').click()
     await expect(main.getByText(/Hidden answer retained/)).toBeVisible()

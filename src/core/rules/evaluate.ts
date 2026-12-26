@@ -4,6 +4,7 @@ import { refKey } from '../relationships'
 import { validateDomain } from '../validate'
 import { parseRules, activeRules, categoryTagKeys, categorySubjectTypes, type RuleCategory, type CountFilter, type CategoryFilter, type Expression, type Scope } from './config'
 import { resolveActions, type Decision } from './resolve'
+import { hasUnrepresentedPerformers, identityGender } from '../identity'
 
 export type Truth = boolean | 'unknown'
 type Entity = EntityRef & { type: Scope, data: object }
@@ -55,7 +56,7 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
     return rows.map(data => ({type,id:data.id,data}))
   }
   const groups: Record<Scope, Entity[]> = {
-    scene:[root], character:entities('character',scene.characters),
+    scene:[root], character:entities('character',scene.characters.map(c=>({...c,gender:identityGender(c,context.performerGenders)}))),
     appearance:entities('appearance',scene.appearances), song_usage:entities('song_usage',scene.songUsages),
     performer:entities('performer',context.performerIds.filter(id => performers.has(id)).map(id => ({id}))),
     recording:entities('recording',context.registry.recordings.filter(r => recordings.has(r.id)))
@@ -73,7 +74,7 @@ export function evaluateRules(input: unknown, rawScene: unknown, rawContext: unk
   function complete(kind: 'roster'|'song-usages') {
     return config.questions.some(q => !q.archived && q.kind === kind && status(root,q.id) === 'answered')
   }
-  const rosterComplete = complete('roster')
+  const rosterComplete = complete('roster')&&!hasUnrepresentedPerformers(scene,context.nativePerformerIds??[])
   const usagesComplete = complete('song-usages') || status(root,'soundtrack')==='answered'
   const definitions=context.definitions.definitions
   const byTag=new Map(definitions.map(d=>[d.key,d]))

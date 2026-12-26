@@ -4,7 +4,7 @@ import {expression,evaluateSearch,missingReference,searchIndex,type Expression,t
 import {validateDomain} from '../../core/validate'
 import {relationshipKeys} from '../../core/facts'
 import {adapter,type Scene} from './probe'
-import {sceneDocument} from './sceneEdit'
+import {scenePageIdentity} from './sceneEdit'
 import {pageVariables,sorts,type Criteria} from './scenes'
 import {stashTransport,taxonomyRepository} from './taxonomy'
 
@@ -59,15 +59,14 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
     total??=batch.count
     if(total!==batch.count || batch.scenes.length!==Math.min(40,total-loaded)) throw Error('List changed')
     if(new Set(batch.scenes.map(r=>r.id)).size!==batch.scenes.length) throw Error('Repeated scene')
-    for(const row of batch.scenes) {
+    for(const {row,doc,people,native,detached} of await scenePageIdentity(batch.scenes,registry.instanceId,signal)) {
       let match:boolean|'unknown'='unknown'
       let trace:SearchTrace|undefined
       try {
-        const doc=sceneDocument(row)
-        if(doc && registry.instanceId && doc.instanceId===registry.instanceId) {
+        if(doc && registry.instanceId && !detached) {
           const key=relationshipKeys(doc)
           const checked=validateDomain(doc,{sceneId:row.id,fileId:doc.fileId,instanceId:registry.instanceId,
-            durationSeconds:row.files[0]?.duration||undefined,performerIds:row.performers.map(p=>p.id),
+            durationSeconds:row.files[0]?.duration||undefined,performerIds:people.map(p=>p.id),
             registry:soundtrack,
             definitions:{schema_version:1,definitions:definitions.map(({id,name,ext})=>({
               key:key(id,ext.catalogKey),displayName:name,revision:ext.definitionRevision,
@@ -76,10 +75,10 @@ export async function exactPage(criteria:Criteria,query:Expression,paths:Readonl
             }))}})
           if(checked.ok) {
             checked.scene.durationSeconds??=row.files[0]?.duration||undefined
-            match=evaluateSearch(checked.scene,query,index)
-            if(match===true&&count>=offset&&scenes.length<criteria.limit){trace={result:true,contexts:[]};evaluateSearch(checked.scene,query,index,trace)}
+            match=evaluateSearch(checked.scene,query,index,undefined,{people,native})
+            if(match===true&&count>=offset&&scenes.length<criteria.limit){trace={result:true,contexts:[]};evaluateSearch(checked.scene,query,index,trace,{people,native})}
           }
-        } else if(!doc && query.scope==='scene' && query.terms.every(t=>t.kind==='missing')) {
+        } else if(doc===null && query.scope==='scene' && query.terms.every(t=>t.kind==='missing')) {
           match=query.quantifier!=='none'
           if(match)trace={result:true,contexts:[{subject:{type:'scene',id:row.id},label:'Scene',result:true,conditions:query.terms.map(()=>({result:true,evidence:[{subject:{type:'scene',id:row.id},label:'Scene',reason:'No SMX scene document recorded'}]}))}]}
         }

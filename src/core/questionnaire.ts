@@ -1,4 +1,5 @@
 import {answerKey} from './sceneEdit'
+import {performerGenders,type CharacterProfile} from './identity'
 import type {Assignment,Context,Definition,EntityRef,ReviewState,Scene,Signature} from './model'
 import {newFact,participants} from './facts'
 import {refKey} from './relationships'
@@ -134,12 +135,12 @@ export function progress(steps:Step[]) {
   return {reviewed,total:applicable.length,percent:applicable.length?Math.round(100*reviewed/applicable.length):null}
 }
 
-export function questionnaire(doc:Scene,context:Context,profile:Profile, configuration:RuleConfig=builtInConfig,categories:RuleCategory[]=[],useProfileRules=true) {
+export function questionnaire(doc:Scene,context:Context,profile:Profile, configuration:RuleConfig=builtInConfig,categories:RuleCategory[]=[],useProfileRules=true,profiles:readonly CharacterProfile[] = []) {
   let validated:RuleConfig
   try {validated=parseRules(configuration,context.definitions.definitions,categories)}
   catch {return {all:[],complete:[],visible:[],progress:progress([]),conflicts:[],blocked:true,limit:true,valid:false,result:undefined,profiles:configuration.profiles}}
-  const ctx={...context,performerIds:[...new Set([...context.performerIds,
-    ...doc.characters.flatMap(c=>c.performerId?[c.performerId]:[])])]}
+  const ctx={...context,performerIds:[...new Set([...context.performerIds,...profiles.map(p=>p.id)])],
+    performerGenders:{...context.performerGenders,...performerGenders(profiles)}}
   // An incomplete role or interval is editable. Never infer absence from an invalid draft.
   const check=validateDomain(doc,ctx)
   let result:ReturnType<typeof evaluateRules>|undefined
@@ -173,10 +174,12 @@ export function questionnaire(doc:Scene,context:Context,profile:Profile, configu
   const answers=new Map(doc.reviewStates.map(r=>[answerKey(r.questionId,r.entity),r]))
   const allOptions=context.definitions.definitions.flatMap(definition=>definition.signatures.map(signature=>({definition,signature})))
   const options=allOptions.filter(o=>isGuidedSignature(o.signature))
-  const people=new Map(doc.characters.flatMap(c=>c.performerId?[[c.performerId,c.label] as const]:[]))
-  for(const ref of [...doc.assignments.flatMap(f=>Object.values(f.slots).flat()),...doc.reviewStates.map(r=>r.entity)]) {
-    if(ref.type==='performer' && !people.has(ref.id)) people.set(ref.id,'Performer')
-  }
+  const people=new Map(profiles.map(p=>[p.id,p.name]))
+  const allowed=new Set([...doc.characters.flatMap(c=>c.performerId?[c.performerId]:[]),
+    ...doc.assignments.flatMap(f=>Object.values(f.slots).flat()).concat(doc.reviewStates.map(s=>s.entity))
+      .filter(r=>r.type==='performer').map(r=>r.id)])
+  for(const id of people.keys()) if(!allowed.has(id)) people.delete(id)
+  for(const id of allowed) if(!people.has(id)) people.set(id,'Performer #'+id)
   const entities=participants(doc,[...people].map(([id,name])=>({id,name}))).options
   const recordings=new Set(doc.songUsages.map(u=>u.recordingId))
   for(const recording of context.registry.recordings) {

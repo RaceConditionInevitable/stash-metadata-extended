@@ -5,7 +5,7 @@ import {songs} from './songs'
 import type {RuleConfig} from '../../core/rules/config'
 import {pageVariables,title} from './scenes'
 import {rulesForScene} from './rules'
-import {sceneDocument} from './sceneEdit'
+import {scenePageIdentity} from './sceneEdit'
 import {relationshipKeys} from '../../core/facts'
 import {questionnaire} from '../../core/questionnaire'
 import {summarize} from '../../core/completeness'
@@ -45,14 +45,15 @@ export async function progressRows(paths:ReadonlySet<string>,profile:string,conf
     const {findScenes:batch}=await api('SearchPage',pageVariables({search:'',sort:'Newest ID',page,limit:40,tags:[],performers:[]}))
     total??=batch.count
     if(total!==batch.count || batch.scenes.length!==Math.min(40,total-rows.length)) throw Error('Library changed during scan. Refresh.')
-    for(const row of batch.scenes) {
+    for(const {row,doc,people,native,detached} of await scenePageIdentity(batch.scenes,library.registry.instanceId,signal)) {
       if(seen.has(row.id)) throw Error('Library changed during scan. Refresh.')
       seen.add(row.id)
       const info:ProgressRow={id:row.id,title:title(row),screenshot:row.paths.screenshot}
       try {
         const file=row.files[0]
         if(!file) throw Error('No primary file')
-        const doc=sceneDocument(row)
+        if(doc===undefined) throw Error('Unsupported or mismatched scene data.')
+        if(detached) throw Error('Resolve missing native performer links before evaluating progress.')
         const instanceId=library.registry.instanceId??'uninitialized'
         if(doc && (!library.registry.instanceId || doc.instanceId!==instanceId)) throw Error('Scene registry mismatch')
         const key=relationshipKeys(doc)
@@ -62,11 +63,12 @@ export async function progressRows(paths:ReadonlySet<string>,profile:string,conf
           nativeParentKey:null,signatures:t.extension.signatures
         }]:[])
         const context:Context={instanceId,sceneId:row.id,fileId:file.id,durationSeconds:file.duration||undefined,
-          performerIds:row.performers.map(p=>p.id),registry:soundtrack,definitions:{schema_version:1,definitions}}
+          performerIds:people.map(p=>p.id),nativePerformerIds:native,
+          registry:soundtrack,definitions:{schema_version:1,definitions}}
         const scene=doc??sceneSchema.parse({schema_version:1,revision:0,instanceId,sceneId:row.id,fileId:file.id,
           characters:[],appearances:[],songUsages:[],assignments:[],externalNativeTagKeys:[],reviewStates:[]})
         info.summary=summarize(questionnaire(scene,context,profile,
-          rulesForScene(config,library.tags.map(t=>({tagId:t.id,key:key(t.id,t.extension?.catalogKey??null)}))),library.categories))
+          rulesForScene(config,library.tags.map(t=>({tagId:t.id,key:key(t.id,t.extension?.catalogKey??null)}))),library.categories,true,people))
       } catch(e) {info.error=e instanceof Error?e.message:'Cannot evaluate scene'}
       rows.push(info)
     }

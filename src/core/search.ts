@@ -1,4 +1,5 @@
 import {normalizeGender} from './gender'
+import {characterName,hasUnrepresentedPerformers,identityGender,occurrenceReferenceIssues,participantIdentity,performerGenders,type CharacterProfile} from './identity'
 import {z} from 'zod'
 import type {EntityRef,Scene,Registry} from './model'
 import {relationshipKeys} from './facts'
@@ -87,7 +88,13 @@ export function missingReference(index:Index,term:Condition) {
 
 // The scene scope aggregates independent witnesses. Other scopes bind one local
 // identity for the whole Boolean group. Never join through a shared performer.
-export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:SearchTrace):Truth {
+export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:SearchTrace,
+  profiles?:{people:readonly CharacterProfile[],native:readonly string[]}):Truth {
+  const people=profiles?.people??[]
+  if(occurrenceReferenceIssues(doc).length) {
+    if(trace) trace.result='unknown'
+    return 'unknown'
+  }
   const key=relationshipKeys(doc)
   const tagId=new Map<string,string>()
   for(const [id,t] of index.tags) if(t.extension) tagId.set(key(id,t.extension.catalogKey),id)
@@ -99,8 +106,21 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:Sea
     query.scope==='song_usage'?doc.songUsages.map(u=>({type:'song_usage',id:u.id})):
     doc.characters.map(c=>({type:'character',id:c.id}))
   const noSoundtrack=doc.reviewStates.some(r=>r.questionId==='soundtrack'&&r.entity.type==='scene'&&r.status==='answered'&&r.explicitNone)
-  if(!contexts.length) {const result=query.scope==='song_usage'&&!noSoundtrack?'unknown':false;if(trace)trace.result=result;return result}
-  const label=(r:EntityRef)=>r.type==='scene'?'Scene':r.type==='appearance'?(doc.characters.find(c=>c.id===owner(r))?.label??'Character')+' / '+(doc.appearances.find(a=>a.id===r.id)?.label??'Appearance'):r.type==='character'?doc.characters.find(c=>c.id===r.id)?.label??'Character':r.type==='song_usage'?doc.songUsages.find(u=>u.id===r.id)?.label??'Song usage':r.type==='song'?index.soundtrack?.songs.find(s=>s.id===r.id)?.title??'Song':r.type==='recording'?index.soundtrack?.recordings.find(r0=>r0.id===r.id)?.version??'Recording':r.type==='performer'?doc.characters.find(c=>c.performerId===r.id)?.label??'Linked performer '+r.id:r.type+' '+r.id
+  const pending=hasUnrepresentedPerformers(doc,profiles?.native??[])
+  const pendingContexts=pending&&(query.scope==='character'||query.scope==='appearance')
+  if(!contexts.length) {
+    const result=pendingContexts||(query.scope==='song_usage'&&!noSoundtrack)?'unknown':false
+    if(trace)trace.result=result
+    return result
+  }
+  const characters=new Map(doc.characters.map(c=>[c.id,c]))
+  const characterLabel=(id?:string)=>{
+    const character=id===undefined?undefined:characters.get(id)
+    return character?characterName(character,people):'Character'
+  }
+  const label=(r:EntityRef)=>r.type==='scene'?'Scene':r.type==='appearance'?characterLabel(owner(r))+' / '+(doc.appearances.find(a=>a.id===r.id)?.label??'Appearance'):r.type==='character'?characterLabel(r.id):r.type==='song_usage'?doc.songUsages.find(u=>u.id===r.id)?.label??'Song usage':r.type==='song'?index.soundtrack?.songs.find(s=>s.id===r.id)?.title??'Song':r.type==='recording'?index.soundtrack?.recordings.find(r0=>r0.id===r.id)?.version??'Recording':r.type==='performer'?people.find(p=>p.id===r.id)?.name??'Linked performer '+r.id:r.type+' '+r.id
+  const characterIdentity=participantIdentity(doc)
+  const genders=performerGenders(people)
   let evidence:SearchEvidence[]|undefined
   function record(subject:EntityRef,reason:string){evidence?.push({subject,label:label(subject),reason})}
   function test(ctx:EntityRef,t:Condition):Truth {
@@ -134,8 +154,15 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:Sea
       }),false)
     }
     if(t.kind==='unknown'||t.kind==='gender'||t.kind==='performer') {
-      return combine(doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>{const result=t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:
-        c.gender?(normalizeGender(c.gender)&&normalizeGender(t.value)?normalizeGender(c.gender)===normalizeGender(t.value):c.gender.toLowerCase()===t.value.toLowerCase()):'unknown';if(evidence&&result===true)record({type:'character',id:c.id},describeCondition(t,index));return result}),false)
+      const results=doc.characters.filter(c=>scene||c.id===owner(ctx)).map(c=>{
+        const gender=normalizeGender(identityGender(c,genders))
+        const result=t.kind==='unknown'?c.identityStatus==='unknown':t.kind==='performer'?c.performerId===t.value:
+          gender?gender===normalizeGender(t.value):'unknown'
+        if(result===true)record({type:'character',id:c.id},describeCondition(t,index))
+        return result
+      })
+      if(scene&&pending) results.push('unknown')
+      return combine(results,false)
     }
     const matches=combine(facts.map((f):Truth=>{
       const id=tagId.get(f.tagKey)
@@ -144,7 +171,7 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:Sea
       const refs=t.kind==='tag' && t.role?f.slots[t.role]??[]:Object.values(f.slots).flat()
       if(!refs.some(accepts)) return false
       if(t.kind==='tag') {
-        if(t.minimum && new Set(refs.map(owner).filter(Boolean)).size<t.minimum) return false
+        if(t.minimum && new Set(refs.filter(r=>r.type==='performer'||owner(r)!==undefined).map(characterIdentity)).size<t.minimum) return false
         if(t.during) {
           if(doc.durationSeconds && t.during.start>=doc.durationSeconds) return false
           const timed=overlap(f,{intervals:[t.during]})
@@ -172,6 +199,7 @@ export function evaluateSearch(doc:Scene,query:Expression,index:Index,trace?:Sea
     trace?.contexts.push({subject:ctx,label:label(ctx),result,conditions})
     return result
   })
+  if(pendingContexts) results.push('unknown')
   const result=combine(results,query.quantifier==='every')
   const final=query.quantifier==='none' && result!=='unknown'?!result:result
   if(trace)trace.result=final

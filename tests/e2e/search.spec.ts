@@ -116,7 +116,11 @@ test('contextual search '+mode,async({page,context})=>{
     }
     await button('Clear all').click();await open();await select('Match within','appearance');await add('Glasses')
     await select('Contexts','every');await apply();await expect(main.getByText('0 results',{exact:true})).toBeVisible()
-    await open();await select('Contexts','none');await apply();await expect(main.getByText((ids.length-5)+' results',{exact:true})).toBeVisible()
+    const unadopted:string[]=JSON.parse(process.env.SMX_UNADOPTED!)
+    const knownEmpty=[4,6,7,8].filter(index=>!unadopted.includes(ids[index]))
+    expect(knownEmpty.length).toBeGreaterThan(0)
+    await open();await select('Contexts','none');await apply();await results(knownEmpty)
+    await expect(main.getByText(/Incomplete · [1-9]/)).toBeVisible()
     await open();await main.getByRole('button',{name:/Show inspector/}).click();await expect(main.getByRole('region',{name:'Match explanation'})).toContainText('No context satisfies')
     await page.keyboard.press('Escape')
     for(const kind of ['without','missing']){

@@ -5,6 +5,7 @@ import {
 } from './model.ts'
 import { canonicalSlots, factKey, refKey, validTemplate, validDescription } from './relationships.ts'
 import { timingOf } from './time.ts'
+import { duplicatePerformers, participantIdentity } from './identity.ts'
 
 type Path = (string | number)[]
 export type Diagnostic = { code: string, path: Path, detail: string }
@@ -86,6 +87,9 @@ function entities(scene: Scene, context: Context, duration: number | undefined, 
     ['context','registry','recordings',i,'songId']))
   const owners = new Map(scene.appearances.map(a => [a.id, a.characterId]))
   const represented = new Set(owners.values())
+  for(const {performerId,characters} of duplicatePerformers(scene.characters)) {
+    report('duplicate-performer',['scene','characters'],`Performer #${performerId}: ${characters.map(c=>c.id).join(', ')}`)
+  }
   scene.characters.forEach((character, i) => {
     const path = ['scene','characters',i]
     if (!represented.has(character.id)) report('missing-appearance', path, character.id)
@@ -112,7 +116,7 @@ function entities(scene: Scene, context: Context, duration: number | undefined, 
     }
     checkTiming(usage, duration, path, report)
   })
-  return { checkRef, owners }
+  return { checkRef, characterIdentity:participantIdentity(scene) }
 }
 
 function checkSlots(
@@ -135,9 +139,7 @@ function checkSlots(
       const at = [...location, i]
       index.checkRef(ref, at)
       if (!slot.allowedTypes.includes(ref.type)) report('wrong-type', at, ref.type)
-      const owner = ref.type === 'appearance' ? index.owners.get(ref.id) : undefined
-      const identity = signature.distinctBy === 'character' && owner !== undefined
-        ? refKey({ type:'character', id:owner }) : refKey(ref)
+      const identity = signature.distinctBy === 'character' ? index.characterIdentity(ref) : refKey(ref)
       if (!slot.allowDuplicates && seen.has(identity)) report('duplicate-in-slot', at, identity)
       seen.add(identity)
       const previous = participants.get(identity)

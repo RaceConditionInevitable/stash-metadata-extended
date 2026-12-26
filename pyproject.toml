@@ -17,6 +17,7 @@ py-modules = [
     "m10_probe",
     "m11_probe",
     "m12_probe",
+    "m12a4a_probe",
     "m1_probe",
     "m3_probe",
     "m4_probe",

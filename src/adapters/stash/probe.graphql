@@ -50,7 +50,7 @@ query Sync($scene: ID!) {
 }
 query Links($tags: [ID!]!, $people: [ID!]!) {
   findTags(ids: $tags, filter: {per_page: 100}) { tags { id } }
-  findPerformers(ids: $people, filter: {per_page: 100}) { performers { id } }
+  findPerformers(ids: $people, filter: {per_page: 100}) { performers { id gender } }
 }
 query TaxonomyTags($page: Int!, $ids: [ID!]) {
   findTags(ids: $ids, filter: {page: $page, per_page: 100, sort: "id", direction: ASC}) {
@@ -88,12 +88,27 @@ query ScenePerformers($filter: FindFilterType!) {
 query ScenePerformer($id: ID!) {
   findPerformer(id: $id) { id name image_path gender }
 }
+query PerformerLibrary($filter: FindFilterType!, $ids: [ID!], $criteria: PerformerFilterType) {
+  findPerformers(ids: $ids, filter: $filter, performer_filter: $criteria) {
+    count
+    performers { id name image_path gender alias_list details tags { id name } scene_count updated_at custom_fields }
+  }
+}
+query PerformerProfile($id: ID!) {
+  findPerformer(id: $id) { id name image_path gender alias_list details tags { id name } scene_count updated_at custom_fields }
+}
+mutation PerformerWrite($input: PerformerUpdateInput!) {
+  performerUpdate(input: $input) { id }
+}
+mutation PerformerCreate($input: PerformerCreateInput!) {
+  performerCreate(input: $input) { id }
+}
 query CharacterPage($filter: FindFilterType!) {
   findScenes(filter: $filter) {
     count
     scenes {
       id title custom_fields files { id basename }
-      performers { id name image_path }
+      performers { id name image_path gender }
     }
   }
 }
@@ -102,7 +117,7 @@ query SearchPage($filter: FindFilterType!, $criteria: SceneFilterType!) {
     count
     scenes {
       custom_fields id title date files { id basename duration width height }
-      tags { id name } performers { id name }
+      tags { id name } performers { id name gender }
       paths { screenshot }
     }
   }

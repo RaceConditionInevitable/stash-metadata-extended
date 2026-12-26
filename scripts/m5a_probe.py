@@ -85,7 +85,7 @@ def main():
             assert row["custom_fields"]["sentinel"] == "keep"
             assert {p["id"] for p in row["performers"]} == {ids["Ada"], ids["Bo"]}
             expected = copy.deepcopy(original)
-            expected["characters"][0].update(identityStatus="identified", performerId=ids["Bo"], label="SMX Bo", gender="FEMALE")
+            expected["characters"][0].update(identityStatus="identified", performerId=ids["Bo"])
             saved = json.loads(row["custom_fields"][KEY])
             for key in ("characters", "appearances", "reviewStates", "assignments"):
                 assert saved[key] == expected[key], key

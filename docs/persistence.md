@@ -4,14 +4,17 @@
 |---|---|---|
 | Scene document and projections | Stash `smx.scene.v1` and native links | One reviewed [scene update](synchronization.md#m3-caller-contract), 256 KiB document limit |
 | Tag definitions and memberships | Stash `smx.tag.v1` | Partial custom-field update with definition revision checks |
+| Global character extension | Optional Stash `smx.performer.v1` | Version 1, instance ID, native performer ID and revision. Reviewed partial update or explicit removal; no extension is written to initialize untouched performers. |
 | Categories, pending batches and PNGs | [On-demand helper](../plugin/taxonomy.py), separate `config/smx-taxonomy.sqlite` | Revision-checked registry, 2,000,000 UTF-8 bytes including pending operations. Images stored separately. |
 | Saved contextual searches | On-demand helper, row 2 of the registry | Independent version and atomic revision comparison. Verified across restart in M9. |
 | Rules, profiles and questions | On-demand helper, row 3 of the registry | Independent version and atomic revision comparison. Validate references and compatibility before commit. Verified across restart in M10. |
 | Songs and recordings | On-demand helper, row 4 of the registry | Independent revision and atomic comparison, 2,000,000 UTF-8 bytes. PNG artwork stored by content hash. Scene-local usages use the scene document. |
 | Tagging queue | On-demand helper, row 5 of the registry | Independent version and atomic revision comparison, up to 20,000 ordered scene IDs, a profile and a cursor within the 2,000,000-byte registry limit. |
-| Preferences and recovery drafts | Browser | Disposable. [Recovery checks](rules-and-questionnaires.md#m8-built-in-profiles) precede any new save preview. |
+| Preferences and recovery drafts | Browser | Disposable. Recovery format v2 stores no performer profile copies; rehydrate from IDs in the draft. [Recovery checks](rules-and-questionnaires.md#m8-built-in-profiles) precede any new save preview. |
 
 Keep malformed or unknown document versions read-only. Reserve plugin settings for small, infrequent changes. Saved filters and shared rules/profiles use the existing helper database. Songs and recordings use the same helper database and content-addressed artwork store. Never hide registry records in native descriptive fields or genre relationships.
+
+The performer extension currently defines the storage envelope only. A performer creation requested in SMX records a separate `smx.performer.creation.v1` receipt in that mutation so an interrupted request can be looked up by exact value. Native profile data and portrait stay in Stash. Native performer object exports can carry the namespaced fields; verify instance and performer ID after import. A cross-instance native object import is not an SMX identity remap. Keep the matching Stash database, blobs and SMX registry together for recovery.
 
 **Back up the complete stopped instance.** Native object exports can retain an asset ID without the image. Keep the helper database, blobs, Stash database, media and configuration together. See [backup and recovery](dev-environment.md#backup-and-recovery) and [pending batches](dev-environment.md#m4-browser-and-storage-checks).
 

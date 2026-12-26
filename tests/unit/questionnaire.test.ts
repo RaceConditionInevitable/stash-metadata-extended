@@ -80,7 +80,7 @@ test('guided and free-form edits give the same validation, review and M3 project
 
 test('recovery checks baseline, revision and file, rejects invalid URLs and clears on discard',()=>{
   const base=sample(),draft=openScene(base)
-  const data={base:'a',draft,metadata,people:[],uploads:[],tagEdits:{add:[],remove:[]},
+  const data={base:'a',draft,metadata,uploads:[],tagEdits:{add:[],remove:[]},
     profile:'quick' as const,cursor:'question',restore:[]}
   const session={draft,baseline:'a'} as EditSession
   cache(data)
@@ -150,7 +150,7 @@ test('migration requires an explicit decision and retains answers outside the se
   const rel=questionnaire(draft,base.context,'detailed').visible.find(s=>s.id==='relationships')!
   answer(draft,rel,'reviewed-unknown')
   const session={draft,baseline:'a'} as EditSession
-  cache({base:'a',draft,metadata,people:[],restore:[],uploads:[],tagEdits:{add:[],remove:[]},
+  cache({base:'a',draft,metadata,restore:[],uploads:[],tagEdits:{add:[],remove:[]},
     profile:'quick',cursor:'old'})
   const key=Object.keys(sessionStorage).find(key=>key.startsWith('smx.recovery.'))!
   const copy=JSON.parse(sessionStorage.getItem(key)!)

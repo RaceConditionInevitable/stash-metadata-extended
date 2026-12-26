@@ -27,21 +27,24 @@ test('two wearers, direct and approved rule owners survive independently',()=>{
   expect(planSave(base,base,draft).tags?.remove).toEqual([])
 })
 
-test.each([true,false])('legacy last-owner removal requires an explicit choice %s',adopt=>{
+test.each([true,false])('last local owner requires a choice only if external ownership was released %s',adopt=>{
   const base = initial({...sample(),tags:['1','2']},adopt)
   const draft = openScene(base)
   draft.assignments=[]
   const kept = planSave(base,base,draft)
-  expect(kept.status).toBe('ready')
-  expect(kept.ambiguous).toEqual([{kind:'tag',nativeId:'2'}])
+  expect(kept.status).toBe(adopt?'decision':'ready')
+  expect(kept.ambiguous).toEqual(adopt?[{kind:'tag',nativeId:'2'}]:[])
   expect(kept.tags?.remove).toEqual([])
   expect(kept.next?.lastProjection.owners).toContainEqual({kind:'tag',nativeId:'2',source:'external'})
   const plan = planSave(base,base,draft,[{kind:'tag',nativeId:'2',action:'remove'}])
-  expect(plan.status).toBe('ready')
-  expect(plan.tags?.remove).toEqual(['2'])
+  expect(plan.status).toBe(adopt?'ready':'blocked')
+  if(adopt) {
+    expect(plan.tags?.remove).toEqual(['2'])
+    expect(planSave(base,base,draft,[{kind:'tag',nativeId:'2',action:'keep'}]).status).toBe('ready')
+  }
 })
 
-test('local performer link added over a preserved external link still needs an explicit last-link choice',()=>{
+test('removing an adopted occurrence cannot remove its independent native association',()=>{
   const base=sample('s','f','2','a')
   const draft=openScene(base)
   const {character,appearance}=newCharacter('A','L','A')
@@ -56,12 +59,12 @@ test('local performer link added over a preserved external link still needs an e
   remove.appearances=[]
   const kept=planSave(saved,saved,remove)
   expect(kept.status).toBe('ready')
-  expect(kept.ambiguous).toEqual([{kind:'performer',nativeId:'a'}])
+  expect(kept.ambiguous).toEqual([])
   expect(kept.performers?.retain).toEqual(['a'])
   expect(kept.next?.lastProjection.owners).toContainEqual({kind:'performer',nativeId:'a',source:'external'})
   const removed=planSave(saved,saved,remove,[{kind:'performer',nativeId:'a',action:'remove'}])
-  expect(removed.status).toBe('ready')
-  expect(removed.performers?.remove).toEqual(['a'])
+  expect(removed.status).toBe('blocked')
+  expect(removed.performers?.remove).toEqual([])
 })
 
 test('drift preserves additions, respects external-only removal and blocks lost owners',()=>{
@@ -72,7 +75,7 @@ test('drift preserves additions, respects external-only removal and blocks lost 
   expect(planSave(drift,drift,draft).next?.lastProjection.tagIds).toEqual(['2','99'])
   expect(planSave(drift,drift,draft).performers?.retain).toEqual(['b','z'])
   const lost = {...drift,tags:[],performers:[]}
-  expect(planSave(lost,lost,draft).conflicts).toHaveLength(2)
+  expect(planSave(lost,lost,draft).unresolved).toHaveLength(2)
   expect(planSave(lost,lost,draft,[{kind:'tag',nativeId:'2',action:'restore'},
     {kind:'performer',nativeId:'b',action:'restore'}]).status).toBe('ready')
 })
@@ -132,7 +135,7 @@ test('deleted performer can be retired only after all draft references are resol
   const accept=[{kind:'performer',nativeId:'b',action:'accept-removal'}] as const
   expect(planSave(current,current,draft,[...accept]).status).toBe('blocked')
   draft.characters[0]={...draft.characters[0],identityStatus:'unknown',performerId:null}
-  expect(planSave(current,current,draft).status).toBe('blocked')
+  expect(planSave(current,current,draft).status).toBe('decision')
   const result=planSave(current,current,draft,[...accept])
   expect(result.status).toBe('ready')
   expect(result.next?.lastProjection.performerIds).toEqual(['a'])

@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { resolveRoute, routes, preview, sceneKey, workflow } from "../plugin/routes";
+  import { resolveRoute, routes, preview, sceneKey, workflow, performerRoute } from "../plugin/routes";
   import Dashboard from "./dashboard/Workspace.svelte";
   import Songs from "./songs/Library.svelte";
   import RuleLibrary from "./rules/Library.svelte";
   import Gallery from "./characters/Gallery.svelte";
   import CharacterDetail from "./characters/Detail.svelte";
+  import GlobalGallery from "./characters/GlobalGallery.svelte";
+  import GlobalDetail from "./characters/GlobalDetail.svelte";
   import Saved from "./scenes/Saved.svelte";
   import Scenes from "./scenes/Scenes.svelte";
   import Taxonomy from "./taxonomy/Taxonomy.svelte";
@@ -124,7 +126,12 @@
       {#key sceneKey(hash)}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="characters" || current.id==="unknown-characters"}
       {#key hash}
-        {#if hash==="#characters" || hash==="#unknown-characters"}
+        {@const global=performerRoute(hash)}
+        {#if hash==="#characters"}
+          <GlobalGallery/>
+        {:else if global}
+          <GlobalDetail id={global.id} edit={global.edit} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+        {:else if hash==="#characters/occurrences" || hash==="#unknown-characters"}
           <Gallery unknown={hash==="#unknown-characters"}/>
         {:else}
           <CharacterDetail {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>

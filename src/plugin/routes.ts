@@ -45,6 +45,15 @@ export function characterLink(scene:string,character:string,appearance?:string) 
     (appearance===undefined?'':'/appearances/'+encodeURIComponent(appearance))
 }
 
+export function performerLink(id:string,edit=false) {
+  return '#characters/performers/'+encodeURIComponent(id)+(edit?'/edit':'')
+}
+
+export function performerRoute(hash:string) {
+  const match=/^#characters\/performers\/([1-9]\d*)(\/edit)?$/.exec(hash)
+  return match?{id:match[1],edit:!!match[2]}:undefined
+}
+
 export function workflow(hash:string) {
   const guided=/^#guided-tagger\/([1-9]\d*)$/.exec(hash)
   if(guided) return {id:guided[1],mode:'guided' as const}

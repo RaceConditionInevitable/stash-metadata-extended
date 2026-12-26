@@ -61,8 +61,12 @@ def main():
             verify_schema()
             fixtures()
             tags, ids = setup()
+            native_only = dev.gql(
+                'query{findScenes(filter:{per_page:20}){scenes{id performers{id}}}}'
+            )["findScenes"]["scenes"]
+            unadopted = [row["id"] for row in native_only if row["performers"]]
             dev.npm("smoke", SMX_MODE="m9-create", SMX_LAB_DB=dev.config()["database"],
-                    SMX_IDS=json.dumps(ids), SMX_TAGS=json.dumps(tags))
+                    SMX_IDS=json.dumps(ids), SMX_TAGS=json.dumps(tags), SMX_UNADOPTED=json.dumps(unadopted))
         with running():
             dev.npm("smoke", SMX_MODE="m9-reopen", SMX_LAB_DB=dev.config()["database"],
                     SMX_IDS=json.dumps(ids), SMX_TAGS=json.dumps(tags))

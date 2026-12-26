@@ -6,8 +6,8 @@ Maintain direct scene assignments, unclassified/external ownership, contextual a
 
 ## Save protocol
 
-1. Re-read the scene, exact native links, document revision and mappings. Verify instance and file identity. Compare the draft base, current state and last verified projection. Preserve external additions and flag external removals of owned links for review.
-2. Validate the full draft and preview the three-way diff. Unresolved references block unsafe changes. Unknown entities stay local. Never implicitly create or delete native tags or performers.
+1. Re-read the scene, exact native links, document revision, identity gender used in rules, and mappings. Verify instance and file identity. Compare the draft base, current state and last verified projection. Preserve external additions and flag external removals of owned links for review.
+2. Validate the full draft and preview the three-way diff. Missing references, duplicate identified occurrences and unresolved ownership decisions prevent a scene commit. Unknown entities stay local. Never implicitly create or delete native tags or performers.
 3. On explicit save, recheck state and update the SMX field and native links together. Preserve unrelated fields. Verify by reading back. Reconcile outside edits on the next read and export before bulk changes.
 
 Stash v0.32.1 has no scene compare-and-swap. Use [one editor](decisions.md#approved-m1-editing-assumption). A local lock cannot coordinate browsers. Separate registry writes need a recoverable journal with operation IDs. See [persistence](persistence.md) for concurrency tests and recovery.
@@ -20,8 +20,10 @@ Supply a version-checked Stash transport and a current instance-scoped catalog p
 
 Call `preview(base, draft, decisions)` and inspect the plan. It includes native drift since opening, three-way scene field changes, proposed owners, additions, removals, retained links and conflicts. A stale base requires review and a new preview against the current snapshot. Never automatically rebase. Discarding a preview cancels it. Only invoke its `save()` on explicit confirmation.
 
-- `release-external` adopts a currently linked ID with a local owner. Release and last-owner removal require separate reviews.
-- `remove` clears an ambiguous link after its last local owner disappears, including a local owner layered over a preserved external link. Omitting that decision preserves the link as external; scene review requires an explicit remove or keep-external choice for each affected tag or performer link.
+- `release-external` adopts a currently linked ID with a local owner. Release and last-owner removal are distinct operations. Adopting a native performer into the scene draft does not release independent native ownership.
+- For an eligible link still attached after losing its final local owner, the plan stays non-committable until the user chooses `keep` or `remove`. Tag decisions show tag names and artwork, with the shared generated cover if no artwork is available. Keeping records flat external provenance; removing deletes only the association with this scene. A surviving direct, contextual, rule or independent external owner keeps the link. Ordinary assignment removal cannot release external ownership.
 - `restore` repairs an externally removed local projection. To accept the removal, drop the local owners in the draft and select `accept-removal`.
 
 The scene field contains the intended projection in the same mutation as the links. Treat it as a comparison baseline on load. Only a matching read-back verifies a save. On `inconsistent`, compare expected and observed state. On `unverified`, read again before reconciliation. Never automatically repeat a mutation. A matching read-back after a lost response returns `verified` with `recovered` set. Same-set outside intent and writes between the final read and mutation remain undetectable in general.
+
+**Global profiles.** A verified performer update affects that global profile and never rewrites scene reviews. A new performer is reviewed and created before the user reviews the scene link. When a creation response is lost, resolve its exact `smx.performer.creation.v1` receipt on the native record. An uncertain request is not repeated automatically or resolved by a name match. The created performer can remain unlinked while a scene conflict is resolved. Stash does not provide an atomic transaction spanning performer and scene mutations.

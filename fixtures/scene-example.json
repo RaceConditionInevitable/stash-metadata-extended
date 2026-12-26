@@ -9,15 +9,13 @@
       "id": "char-a",
       "performerId": "performer-a",
       "label": "Character A",
-      "identityStatus": "identified",
-      "gender": "male"
+      "identityStatus": "identified"
     },
     {
       "id": "char-b",
       "performerId": "performer-b",
       "label": "Character B",
-      "identityStatus": "identified",
-      "gender": "female"
+      "identityStatus": "identified"
     },
     {
       "id": "char-u",

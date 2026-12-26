@@ -26,7 +26,7 @@
   let selected=$state(saved?.focus??'')
   let workspace:Workspace,heading:HTMLHeadingElement
   let grid=$state<HTMLDivElement>()
-  const label=$derived(unknown?'Unknown Characters':'Characters')
+  const label=$derived(unknown?'Unknown Characters':'Character occurrences')
   const rows=$derived(results(data?.rows??[],{search,sort,status:unknown?'unknown':status,appearances,multiple}))
   const pages=$derived(Math.max(1,Math.ceil(rows.length/limit)))
   const current=$derived(Math.min(page,pages))
@@ -45,7 +45,7 @@
     const key=JSON.stringify([search,sort,appearances,status,multiple,limit])
     if(previous && previous!==key) {page=1;restore=undefined}
     previous=key
-    if(location.hash===(unknown?'#unknown-characters':'#characters')) remember(restore?.focus??'',restore?.y??0)
+    if(location.hash===(unknown?'#unknown-characters':'#characters/occurrences')) remember(restore?.focus??'',restore?.y??0)
   })
   $effect(()=>{
     retry
@@ -98,7 +98,8 @@
     <select aria-label="Browse by" bind:value={appearances}>
       <option value={false}>Characters</option><option value={true}>Appearances</option>
     </select>
-    <a href={unknown?'#characters':'#unknown-characters'}>{unknown?'All characters':'Unknown characters'}</a>
+    <a href="#characters">All characters</a>
+    {#if !unknown}<a href="#unknown-characters">Unknown characters</a>{/if}
   </div>
   <Workspace bind:this={workspace}>
     {#snippet filters()}

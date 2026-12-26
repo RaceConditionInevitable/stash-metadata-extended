@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {characterName} from '../../core/identity'
   import {tick} from 'svelte'
   import {beginEdit,sceneDocument,portrait,type EditSession} from '../../adapters/stash/sceneEdit'
   import type {SceneDetail} from '../../adapters/stash/probe'
@@ -16,8 +17,8 @@
   import TimingFields from '../shared/TimingFields.svelte'
   import SlotEditor from '../shared/SlotEditor.svelte'
 
-  let {row,session,focusId,character,appearance,open,people=row.performers,position,timingSelection,categories=[],eligible,contextEntity,uploads=[]}:{
-    row:SceneDetail,session?:EditSession,focusId?:string,character?:string,appearance?:string,
+  let {row,session,focusId,character,appearance,performer,open,people:providedPeople,position,timingSelection,categories=[],eligible,contextEntity,uploads=[]}:{
+    row:SceneDetail,session?:EditSession,focusId?:string,character?:string,appearance?:string,performer?:string,
     open?:(id:string)=>void,people?:SceneDetail['performers'],position?:number,timingSelection?:{kind:'appearance'|'assignment'|'song_usage';id:string;range?:number},
     categories?:Category[],eligible?:{definition:Definition,signature:Signature}[],contextEntity?:EntityRef,uploads?:Upload[]
   }=$props()
@@ -31,6 +32,7 @@
     return ()=>controller.abort()
   })
   const data=$derived(session??saved)
+  const people=$derived(providedPeople??data?.knownPeople??row.performers)
   const doc=$derived(data?.draft)
   const definitions=$derived(data?.context.definitions.definitions??[])
   const choices=$derived(eligible?.map(o=>({def:o.definition,sig:o.signature}))??definitions.flatMap(def=>def.signatures.map(sig=>({def,sig}))))
@@ -46,7 +48,9 @@
     const recording=data?.context.registry.recordings.find(r=>(ref.type==='recording'&&r.id===ref.id)||r.id===usage?.recordingId)
     const song=data?.context.registry.songs.find(s=>(ref.type==='song'&&s.id===ref.id)||s.id===recording?.songId)
     const visual=local&&doc?portraitVisual({scene:doc.sceneId,title:row.title,character:local,person,look,variants:doc.appearances.filter(a=>a.characterId===local.id)},uploads):undefined
-    const label=ref.type==='scene'?'This scene':look?local?.label+' / '+look.label:local?.label??person?.name??(usage?song?.title??usage.label??'Unidentified song':option.label)
+    const name=local?characterName(local,people):undefined
+    const global=ref.type==='performer'&&person?person.name+' · Global character':undefined
+    const label=ref.type==='scene'?'This scene':look?(name??'Character')+' / '+look.label:name??global??(usage?song?.title??usage.label??'Unidentified song':option.label)
     const fallback=visual?.fallback??(person?{kind:'character' as const,id:'performer/'+person.id}:usage?{kind:'tag' as const,id:recording?.id??doc?.sceneId+'/'+usage.id}:song||recording?{kind:'tag' as const,id:recording?.id??song!.id}:undefined)
     return {...option,label,image:visual?.native??visual?.source??(person?portrait(person):image(recording?.artwork??song?.artwork)),fallback}
   })??[])
@@ -65,9 +69,10 @@
   const rows=$derived(doc?.assignments.map(f=>{
     const view=factView(f,definitions,label)
     const lines=view.lines.filter(({subject:r})=>appearance?r.type==='appearance'&&r.id===appearance:
-      !character||(r.type==='character'&&r.id===character)||(r.type==='appearance'&&doc?.appearances.some(a=>a.id===r.id&&a.characterId===character)))
+      (!character&&!performer)||(r.type==='performer'&&r.id===performer)||
+      (!!character&&((r.type==='character'&&r.id===character)||(r.type==='appearance'&&doc?.appearances.some(a=>a.id===r.id&&a.characterId===character)))))
     return {f,...view,lines}
-  }).filter(v=>(!character||v.lines.length)&&(!eligible||choices.some(c=>c.def.key===v.f.tagKey&&c.sig.id===v.f.signatureId))&&(!contextEntity||contextEntity.type==='scene'||Object.values(v.f.slots).flat().some(r=>refKey(r)===refKey(contextEntity))||v.f.id===active))??[])
+  }).filter(v=>(!(character||performer)||v.lines.length)&&(!eligible||choices.some(c=>c.def.key===v.f.tagKey&&c.sig.id===v.f.signatureId))&&(!contextEntity||contextEntity.type==='scene'||Object.values(v.f.slots).flat().some(r=>refKey(r)===refKey(contextEntity))||v.f.id===active))??[])
   $effect(()=>{const id=active??focusId;if(id&&data)void tick().then(()=>Array.from(root?.querySelectorAll<HTMLElement>('article[data-fact]')??[]).find(node=>(node as HTMLElement).dataset.fact===id)?.focus({preventScroll:!!session}))})
   function add(def:Definition,sig:Signature){
     if(!session)return
@@ -111,6 +116,9 @@
         <header><div class="tag-art"><Picture src={tagArt(f.tagKey)} fallback={{kind:'tag',id:f.tagKey}}/></div><div class="heading"><strong>{definitions.find(d=>d.key===f.tagKey)?.displayName??f.tagKey}</strong><small>{sig?.slots.map(s=>s.label).join(' · ')??title} · {time}{f.status==='draft'?' · Draft':''}</small></div>
           {#if session&&sig&&active!==f.id}<button onclick={()=>active=f.id}>Edit assignment</button>{:else if !session&&open}<button onclick={()=>open?.(f.id)}>Edit assignment</button>{/if}
         </header>
+        {#if session&&active!==f.id&&issues.length}
+          <Notice kind="conflict" message={issues.map(issue=>messages[issue.code]??issue.code).join(' · ')}/>
+        {/if}
         {#if session&&sig&&active===f.id}
           {#key f.id}<SlotEditor signature={sig} slots={f.slots} {candidates} issues={issues.filter(i=>sig.slots.some(s=>s.id===i.path[4])).map(i=>({slotId:String(i.path[4]),message:messages[i.code]??i.code}))} change={(slotId,refs)=>f.slots[slotId]=refs} inspect={(slotId,subject)=>choosePerspective(f.id,slotId,subject)}>
             {#snippet preview()}<div class="preview"><p class="description">{description}</p>

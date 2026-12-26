@@ -1,30 +1,38 @@
 import type {Appearance,Character,Scene} from './model'
+import {characterName,occurrenceReferenceIssues,type CharacterProfile} from './identity'
 
 export type Identity={
   scene:string
   title:string
   character:Character
-  person?:{id:string,name:string,image_path?:string|null}
+  person?:CharacterProfile
   variants:Appearance[]
+  facts?:number
 }
 export type Entry=Identity & {look?:Appearance}
 
 export function identities(doc:Scene,title:string,people:NonNullable<Identity['person']>[]):Identity[] {
+  const issues=occurrenceReferenceIssues(doc)
+  if(issues.length) throw Error(issues.join('. '))
   const variants=new Map<string,Appearance[]>()
   for(const c of doc.characters) {
-    if(variants.has(c.id)) throw Error('Duplicate character')
     variants.set(c.id,[])
   }
-  const seen=new Set<string>()
   for(const look of doc.appearances) {
-    const group=variants.get(look.characterId)
-    if(!group || seen.has(look.id)) throw Error('Invalid appearance owner or duplicate ID')
-    seen.add(look.id)
-    group.push(look)
+    variants.get(look.characterId)!.push(look)
+  }
+  const owners=new Map(doc.appearances.map(a=>[a.id,a.characterId]))
+  const byPerformer=new Map(doc.characters.flatMap(c=>c.performerId?[[c.performerId,c.id] as const]:[]))
+  const facts=new Map<string,number>()
+  for(const fact of doc.assignments) {
+    if(fact.status!=='confirmed') continue
+    const subjects=new Set(Object.values(fact.slots).flat().map(r=>r.type==='character'?r.id:
+      r.type==='appearance'?owners.get(r.id):r.type==='performer'?byPerformer.get(r.id):undefined))
+    for(const id of subjects) if(id!==undefined) facts.set(id,(facts.get(id)??0)+1)
   }
   return doc.characters.map(character=>({
     scene:doc.sceneId,title,character,variants:variants.get(character.id)!,
-    person:people.find(p=>p.id===character.performerId)
+    person:people.find(p=>p.id===character.performerId),facts:facts.get(character.id)??0
   }))
 }
 
@@ -45,7 +53,7 @@ export function results(rows:Identity[],options:{
       for(const look of variants) if(base || matches(look)) entries.push({...row,look})
     } else if(base || variants.some(matches)) entries.push(row)
   }
-  const name=(row:Entry)=>row.look?.label??row.character.label
+  const name=(row:Entry)=>row.look?.label??characterName(row.character,row.person?[row.person]:[])
   if(options.sort===orders[3]) entries.sort((a,b)=>b.variants.length-a.variants.length)
   else if(options.sort===orders[1] || options.sort===orders[2])
     entries.sort((a,b)=>name(a).localeCompare(name(b),'en')*(options.sort===orders[1]?1:-1))

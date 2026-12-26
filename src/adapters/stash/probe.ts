@@ -11,6 +11,10 @@ type Variables = {
   SceneTags: G.SceneTagsQueryVariables
   ScenePerformer: G.ScenePerformerQueryVariables
   ScenePerformers: G.ScenePerformersQueryVariables
+  PerformerLibrary: G.PerformerLibraryQueryVariables
+  PerformerProfile: G.PerformerProfileQueryVariables
+  PerformerWrite: G.PerformerWriteMutationVariables
+  PerformerCreate: G.PerformerCreateMutationVariables
   TaxonomyTags: G.TaxonomyTagsQueryVariables
   TagAliases: G.TagAliasesQueryVariables
   Sync: G.SyncQueryVariables
@@ -36,6 +40,11 @@ const entity = id.extend({custom_fields:fields})
 const native = z.object({id:z.string().regex(/^[1-9]\d*$/)})
 const named = native.extend({name:z.string(),image_path:z.string().nullish(),gender:z.string().nullish()})
 const count = z.int().nonnegative()
+const performerProfile=named.extend({
+  alias_list:z.string().array(),details:z.string().nullish(),tags:named.array(),
+  scene_count:count,updated_at:z.string(),custom_fields:fields
+})
+export type PerformerProfile=z.infer<typeof performerProfile>
 const paths = z.object({screenshot:z.string().nullish()})
 const scene = native.extend({
   title:z.string().nullish(), date:z.string().nullish(), paths,
@@ -60,6 +69,10 @@ const result = {
   SceneTags:z.object({findTags:z.object({count,tags:named.array()})}),
   ScenePerformer:z.object({findPerformer:named.nullable()}),
   ScenePerformers:z.object({findPerformers:z.object({count,performers:named.array()})}),
+  PerformerLibrary:z.object({findPerformers:z.object({count,performers:performerProfile.array()})}),
+  PerformerProfile:z.object({findPerformer:performerProfile.nullable()}),
+  PerformerWrite:z.object({performerUpdate:native}),
+  PerformerCreate:z.object({performerCreate:native}),
   TaxonomyTags:z.object({findTags:z.object({count:z.int().nonnegative(),tags:entity.extend({
     name:z.string(),image_path:z.string().nullable().optional(),description:z.string().nullable(),updated_at:z.string(),parents:id.array()
   }).array()})}),
@@ -68,7 +81,7 @@ const result = {
     ...editable, tags:id.array(), performers:id.array(),
     files:id.extend({duration:z.number()}).array()
   })}),
-  Links:z.object({findTags:z.object({tags:id.array()}),findPerformers:z.object({performers:id.array()})}),
+  Links:z.object({findTags:z.object({tags:id.array()}),findPerformers:z.object({performers:id.extend({gender:z.string().nullish()}).array()})}),
   Version:z.object({version:z.object({version:z.literal('v0.32.1'),hash:z.literal('297623e8a')}),
     systemStatus:z.object({appSchema:z.literal(86),databaseSchema:z.literal(86),databasePath:z.string()})}),
   Snapshot:z.object({

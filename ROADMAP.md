@@ -2,7 +2,7 @@
 
 Each milestone delivers a tested feature and ends with review. Lettered milestones are required unless explicitly marked as deferred or optional. M12A has separate review gates for each work package. The [UI journeys](docs/ui.md), [acceptance checks](docs/acceptance.md), [Graphite design system](docs/design-system.md) and [visual references](docs/ui-reference/README.md) define the gates. Fixtures can expand while the original catalog remains unchanged. Production installation and writes require validated migration and explicit deployment authorization.
 
-## Completed and approved through M12A.3
+## Approved milestones
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
@@ -26,6 +26,8 @@ Each milestone delivers a tested feature and ends with review. Lettered mileston
 | M12A.1 Shared foundations and collections | Shared visual/tree taxonomy, canonical selections, flat All Tags and category navigation, collection return state, slot and timeline interfaces | Verified keyboard/navigation/search/filter restoration, five-level secondary paths, same-name canonical IDs, browse/inspect/play and responsive screenshots. Accepted 22 December 2026. |
 | M12A.2 Tagging workspace and assignments | Shared guided/free-form draft, resizable player split, visual roster, timeline, independently bounded assignment roles and soundtrack usage cards | Verified mixed cardinality, local identity, native projection, timing, shared draft and verified queue advancement. Accepted 23 December 2026. |
 | M12A.3 Filtering and match explanation | Native and contextual visual search, separate draft/applied criteria, exact evaluator evidence, Save search and Load Search | Verified scoped matching, reviewed absence, native selection, recording filters, match explanations, panel/list restoration and saved filter reuse across restart. Accepted 23 December 2026. |
+| M12A.4 Administration and per-tag editing | Separate Profiles, Questions and Rules collections, independent reusable questions, shared taxonomy sources, structured IF–THEN authoring with real diagnostics, individual tag signature and default/per-role language editors | Verified unused and duplicate questions, attach/detach/reorder by stable ID, shared dependencies, real diagnostics, mixed role cardinalities and participant perspectives, malformed token validation, compatible serialization and import/export, reviewed changes and preserved native projection. |
+| M12A.4a Character identity and synchronization integrity | Canonical native character profiles and optional performer extension, unique scene occurrences, unified roster adoption, reviewed identification and merge, and mandatory final native tag choices | Verified full native library inclusion, native profile round-trip, coexistence with an unextended Classic Stash library, reference-preserving merges, conservative drift handling and both verified tag decisions. Accepted 26 December 2026. |
 
 [Verification history](docs/progress.md) records results, platform coverage and remaining limitations.
 
@@ -35,7 +37,6 @@ The approved M12A design and handover are in `.dev/smx-m12a-codex-handover/` (`S
 
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| M12A.4 Administration and per-tag editing | Separate Profiles, Questions and Rules collections, independent reusable questions, shared taxonomy sources, structured IF–THEN authoring with real diagnostics, individual tag signature and default/per-role language editors | Verify unused and duplicate questions, attach/detach/reorder by stable ID, shared dependencies, real diagnostics, mixed role cardinalities and participant perspectives, malformed token validation, compatible serialization and import/export, reviewed changes and preserved native projection. |
 | M12A.5 Songs, dashboard, queue and preferences | Song-centered detail and recording-scoped scene links, local song usage distinction, actionable dashboard, persistent queue navigation, scoped batch recovery and verified server-backed preferences | Verify song/recording selection and local identity, resume and save-next, batch retry, preference scope/defaults/cancel/save/reset and durability after reload/restart without changing native settings. Review both themes and cross-view behavior. |
 | [M12A.6 Complete integrated acceptance](docs/ui.md#m12a-settings-and-complete-ui-review) | Full daily-workflow review, settings verification, regression and accessibility checks, desktop/narrow responsive layouts and measured performance | Complete [M12A acceptance journeys](docs/acceptance.md#m12a-complete-ui-review) and prior package gates with real guarded Stash, screenshots at 1920×1080, 1440×900 and narrow widths, Classic Stash exit, explicit review/persistence, and preservation of unrelated native metadata/configuration. Resolve blocking defects before acceptance. |
 

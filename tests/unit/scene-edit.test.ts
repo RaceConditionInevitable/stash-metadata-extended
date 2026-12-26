@@ -16,15 +16,16 @@ afterEach(cleanup)
 test('identification keeps both local identities, assignments, intervals, reviews and frame references',()=>{
   const base=sample()
   const draft=twoWearers(base)
+  base.context.performerIds.push('c')
   const look=draft.appearances[1]
   look.references=[{assetId:'example',timestamp:1}]
   look.intervals=[{start:0,end:2}]
   draft.reviewStates.push({entity:{type:'appearance',id:look.id},questionId:'q',status:'reviewed-unknown'})
   const before=structuredClone(draft)
-  draft.characters[1]=linkPerformer(draft.characters[1],base.context.performerIds[0])
+  draft.characters[1]=linkPerformer(draft.characters[1],'c')
   const plan=planSave(base,base,draft)
   expect(plan.next?.characters.map(c=>c.id)).toEqual(['A','B'])
-  expect(plan.performers?.add).toEqual(['b'])
+  expect(plan.performers?.add).toEqual(['b','c'])
   for(const key of ['assignments','reviewStates','appearances'] as const) expect(plan.next?.[key]).toEqual(before[key])
   expect(removal(draft,'character','B').blockers).toEqual(['Assignment B','Question q'])
   expect(removal(draft,'appearance','lookB').references).toBe(1)
@@ -103,7 +104,7 @@ test('native direct tags survive unrelated edits, protect legacy links and requi
   expect(planSave(current,current,scene,[{kind:'tag',nativeId:'1',action:'remove'}]).status).toBe('blocked')
   const lost={...current,tags:['1']}
   expect(planSave(current,lost,scene).status).toBe('blocked')
-  expect(planSave(lost,lost,scene).status).toBe('blocked')
+  expect(planSave(lost,lost,scene).status).toBe('decision')
   expect(planSave(lost,lost,scene,[{kind:'tag',nativeId:'3',action:'restore'}]).tags?.add).toEqual(['3'])
   const accept=planSave(lost,lost,scene,[{kind:'tag',nativeId:'3',action:'accept-removal'}])
   expect(accept.status).toBe('ready')

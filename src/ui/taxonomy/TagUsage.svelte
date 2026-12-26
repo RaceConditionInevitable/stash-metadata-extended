@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {characterName} from '../../core/identity'
   import {onMount} from 'svelte'
   import {adapter} from '../../adapters/stash/probe'
   import {stashTransport} from '../../adapters/stash/taxonomy'
@@ -46,10 +47,14 @@
             const people=new Map(row.performers.map(p=>[p.id,p.name]))
             function label(ref:EntityRef){
               if(ref.type==='scene') return title(row)
-              if(ref.type==='character') return persons.get(ref.id)?.label??labels.label(ref)
+              if(ref.type==='character') {
+                const person=persons.get(ref.id)
+                return person?characterName(person,row.performers):labels.label(ref)
+              }
               if(ref.type==='appearance') {
                 const look=looks.get(ref.id)
-                if(look) return `${persons.get(look.characterId)?.label??'Unknown character'} / ${look.label}`
+                const owner=look&&persons.get(look.characterId)
+                if(look) return `${owner?characterName(owner,row.performers):'Unknown character'} / ${look.label}`
               }
               if(ref.type==='performer') return people.get(ref.id)??labels.label(ref)
               return labels.options.find(option=>refKey(option.ref)===refKey(ref))?.label??labels.label(ref)

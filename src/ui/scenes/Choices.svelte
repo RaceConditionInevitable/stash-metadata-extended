@@ -6,7 +6,7 @@
   import Cover from '../shared/Cover.svelte'
   import TagChip from '../shared/TagChip.svelte'
   import Notice from '../shared/Notice.svelte'
-  let {kind,selected=$bindable([]),pick}:{kind:keyof Filters,selected?:Named[],pick?:(item:Named)=>void}=$props()
+  let {kind,selected=$bindable([]),pick,present=[]}:{kind:keyof Filters,selected?:Named[],pick?:(item:Named)=>void,present?:readonly string[]}=$props()
   const label=$derived(kind==='tags'?'Native tags':'Performers')
   let search=$state(''), page=$state(1), retry=$state(0)
   let result=$state<{count:number,rows:Named[]}>(), failed=$state(false)
@@ -35,7 +35,8 @@
     {#each result.rows as item (item.id)}
       {@const pressed=selected.some(x=>x.id===item.id)}
       {#if pick}
-        {#if kind==='performers'}<Card variant="character" title={item.name} meta={'Performer #'+item.id} image={portrait(item)} open={()=>pick(item)}>{#snippet art()}<Cover kind="character" id={'performer/'+item.id}/>{/snippet}</Card>
+        {#if kind==='performers'}<Card variant="character" title={item.name} meta={'Performer #'+item.id}
+          badge={present.includes(item.id)?'Already in this scene':undefined} image={portrait(item)} open={()=>pick(item)}>{#snippet art()}<Cover kind="character" id={'performer/'+item.id}/>{/snippet}</Card>
         {:else}<button onclick={()=>pick(item)}>{item.name} · #{item.id}</button>{/if}
       {:else}
       <TagChip label={item.name} {pressed} toggle={()=>selected=pressed?selected.filter(x=>x.id!==item.id):[...selected,item]}/>

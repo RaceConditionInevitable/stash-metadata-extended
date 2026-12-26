@@ -5,19 +5,16 @@
   import type {RuleConfig} from "../../core/rules/config"
   import {onDestroy,tick,untrack} from 'svelte'
   import type {SceneDetail,Named} from '../../adapters/stash/probe'
-  import {safeSceneUrl,type TagEdits,type NativeChoice,beginEdit,sceneDocument,portrait,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
+  import {safeSceneUrl,type TagEdits,type NativeChoice,beginEdit,sceneDocument,type EditSession,type SceneReview} from '../../adapters/stash/sceneEdit'
   import {sceneReader} from '../../adapters/stash/scenes'
   import type {Upload} from '../../adapters/stash/artwork'
   import {metadataSchema,answerLabel} from '../../core/sceneEdit'
-  import {paths} from '../taxonomy/catalog'
+  import {paths,image} from '../taxonomy/catalog'
   import Notice from '../shared/Notice.svelte'
   import Field from '../shared/Field.svelte'
   import Review from '../shared/Review.svelte'
   import Confirm from '../shared/Confirm.svelte'
   import Metadata from './Metadata.svelte'
-  import Cover from '../shared/Cover.svelte'
-  import Card from '../shared/Card.svelte'
-  import Portrait from '../characters/Portrait.svelte'
   import SceneTags from './SceneTags.svelte'
   import Facts from './Facts.svelte'
   import Characters from './Characters.svelte'
@@ -33,6 +30,9 @@
   import type {TimelineLane} from '../shared/editing'
   import {timingOf} from '../../core/time'
   import {newCharacter} from '../../core/model'
+  import {addOccurrence,characterName,occurrenceReferenceIssues,referencedPerformers,rosterLinks} from '../../core/identity'
+  import {performerRepository} from '../../adapters/stash/performers'
+  import Picture from '../taxonomy/Picture.svelte'
   import type {Category} from '../../core/taxonomy'
   import {queueState,type Queue} from '../../adapters/stash/queue'
 
@@ -50,6 +50,7 @@
   }
   let characters=$state<Characters>()
   let restore=$state<string[]>([]),deleted=$state<string[]>([])
+  let requestedIdentify=$state<string|undefined>(typeof history.state?.smxIdentify==='string'?history.state.smxIdentify:undefined)
   let chosen=$state<'Overview'|'Characters'|'Relationships'|'Soundtrack'>()
   let busy=$state(false),error=$state(''),success=$state(false)
   let cancelCopy:Confirm,cancel:Confirm,reviewHeading=$state<HTMLHeadingElement>()
@@ -63,6 +64,19 @@
   })
   const panel=$derived(chosen??(focusId==='soundtrack'?'Soundtrack':focusId?'Relationships':'Overview'))
   const document=$derived(session?.draft??stored)
+  const identityConflicts=$derived(document?occurrenceReferenceIssues(document):[])
+  let outsideProfiles=$state<Named[]>([])
+  const availablePeople=$derived(session?people:[...row.performers,...outsideProfiles])
+  $effect(()=>{
+    const current=row
+    const ids=rosterLinks(stored,current.performers).detached.flatMap(c=>c.performerId?[c.performerId]:[])
+    const lookup=new AbortController()
+    outsideProfiles=[]
+    if(ids.length) void performerRepository(lookup.signal).profiles(ids)
+      .then(rows=>{if(!lookup.signal.aborted)outsideProfiles=rows})
+      .catch(()=>{/* Repair can still be attempted directly. */})
+    return ()=>lookup.abort()
+  })
   const missing=$derived(stored?.characters.filter(c=>c.performerId &&
     !row.performers.some(p=>p.id===c.performerId) && !restore.includes(c.performerId) &&
     document?.characters.some(d=>d.id===c.id && d.performerId===c.performerId))??[])
@@ -71,7 +85,7 @@
     return n?n+' '+status.replaceAll('-',' '):''
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
-  const unlinkedPeople=$derived(row.performers.filter(person=>!document?.characters.some(character=>character.performerId===person.id)))
+  const unlinkedPeople=$derived(rosterLinks(document,row.performers).nativeOnly)
   let profile=$state<Profile>(typeof history.state?.profile==='string'?history.state.profile:'quick')
   let configuration=$state<RuleConfig>(builtInConfig),categories=$state<Category[]>([])
   let characterEditorOpen=$state(false)
@@ -89,7 +103,10 @@
     const doc=document
     if(!doc||!primary)return []
     const result:TimelineLane[]=[]
-    for(const a of doc.appearances)result.push({id:'appearance:'+a.id,label:(doc.characters.find(c=>c.id===a.characterId)?.label??'Character')+' / '+a.label,record:{kind:'appearance',id:a.id},editable:!!session,timing:timingOf(a),intervals:a.intervals})
+    for(const a of doc.appearances){
+      const owner=doc.characters.find(c=>c.id===a.characterId)
+      result.push({id:'appearance:'+a.id,label:(owner?characterName(owner,availablePeople):'Character')+' / '+a.label,record:{kind:'appearance',id:a.id},editable:!!session,timing:timingOf(a),intervals:a.intervals})
+    }
     for(const f of doc.assignments){const def=session?.context.definitions.definitions.find(d=>d.key===f.tagKey);const sig=def?.signatures.find(s=>s.id===f.signatureId);if(sig?.intervalPolicy==='forbidden')continue;result.push({id:'assignment:'+f.id,label:def?.displayName??f.tagKey,record:{kind:'assignment',id:f.id},editable:!!session,timing:timingOf(f),intervals:f.intervals})}
     for(const u of doc.songUsages)result.push({id:'song_usage:'+u.id,label:u.label??'Song usage',record:{kind:'song_usage',id:u.id},editable:!!session,timing:timingOf(u),intervals:u.intervals})
     return result
@@ -122,7 +139,7 @@
   const guided=$derived(mode==='guided')
   const plan=$derived.by(()=>{
     if(!session)return undefined
-    const result=questionnaire(session.draft,session.context,profile,configuration,categories,!!mode)
+    const result=questionnaire(session.draft,session.context,profile,configuration,categories,!!mode,people)
     return {...result,visible:guidedSequence(result.visible,session.draft,profile,configuration)}
   })
   $effect(()=>{if(plan?.valid && error.startsWith('Cannot save scene · assignments'))error=''})
@@ -172,7 +189,7 @@
     if(!session || stale || !mode) return
     try {
       cache({base:session.baseline,profile,cursor,draft:session.draft,metadata:session.metadata,
-        uploads,restore,people,tagEdits},configuration.revision)
+        uploads,restore,tagEdits},configuration.revision)
       uncached=false
     } catch {uncached=true}
   })
@@ -187,6 +204,11 @@
     if(mode) {
       try {forget(row.id)} catch { /* Storage is unavailable. */ }
       navigate(undefined,true)
+      if(history.state?.smxOriginOccurrence) {
+        const state={...history.state}
+        delete state.smxOriginOccurrence
+        history.replaceState(state,'')
+      }
     }
     cursor=''
     recovered=false
@@ -218,7 +240,7 @@
     configuration=rulesForScene(await readRules(controller.signal),next.mappings)
     categories=(await ruleLibrary(paths,controller.signal)).categories
     if(controller.signal.aborted) return
-    people=$state.snapshot(row.performers)
+    people=next.knownPeople
     if(!mode && hasRecovery(row.id)) {
       throw Error('A draft already exists in this tab. Open Guided tagging to resume or discard it.')
     }
@@ -230,7 +252,9 @@
           cursor=copy.cursor
           next.draft=copy.draft
           next.metadata=copy.metadata
-          people=copy.people
+          const known=new Set(people.map(person=>person.id))
+          const requested=referencedPerformers(copy.draft).filter(id=>!known.has(id))
+          people=[...people,...await performerRepository(controller.signal).profiles(requested)]
           restore=copy.restore
           uploads=copy.uploads
           tagEdits=copy.tagEdits
@@ -249,12 +273,23 @@
     }
     session=next
     guard(true)
+    if(requestedIdentify) {
+      const id=requestedIdentify
+      requestedIdentify=undefined
+      const historyState={...history.state}
+      delete historyState.smxIdentify
+      history.replaceState(historyState,'')
+      chosen='Characters'
+      await tick()
+      if(next.draft.characters.some(c=>c.id===id&&c.identityStatus==='unknown')) characters?.identify(id)
+      else error='That unidentified occurrence no longer exists. Review the current roster.'
+    }
     queue=await queueState(controller.signal).catch(()=>undefined)
   }
   function characterAction(action:(view:Characters)=>void){
     return run(async()=>{
       await startEdit()
-      if(guided) navigate('edit')
+      if(!mode||guided) navigate('edit')
       chosen='Characters'
       await tick()
       if(characters) action(characters)
@@ -272,12 +307,31 @@
       restore.push(id)
     })
   }
+  function adopt(rows:Named[]){
+    return run(async()=>{
+      await startEdit()
+      if(!session)return
+      for(const person of rows) {
+        const occurrence=addOccurrence(session.draft,person.id,()=>crypto.randomUUID())
+        selectEntity(occurrence.characterId,occurrence.appearanceId)
+      }
+      if(!guided)chosen='Characters'
+      if(!mode)navigate('edit')
+    })
+  }
+  function finishMerge(next:EditSession['draft'],hasFactIssues:boolean) {
+    if(!session)return
+    priorFacts=structuredClone(next.assignments)
+    session.draft=next
+    if(hasFactIssues) {
+      chosen='Relationships'
+      if(guided)navigate('edit')
+    }
+  }
   let selectedFact=$state<string>()
   let tagChoices=$state<Record<string,NativeChoice>>({})
   let performerChoices=$state<Record<string,NativeChoice>>({})
-  const unresolvedChoices=$derived(!proposal?0:
-    proposal.optional.filter(id=>!tagChoices[id]).length+
-    (proposal.optionalPerformers??[]).filter(id=>!performerChoices[id]).length)
+  const unresolvedChoices=$derived(proposal?.unresolved.length??0)
   function clearLinkChoices(){tagChoices={};performerChoices={}}
   function chooseLink(kind:'tag'|'performer',id:string,choice:NativeChoice){
     if(kind==='tag')tagChoices={...tagChoices,[id]:choice}
@@ -295,10 +349,15 @@
       const valid=metadataSchema.safeParse(session.metadata)
       if(!valid.success) throw Error('Check the date and enter a whole rating from 1 to 100, or leave it blank.')
       if(!keepChoices) clearLinkChoices()
-      proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),{
-        tags:$state.snapshot(tagChoices),performers:$state.snapshot(performerChoices)
-      })
-      if(!keepChoices && mode && mode!=='review') navigate('review')
+      try {
+        proposal=await session.review($state.snapshot(session.draft),valid.data,$state.snapshot(uploads),$state.snapshot(restore),$state.snapshot(tagEdits),{
+          tags:$state.snapshot(tagChoices),performers:$state.snapshot(performerChoices)
+        })
+      } catch(error) {
+        proposal=undefined
+        throw error
+      }
+      if(!keepChoices && mode && mode!=='review') navigate('review',history.state?.smxOriginOccurrence===true)
       if(!keepChoices) await tick()
       if(!keepChoices) reviewHeading?.focus()
     })
@@ -322,8 +381,8 @@
       if((await readRules(controller.signal)).revision!==configuration.revision) throw Error("Rules or profiles changed. Pause and resume to migrate this draft.")
       await reviewed.save()
       const current=await sceneReader(controller.signal).detail(row.id).catch(()=>null)
-      if(!current) throw Error('Scene saved but no longer available. Reload before editing.')
       reset()
+      if(!current) throw Error('Save was verified, but the refreshed scene could not be loaded. Reload before editing.')
       update(current)
       success=true
       if(next)await advance(1)
@@ -351,7 +410,9 @@
     {@render player(stored===undefined?undefined:counts)}
     {#if session}
       <Timeline duration={session.context.durationSeconds} {position} {lanes} seek={seconds=>{if(video){video.currentTime=seconds;position=video.currentTime}}} select={selectLane}/>
-      <Roster doc={session.draft} {people} {uploads} character={selectedCharacter} appearance={selectedAppearance} select={selectEntity} open={openSelection} add={addUnknown} disabled={busy||!!proposal}/>
+      <Roster doc={session.draft} {stored} native={row.performers} {people} {uploads}
+        character={selectedCharacter} appearance={selectedAppearance} select={selectEntity} open={openSelection} add={addUnknown}
+        adopt={person=>adopt([person])} adoptAll={()=>adopt(unlinkedPeople)} disabled={busy||!!proposal}/>
     {/if}
   {/snippet}
   {#snippet right()}
@@ -369,9 +430,8 @@
   {#if uncached}<Notice kind="partial" message="Latest edits could not be cached. Correct invalid fields or keep this tab open."/>{/if}
   {#if error}<Notice kind="error" message={error}/>{/if}
   {#if success}<Notice kind="success" message="Scene saved and verified."/>{/if}
-  {#if !proposal && unlinkedPeople.length}
-    <Notice kind="conflict" message={'Native performer link'+(unlinkedPeople.length===1?'':'s')+' without an SMX character: '+
-      unlinkedPeople.map(p=>p.name+' (#'+p.id+')').join(', ')+'. Add '+(unlinkedPeople.length===1?'it':'them')+' as character or remove the native link.'}/>
+  {#if !proposal && identityConflicts.length}
+    <Notice kind="conflict" message={identityConflicts.join('. ')+'. Open Characters or Relationships to inspect the affected records.'}/>
   {/if}
   {#if busy}<Notice kind="loading" message="Working…"/>{/if}
   <fieldset disabled={busy}>
@@ -384,22 +444,45 @@
         {/each}
       {/if}
       <Review changes={proposal.changes}/>
-      {#each [...proposal.tags.add,...proposal.tags.remove,...proposal.tags.retain] as id}
+      {#each [...proposal.tags.add,...proposal.tags.remove,...proposal.tags.retain].filter(id=>!proposal?.optional.includes(id)) as id}
         {@const owners=proposal.ownership.filter(o=>o.kind==='tag' && o.nativeId===id)}
-        {@const key=session?.mappings.find(m=>m.tagId===id)?.key}
-        {@const tagName=row.tags.find(t=>t.id===id)?.name??session?.context.definitions.definitions.find(d=>d.key===key)?.displayName??tagEdits.add.find(t=>t.id===id)?.name??('Tag #'+id)}
-        {@const needsChoice=proposal.optional.includes(id)}
-        <div class="link-change">
-          <p>{proposal.tags.add.includes(id)?'Add':proposal.tags.remove.includes(id)?'Remove':'Keep'} · {tagName} #{id}
-            · {owners.map(o=>o.source+(o.localId?' '+o.localId.slice(0,8):'')).join(', ')||'No owners'}</p>
-          {#if needsChoice}
+        {@const tagName=proposal.tagDetails[id]?.name??row.tags.find(t=>t.id===id)?.name??('Tag #'+id)}
+        <p>{proposal.tags.add.includes(id)?'Add':proposal.tags.remove.includes(id)?'Remove':'Keep'} · {tagName} #{id}
+          · {owners.map(o=>o.source+(o.localId?' '+o.localId.slice(0,8):'')).join(', ')||'No owners'}</p>
+      {/each}
+      {#if proposal.optional.length}
+        <section aria-label="Final native tag links">
+          <h3>Final native tag links</h3>
+          {#each proposal.optional as id (id)}
+            {@const detail=proposal.tagDetails[id]}
+            {@const tagName=detail?.name??row.tags.find(t=>t.id===id)?.name??('Tag #'+id)}
+            <div class="link-change">
+              <p><span class="review-tag-art"><Picture src={detail?.native??image(detail?.key)} fallback={{kind:'tag',id}}/></span>
+                {tagChoices[id]==='remove'?'Remove':tagChoices[id]==='external'?'Keep':'Decision required'} · {tagName} #{id}</p>
             <div class="link-choice" role="radiogroup" aria-label={'Native tag link for '+tagName+' #'+id}>
-              <label class="remove"><input type="radio" name={'tag-link-'+id} checked={tagChoices[id]==='remove'}
-                onchange={()=>chooseLink('tag',id,'remove')}/>Remove last native link</label>
               <label class="keep"><input type="radio" name={'tag-link-'+id} checked={tagChoices[id]==='external'}
-                onchange={()=>chooseLink('tag',id,'external')}/>Keep as external</label>
+                onchange={()=>chooseLink('tag',id,'external')}/>Keep native scene tag</label>
+              <label class="remove"><input type="radio" name={'tag-link-'+id} checked={tagChoices[id]==='remove'}
+                onchange={()=>chooseLink('tag',id,'remove')}/>Remove native scene tag</label>
             </div>
-          {/if}
+            </div>
+          {/each}
+        </section>
+      {/if}
+      {#each proposal.resolutions as link (link.kind+link.nativeId)}
+        {@const label=link.kind==='tag'?proposal.tagDetails[link.nativeId]?.name:people.find(p=>p.id===link.nativeId)?.name}
+        {@const chosen=link.kind==='tag'?tagChoices[link.nativeId]:performerChoices[link.nativeId]}
+        <div class="link-change">
+          <p>Externally removed {link.kind} · {label??'#'+link.nativeId}</p>
+          <label><input type="checkbox" checked={chosen===link.action}
+            onchange={event=>{
+              if(event.currentTarget.checked)chooseLink(link.kind,link.nativeId,link.action)
+              else {
+                if(link.kind==='tag')delete tagChoices[link.nativeId]
+                else delete performerChoices[link.nativeId]
+                void review(true)
+              }
+            }}/>{link.action==='restore'?'Restore required native link':'Accept external removal'}</label>
         </div>
       {/each}
       {#each proposal.optionalPerformers??[] as id}
@@ -454,10 +537,11 @@
       {/if}
       {#each missing as character (character.id)}
         {@const id=character.performerId!}
-        <section class="repair" aria-label={'Repair '+character.label}>
+        {@const name=characterName(character,availablePeople)}
+        <section class="repair" aria-label={'Repair '+name}>
           <Notice kind="missing" message={deleted.includes(id)?
-            'Performer #'+id+' for '+character.label+' no longer exists. Choose another performer or remove the character.':
-            'Missing performer link for '+character.label+' (#'+id+').'}/>
+            'Performer #'+id+' no longer exists. Choose another performer or return the occurrence to unidentified.':
+            'Missing performer link for '+name+' (#'+id+').'}/>
           <div class="actions">
             {#if !deleted.includes(id)}
               <button disabled={!primary} onclick={()=>relink(id)}>Re-link performer</button>
@@ -500,12 +584,12 @@
       {#if guided && !session}
         {#if !primary}<p>Select the primary file to begin tagging.</p>{/if}
       {:else if guided && session && step?.kind!=='relationship-editor' && (step?.entity.type==='appearance'||step?.entity.type==='character')}
-        <details><summary>Edit identity, appearance and references</summary><Characters bind:doc={session.draft} bind:people bind:uploads editing propertiesOnly selectedOnly bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {video} {position} {timingSelection} working={value=>busy=value}/></details>
+        <details><summary>Edit identity, appearance and references</summary><Characters bind:doc={session.draft} bind:people bind:uploads context={session.context} merged={finishMerge} editing propertiesOnly selectedOnly bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {video} {position} {timingSelection} working={value=>busy=value}/></details>
       {:else if !guided && panel==='Soundtrack'}
         <Soundtrack doc={document} {session} questionId={configuration.questions.find(q=>q.kind==='song-usages')?.id} nativeTags={row.tags} duration={row.files[0]?.duration} {position} {timingSelection} edit={primary?()=>{chosen='Soundtrack';navigate('edit')}:undefined}/>
       {:else if guided ? step?.kind==='relationship-editor' : panel==='Relationships'}
         {#key panel+(session?'edit':'view')}
-          <Facts {row} {session} {categories} {uploads} eligible={guided?step?.relationshipOptions:undefined} contextEntity={guided?step?.entity:undefined} people={session?people:row.performers} {position} {timingSelection} focusId={selectedFact??focusId}
+          <Facts {row} {session} {categories} {uploads} eligible={guided?step?.relationshipOptions:undefined} contextEntity={guided?step?.entity:undefined} people={availablePeople} {position} {timingSelection} focusId={selectedFact??focusId}
             open={primary? id=>run(async()=>{
               await startEdit()
               selectedFact=id
@@ -548,32 +632,19 @@
           {#if row.details}<p>{row.details}</p>{/if}
         {/if}
         {#if !guided}
-          <h3>Characters ({counts+unlinkedPeople.length})</h3>
-          <div class="overview-cards" aria-label="Overview characters">
-            {#each document?.characters??[] as character (character.id)}
-              {@const person=(session?people:row.performers).find(p=>p.id===character.performerId)}
-              {@const variants=document?.appearances.filter(a=>a.characterId===character.id)??[]}
-              <Portrait {uploads} entry={{scene:row.id,title:row.title,character,person,variants}}
-                caption="" badge={character.identityStatus==='unknown'?'Unidentified':undefined}
-                open={()=>{selectEntity(character.id);chosen='Characters';characterEditorOpen=!!session}}/>
-            {/each}
-            {#each unlinkedPeople as person (person.id)}
-              <Card variant="character" title={person.name} image={portrait(person)} meta=""
-                actionLabel={primary&&stored!==undefined?'Add '+person.name+' as character':undefined}
-                open={primary&&stored!==undefined?()=>characterAction(view=>view.create(person)):undefined}>
-                {#snippet art()}<Cover kind="character" id={'performer/'+person.id}/>{/snippet}
-              </Card>
-            {/each}
-            {#if !counts&&!unlinkedPeople.length}<p>No characters yet.</p>{/if}
-          </div>
+          {#if !session}
+            <Roster doc={document} {stored} native={row.performers} people={availablePeople} {uploads} overview
+              select={id=>{selectEntity(id);chosen='Characters'}} disabled={!primary||stored===undefined}
+              adopt={person=>adopt([person])} adoptAll={()=>adopt(unlinkedPeople)}/>
+          {/if}
           <Soundtrack doc={document} {session} summary nativeTags={row.tags} duration={row.files[0]?.duration} {position} {timingSelection}
             edit={primary && stored!==undefined?()=>{chosen='Soundtrack'}:undefined}/>
         {/if}
         <Metadata {row} sceneOnly/>
       {:else if session && (!guided || step?.kind==='roster')}
-        <Characters compactLooks={guided} selectedOnly bind:editorOpen={characterEditorOpen} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {position} {timingSelection} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads editing {video} working={value=>busy=value}/>
+        <Characters compactLooks={guided} selectedOnly bind:editorOpen={characterEditorOpen} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} {position} {timingSelection} bind:this={characters} bind:doc={session.draft} bind:people bind:uploads context={session.context} merged={finishMerge} editing {video} working={value=>busy=value}/>
       {:else if !guided && stored}
-        <Characters doc={stored} people={row.performers} {uploads} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} editing={false} {video} working={()=>{}}/>
+        <Characters doc={stored} people={availablePeople} {uploads} bind:selected={selectedCharacter} bind:selectedLook={selectedAppearance} editing={false} {video} working={()=>{}}/>
       {:else if !guided && stored===null}
         <p>No local characters yet. Choose Edit scene to add one.</p>
       {/if}
@@ -602,8 +673,7 @@
   .actions {display:flex;flex-wrap:wrap;gap:6px;margin:5px 0;align-items:center}
   .action-divider{width:1px;height:24px;background:var(--line);margin:0 3px}
   .sr-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .overview-cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),112px));gap:10px;margin:6px 0 12px}
-  .overview-cards p {grid-column:1/-1}
+  .review-tag-art{display:inline-grid;width:30px;height:30px;vertical-align:middle;position:relative;margin-right:6px}
   .repair {margin:8px 0}
   .edit,.queue-header {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   footer {display:flex}

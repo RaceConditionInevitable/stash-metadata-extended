@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { timingFields } from './time.ts'
-import { normalizeGender } from './gender.ts'
 
 const id = z.string().regex(/\S/)
 const revision = z.int().nonnegative()
@@ -70,12 +69,13 @@ const referenceImage = z.strictObject({
 }).refine(x => x.assetId !== undefined || x.timestamp !== undefined, 'Empty image reference')
 
 const characterFields = {
-  id, label: id, gender: id.optional(), notes: z.string().optional(),
+  id, gender: id.optional(), notes: z.string().optional(),
   references: z.array(referenceImage).optional()
 }
 const character = z.discriminatedUnion('identityStatus', [
-  z.strictObject({ ...characterFields, identityStatus: z.literal('unknown'), performerId: z.null().default(null) }),
-  z.strictObject({ ...characterFields, identityStatus: z.literal('identified'), performerId: id })
+  z.strictObject({ ...characterFields, label:id, identityStatus: z.literal('unknown'), performerId: z.null().default(null) }),
+  // Label and gender here are local evidence, never copies of the live profile.
+  z.strictObject({ ...characterFields, label:z.string(), identityStatus: z.literal('identified'), performerId: id })
 ])
 const appearance = z.strictObject({
   id, characterId: id, label: id, references: z.array(referenceImage).optional(), ...timingFields
@@ -130,7 +130,9 @@ export const registrySchema = z.strictObject({
 
 export const contextSchema = z.strictObject({
   instanceId: id, sceneId: id, fileId: id, durationSeconds: z.number().positive().optional(),
-  performerIds: z.array(id), registry: registrySchema, definitions: definitionsSchema
+  performerIds: z.array(id), performerGenders:z.record(id,z.string().nullable()).optional(),
+  nativePerformerIds:z.array(id).optional(),
+  registry: registrySchema, definitions: definitionsSchema
 })
 
 export type Scene = z.infer<typeof sceneSchema>
@@ -150,15 +152,8 @@ export function newCharacter(characterId: string, appearanceId: string, label: s
   }
 }
 
-export function linkPerformer(local: Character, performerId: string,
-  profile?: {name: string, gender?: string | null}): Character {
-  if (!profile) return character.parse({ ...local, identityStatus: 'identified', performerId })
-  const { gender: _gender, ...fields } = local
-  const gender = normalizeGender(profile.gender)
-  return character.parse({
-    ...fields, label: profile.name, identityStatus: 'identified', performerId,
-    ...(gender ? { gender } : {})
-  })
+export function linkPerformer(local: Character, performerId: string): Character {
+  return character.parse({ ...local, identityStatus: 'identified', performerId })
 }
 
 export function linkRecording(local: SongUsage, recordingId: string): SongUsage {

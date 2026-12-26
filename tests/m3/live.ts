@@ -67,6 +67,8 @@ mode='normal'
 const one = recovered.current
 const remove = openScene(one)
 remove.assignments=[]
+assert.equal((await (await sync.preview(one,remove)).save()).status,'blocked')
+assert.equal(writes,2)
 const removal = await sync.preview(one,remove,[{action:'remove',kind:'tag',nativeId:extra}])
 assert.equal((await removal.save()).status,'verified')
 const cleared = await sync.read()

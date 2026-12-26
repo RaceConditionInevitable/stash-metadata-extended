@@ -22,6 +22,7 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
     if (file.duration > 0) catalog.context.durationSeconds = file.duration
     const mapped = sorted(catalog.mappings.map(m => m.tagId))
     const people = sorted(performerIds)
+    const genders:Record<string,string|null>={}
     for (let offset=0; offset<Math.max(mapped.length,people.length); offset+=100) {
       const tags = mapped.slice(offset,offset+100)
       const performers = people.slice(offset,offset+100)
@@ -29,7 +30,11 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
       if ((tags.length && !same(ids(links.findTags.tags),tags)) ||
           (performers.length && !same(ids(links.findPerformers.performers),performers)))
         throw Error('Missing native tag or performer')
+      for(const person of links.findPerformers.performers) if(performers.includes(person.id))
+        genders[person.id]=person.gender??null
     }
+    catalog.context.performerGenders=Object.fromEntries(people.map(id=>[id,genders[id]??null]))
+    catalog.context.nativePerformerIds=ids(scene.performers)
     const {[field]:value,...other} = scene.custom_fields
     const {title,date,director,code,details,rating100,organized,urls}=scene
     const native=metadataSchema.parse({title,date,director,code,details,rating100,organized,urls})
@@ -43,14 +48,14 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
     const patch=Object.fromEntries(keys.map(k=>[k,native![k]]))
     function prepare(current:Snapshot) {
       const state=planSave(base,current,draft,decisions)
-      if(state.status==='blocked') return {...state,status:'blocked' as const,writeDocument:false}
+      if(state.status==='blocked'||state.status==='decision') return {...state,writeDocument:false}
       return {...state,native,writeDocument:state.status==='ready',
         status:keys.length?'ready' as const:state.status}
     }
     const plan = prepare(await read())
     const fingerprint = JSON.stringify(plan)
     async function save() {
-      if (JSON.stringify(plan) !== fingerprint || plan.status === 'blocked')
+      if (JSON.stringify(plan) !== fingerprint || plan.status === 'blocked' || plan.status==='decision')
         return {status:'blocked' as const,plan}
       const key = JSON.stringify([base.context.instanceId,base.context.sceneId])
       if (busy.has(key)) return {status:'busy' as const}
@@ -58,7 +63,7 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
       try {
         const current = await read()
         const fresh = prepare(current)
-        if (JSON.stringify(fresh) !== fingerprint || fresh.status === 'blocked')
+        if (JSON.stringify(fresh) !== fingerprint || fresh.status === 'blocked' || fresh.status==='decision')
           return {status:'review' as const,plan:fresh}
         if (fresh.status === 'noop') return {status:'noop' as const,current}
         const {tagIds,performerIds} = fresh.next.lastProjection
@@ -76,7 +81,8 @@ export function synchronizer(api:ReturnType<typeof adapter>, registry:()=>Promis
         } catch { failed = true }
         try {
           const observed = await read()
-          const expected = {...current,native:native??current.native,stamp:observed.stamp,field:value,tags:tagIds,performers:performerIds}
+          const expected = {...current,native:native??current.native,stamp:observed.stamp,field:value,
+            tags:tagIds,performers:performerIds,context:{...current.context,nativePerformerIds:performerIds}}
           if (same(expected,observed)) return {status:'verified' as const,current:observed,recovered:failed}
           return {status:'inconsistent' as const,observed,expected,failed}
         } catch {

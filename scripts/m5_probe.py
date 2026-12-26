@@ -128,7 +128,7 @@ def main():
             assert {p["id"] for p in row["performers"]} == {ids["Ada"], ids["Bo"]}
             doc = json.loads(row["custom_fields"]["smx.scene.v1"])
             expected = first["characters"]
-            expected[0].update(identityStatus="identified", performerId=ids["Bo"], label="SMX Bo", gender="FEMALE")
+            expected[0].update(identityStatus="identified", performerId=ids["Bo"])
             for key in ("characters", "appearances", "assignments", "reviewStates"):
                 assert doc[key] == first[key], key
             assert thumbnail(scene) == cover
@@ -140,7 +140,7 @@ def main():
             assert added["appearances"][-1]["characterId"] == added["characters"][2]["id"]
             browser("unlink", scene)
             unlinked = native(scene)
-            assert unlinked["performers"] == [{"id": ids["Bo"]}]
+            assert {p["id"] for p in unlinked["performers"]} == {ids["Ada"], ids["Bo"]}
             unlinked_doc = json.loads(unlinked["custom_fields"]["smx.scene.v1"])
             assert unlinked_doc["characters"] == doc["characters"]
             assert unlinked_doc["appearances"] == doc["appearances"]
@@ -172,7 +172,7 @@ def main():
             )
             browser("missing", scene)
             repaired = json.loads(native(scene)["custom_fields"]["smx.scene.v1"])
-            assert repaired["characters"][0] == {**doc["characters"][0], "performerId": ids["Cy"], "label": "SMX Cy", "gender": "MALE"}
+            assert repaired["characters"][0] == {**doc["characters"][0], "performerId": ids["Cy"]}
             for key in ("appearances", "assignments", "reviewStates"):
                 assert repaired[key] == doc[key]
             assert native(scene)["performers"] == [{"id": ids["Cy"]}]
