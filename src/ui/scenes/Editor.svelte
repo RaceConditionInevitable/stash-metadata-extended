@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {z} from 'zod'
   import {diagnosticText} from "../rules/diagnostics"
   import {readRules,ruleLibrary,rulesForScene} from "../../adapters/stash/rules"
   import {builtInConfig} from "../../core/questionnaire"
@@ -34,7 +35,7 @@
   import {performerRepository} from '../../adapters/stash/performers'
   import Picture from '../taxonomy/Picture.svelte'
   import type {Category} from '../../core/taxonomy'
-  import {queueState,type Queue} from '../../adapters/stash/queue'
+  import {queueState,QueueWriteRetry,QueueWriteConflict,type Queue} from '../../adapters/stash/queue'
 
   let {mode,focusId,row,video,primary,update,guard,player}:{mode?:WorkflowMode,focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
@@ -90,6 +91,12 @@
   let configuration=$state<RuleConfig>(builtInConfig),categories=$state<Category[]>([])
   let characterEditorOpen=$state(false)
   let selectedCharacter=$state<string>(history.state?.smxCharacter??''),selectedAppearance=$state('')
+  const queueOriginSchema=z.object({scene:z.string(),profile:z.string(),cursor:z.int().nonnegative(),revision:z.int().nonnegative()})
+  type QueueOrigin=z.infer<typeof queueOriginSchema>
+  let queueOrigin=$state<QueueOrigin|undefined>(queueOriginSchema.safeParse(history.state?.smxQueue).data)
+  let pendingAdvance=$state<{origin:QueueOrigin;delta:number;sceneSaved?:boolean}|undefined>()
+  let queueFailure=$state<{message:string;retry:boolean}|undefined>()
+  let loadNotice=$state(typeof history.state?.smxNotice==='string'?history.state.smxNotice:'')
   let position=$state(0),queue=$state<Queue>()
   let timingSelection=$state<TimelineLane['record']&{range?:number}>()
   $effect(()=>{
@@ -234,6 +241,26 @@
       error=e instanceof Error && e.name!=='ZodError'?e.message:'Invalid data. Check your fields and the scene version.'
     } finally {busy=false}
   }
+  function profileName(id:string){
+    return configuration.profiles.find(profile=>profile.id===id)?.label??id
+  }
+  function dismissLoadNotice(){
+    loadNotice=''
+    if(typeof history.state?.smxNotice==='string'){
+      const state={...history.state}
+      delete state.smxNotice
+      history.replaceState(state,'')
+    }
+  }
+  function persistDraft(){
+    if(!session||!mode)return true
+    try {
+      cache({base:session.baseline,profile,cursor,draft:session.draft,metadata:session.metadata,
+        uploads,restore,tagEdits},configuration.revision)
+      uncached=false
+      return true
+    } catch {uncached=true;return false}
+  }
   async function startEdit(migrate=false){
     if(session) return
     const next=await beginEdit(row,paths,controller.signal)
@@ -285,6 +312,8 @@
       else error='That unidentified occurrence no longer exists. Review the current roster.'
     }
     queue=await queueState(controller.signal).catch(()=>undefined)
+    queueFailure=undefined
+    pendingAdvance=undefined
   }
   function characterAction(action:(view:Characters)=>void){
     return run(async()=>{
@@ -362,36 +391,139 @@
       if(!keepChoices) reviewHeading?.focus()
     })
   }
-  const queued=$derived(queue?.ids[queue.cursor]===row.id)
-  async function advance(delta:number){
-    if(!queue||!queued)return
-    const next=queue.cursor+delta
-    if(next<0||next>queue.ids.length)return
-    queue=await queueState(controller.signal,{...$state.snapshot(queue),revision:queue.revision+1,cursor:next})
+  const queued=$derived(!!queueOrigin&&queueOrigin.scene===row.id)
+  const queueAligned=$derived(queued&&!!queue&&!!queueOrigin&&queue.profile===queueOrigin.profile&&
+    queue.revision===queueOrigin.revision&&queue.cursor===queueOrigin.cursor&&queue.ids[queue.cursor]===row.id)
+  const queueProfileMismatch=$derived(queued&&!!queue&&profile!==queue.profile)
+  const queuePositionLabel=$derived(queueOrigin?`Queue ${queueOrigin.cursor+1} / ${queue?queue.ids.length:'?'}`:'')
+  const queueOriginProfileName=$derived(queueOrigin?profileName(queue?.profile??queueOrigin.profile):'')
+  const queuePreviousDisabled=$derived(busy||uncached||!mode||!queueAligned||!queueOrigin||queueOrigin.cursor<=0||!!proposal)
+  const queueSkipDisabled=$derived(busy||uncached||!mode||!queueAligned||!!proposal)
+  async function queueAdvance(delta:number,origin=queueOrigin){
+    if(!origin)return {ok:false as const,message:'This scene was not opened from the saved queue.',retry:false}
+    let fresh:Queue
+    try {fresh=await queueState(controller.signal)}
+    catch(e){return {ok:false as const,message:e instanceof Error?e.message:'Cannot read the saved queue.',retry:false}}
+    if(fresh.profile!==origin.profile||fresh.revision!==origin.revision||fresh.cursor!==origin.cursor||fresh.ids[fresh.cursor]!==row.id){
+      queue=fresh
+      return {ok:false as const,message:'Saved queue changed since this scene opened. Review the queue before advancing.',retry:false}
+    }
+    const next=fresh.cursor+delta
+    if(next<0||next>fresh.ids.length)return {ok:false as const,message:'Queue boundary reached.',retry:false}
+    const target=fresh.ids[next]
+    if(target!==undefined){
+      try {
+        const detail=await sceneReader(controller.signal).detail(target)
+        if(!detail)return {ok:false as const,message:'The next saved scene is unavailable. Remove or skip it in the queue before advancing.',retry:false}
+      } catch {
+        return {ok:false as const,message:'The next saved scene could not be verified. Review the queue before advancing.',retry:true}
+      }
+    }
+    try {
+      const saved=await queueState(controller.signal,{...fresh,revision:fresh.revision+1,cursor:next})
+      queue=saved
+      return {ok:true as const,queue:saved}
+    } catch(e){
+      if(e instanceof QueueWriteRetry)
+        return {ok:false as const,message:e.message,retry:true}
+      if(e instanceof QueueWriteConflict){
+        try {queue=await queueState(controller.signal)} catch { /* keep prior snapshot */ }
+        return {ok:false as const,message:e.message,retry:false}
+      }
+      return {ok:false as const,message:e instanceof Error?e.message:'Queue could not be updated.',retry:false}
+    }
+  }
+  function finishAdvance(saved:Queue,notice=''){
     guard(false)
-    if(next===queue.ids.length){location.hash='#queue';return}
-    history.replaceState({...history.state,smxDetail:queue.ids[next],profile:queue.profile},'',location.hash)
-    navigateEditor(queue.ids[next],queue.profile,'guided',true)
+    pendingAdvance=undefined;queueFailure=undefined
+    if(saved.cursor>=saved.ids.length){
+      queueOrigin=undefined
+      const state={...history.state}
+      delete state.smxQueue;delete state.smxDetail;delete state.smxSteps;delete state.smxGuided
+      if(notice)state.smxNotice=notice
+      else delete state.smxNotice
+      history.pushState(state,'','#queue')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      return
+    }
+    const nextId=saved.ids[saved.cursor]
+    const nextOrigin={scene:nextId,profile:saved.profile,cursor:saved.cursor,revision:saved.revision}
+    queueOrigin=nextOrigin
+    const state={...history.state,smxDetail:nextId,profile:saved.profile,smxQueue:nextOrigin}
+    if(notice)state.smxNotice=notice
+    else delete state.smxNotice
+    history.replaceState(state,'',location.hash)
+    navigateEditor(nextId,saved.profile,'guided',true)
+  }
+  async function advance(delta:number){
+    if(!queued||!queueOrigin)return
+    if(!persistDraft())throw Error('Latest edits could not be cached. Keep this tab open before moving in the queue.')
+    const origin={...queueOrigin}
+    const result=await queueAdvance(delta,origin)
+    if(!result.ok){
+      queueFailure={message:'Queue was not updated: '+result.message,retry:result.retry}
+      pendingAdvance=result.retry?{origin,delta}:undefined
+      return
+    }
+    finishAdvance(result.queue)
+  }
+  async function retryAdvance(){
+    if(!pendingAdvance||busy)return
+    const pending={...pendingAdvance}
+    busy=true;queueFailure=undefined;error=''
+    try {
+      const result=await queueAdvance(pending.delta,pending.origin)
+      if(!result.ok){
+        queueFailure={message:(pending.sceneSaved?'Scene saved and verified, but queue was not advanced: ':'Queue was not updated: ')+result.message,retry:result.retry}
+        if(!result.retry)pendingAdvance=undefined
+        return
+      }
+      finishAdvance(result.queue)
+    } finally {busy=false}
+  }
+  function viewQueue(){
+    if(!persistDraft()){error='Latest edits could not be cached. Keep this tab open before viewing the queue.';return}
+    guard(false)
+    location.hash='#queue'
   }
   function save(next=false){
     return run(async()=>{
       const reviewed=proposal
-      proposal=undefined
-      if(!reviewed) return
+      if(!reviewed)return
       if((await readRules(controller.signal)).revision!==configuration.revision) throw Error("Rules or profiles changed. Pause and resume to migrate this draft.")
-      await reviewed.save()
-      const current=await sceneReader(controller.signal).detail(row.id).catch(()=>null)
+      try {await reviewed.save()}
+      catch(error) {proposal=undefined;clearLinkChoices();throw error}
+      const origin=queueOrigin?{...queueOrigin}:undefined
+      let detailError=''
+      let current:SceneDetail|null=null
+      try {current=await sceneReader(controller.signal).detail(row.id)}
+      catch {detailError='Scene saved and verified, but the refreshed scene details could not be loaded. Reload before editing.'}
+      proposal=undefined
+      clearLinkChoices()
       reset()
-      if(!current) throw Error('Save was verified, but the refreshed scene could not be loaded. Reload before editing.')
-      update(current)
       success=true
-      if(next)await advance(1)
+      if(current)update(current)
+      else error=detailError||'Scene saved and verified, but the refreshed scene could not be loaded. Reload before editing.'
+      if(!next||!origin)return
+      const result=await queueAdvance(1,origin)
+      if(!result.ok){
+        queueFailure={message:'Scene saved and verified, but queue was not advanced: '+result.message,retry:result.retry}
+        pendingAdvance=result.retry?{origin,delta:1,sceneSaved:true}:undefined
+        return
+      }
+      finishAdvance(result.queue,detailError)
     })
   }
 </script>
 
-{#if queued&&queue}
-  <div class="queue-header"><strong>Queue {queue.cursor+1} / {queue.ids.length}</strong><button disabled={busy||uncached||!mode||!queue.cursor||!!proposal} onclick={()=>run(()=>advance(-1))}>Previous scene</button><button disabled={busy||uncached||!mode||!!proposal} onclick={()=>run(()=>advance(1))}>Skip scene</button></div>
+{#if queued}
+  <div class="queue-header">
+    <strong>{queuePositionLabel}</strong>
+    <span>{queueOriginProfileName}{#if queueProfileMismatch} · editing {profileName(profile)}{/if}</span>
+    <button disabled={queuePreviousDisabled} onclick={()=>run(()=>advance(-1))}>Previous scene</button>
+    <button disabled={queueSkipDisabled} onclick={()=>run(()=>advance(1))}>Skip scene</button>
+    <button disabled={busy} onclick={viewQueue}>View queue</button>
+  </div>
 {/if}
 {#if !session}
   <div class="edit">
@@ -417,6 +549,21 @@
   {/snippet}
   {#snippet right()}
 <div class="editor">
+  {#if queued&&queue&&!queueAligned}
+    <Notice kind="conflict" message="Saved queue changed since this scene opened. Save changes remains available; queue navigation and Save & next are blocked. Review the queue."/>
+  {/if}
+  {#if queued&&!queue}
+    <Notice kind="conflict" message="Saved queue could not be verified. Save changes remains available; queue navigation and Save & next are blocked. Refresh the queue before advancing."/>
+  {/if}
+  {#if queued&&queue&&profile!==queue.profile}
+    <Notice kind="partial" message={`Editing profile ${profileName(profile)}; saved queue uses ${profileName(queue.profile)}. Save changes remains available; select ${profileName(queue.profile)} to enable Save & next.`}/>
+  {/if}
+  {#if loadNotice}<Notice kind="partial" message={loadNotice} dismiss={dismissLoadNotice}/>{/if}
+  {#if queueFailure}
+    <Notice kind={queueFailure.message.startsWith('Scene saved and verified')?'conflict':'error'} message={queueFailure.message}/>
+    {#if queueFailure.retry}<button disabled={busy} onclick={retryAdvance}>Retry advance</button>{/if}
+    <a href="#queue">View queue</a>
+  {/if}
   {#if stale}
     {#if changedProfile}
       <Notice kind="conflict" message="The profile changed. Migrating keeps all answers and returns to the first question. Review them before saving."/>
@@ -511,7 +658,7 @@
       <div class="actions">
         <button onclick={()=>{proposal=undefined;clearLinkChoices();if(mode) navigate(previous)}}>Back to editing</button>
         <button data-primary disabled={unresolvedChoices>0} onclick={()=>save()}>Save changes</button>
-        {#if queued}<button data-primary disabled={unresolvedChoices>0} onclick={()=>save(true)}>Save & next</button>{/if}
+        {#if queued}<button data-primary disabled={unresolvedChoices>0||!queueAligned||!queue||profile!==queue.profile} onclick={()=>save(true)}>Save & next</button>{/if}
       </div>
     {:else}
       {#if session && mode}

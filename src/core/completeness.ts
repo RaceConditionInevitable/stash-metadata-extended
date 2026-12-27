@@ -29,3 +29,20 @@ export function addCompleteness(a:Completeness,b:Completeness):Completeness {
 export function percent(c:Completeness) {
   return c.total?Math.round(100*c.reviewed/c.total)+'%':'N/A'
 }
+
+export const contextOrder = ['scene','character','appearance','performer','song_usage','recording'] as const
+export function contextLabel(key:string) {
+  switch(key) {
+    case 'scene': return 'Scene'
+    case 'character': return 'Character'
+    case 'appearance': return 'Appearance'
+    case 'performer': return 'Performer'
+    case 'song_usage': return 'Song usage'
+    case 'recording': return 'Recording'
+    default: return key.replaceAll('_',' ').replace(/^./,value=>value.toUpperCase())
+  }
+}
+export function contextRank(key:string) {
+  const index=(contextOrder as readonly string[]).indexOf(key)
+  return index<0?contextOrder.length:index
+}
