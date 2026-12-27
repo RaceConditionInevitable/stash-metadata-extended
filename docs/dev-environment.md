@@ -280,3 +280,14 @@ uv --no-cache run --locked python -m m12a5c_probe
 ```
 
 The probe creates a disposable marked lab, seeds synthetic data and a `quick` queue, exercises verified Save/cancel/reset/stale revision/lost response/injected failure/read-only recovery, checks consumers and browser-local override reset, then restarts the owned Stash process to verify saved defaults, second-context persistence and default restoration without changing native metadata, native config, unrelated helper rows or queue state. Captures are under `.dev/run/m12a5c-review/`; logs are under `.dev/run/m12a5c-*.log`.
+
+## M12A.5d integrated A.5 acceptance probe
+
+With the release deployed and the guarded development instance stopped, run the combined guarded probe:
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+uv --no-cache run --locked python -m m12a5d_probe
+```
+
+It creates one disposable marked lab containing synthetic settings, songs/recordings, scene/review/usage evidence, a Decision tag gate and queue state, then runs the integrated main journey, a fresh authenticated context after an owned process restart with a temporary password, and a stopped backup/restore stage. It verifies Settings caches/preference reset, Songs/detail/usage flows, Dashboard metrics and native performer updates, Queue failures/stale conflict/skip/finish/restart, selective batch Organized recovery, zero horizontal overflow and no metadata-time media stream requests. Captures for Light and Graphite at 1920×1080, 1440×900 and 375×812 are written under `.dev/run/m12a5d-review/`; logs are under `.dev/run/m12a5d-*.log`.
