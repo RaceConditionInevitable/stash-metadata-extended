@@ -6,7 +6,8 @@
   import {poster} from './poster'
   import {sceneReader,sorts,title,type Filters} from '../../adapters/stash/scenes'
   import type {Scene} from '../../adapters/stash/probe'
-  import {targets} from '../shared/media'
+  import {preferredProfile} from '../../core/preferences'
+  import {usePreferences} from '../preferences'
   import Card from '../shared/Card.svelte'
   import Notice from '../shared/Notice.svelte'
   import MediaGrid from '../shared/MediaGrid.svelte'
@@ -21,9 +22,21 @@
   import Metadata from './Metadata.svelte'
 
   let {guided=false}:{guided?:boolean}=$props()
-  let profile=$state(typeof history.state?.profile==='string'?history.state.profile:'quick')
+  const prefs=usePreferences()
+  const historyProfile=typeof history.state?.profile==='string'?history.state.profile:undefined
+  let profileTouched=!!historyProfile
+  let profile=$state(historyProfile??prefs.preferences.values.tagging.profile)
   let available=$state(builtInConfig.profiles)
-  $effect(()=>{if(guided){const c=new AbortController();void readRules(c.signal).then(config=>{available=config.profiles}).catch(()=>{});return ()=>c.abort()}})
+  $effect(()=>{if(guided){
+    const c=new AbortController()
+    void readRules(c.signal).then(config=>{
+      if(c.signal.aborted)return
+      available=config.profiles
+      if(!profileTouched)profile=preferredProfile(prefs.preferences.values.tagging.profile,config.profiles)
+      else if(!config.profiles.some(p=>p.id===profile))profile=preferredProfile(profile,config.profiles)
+    }).catch(()=>{})
+    return ()=>c.abort()
+  }})
   const names=z.array(z.object({id:z.string().regex(/^[1-9]\d*$/),name:z.string()}))
   const nativeFilters=z.object({tags:names,performers:names})
   const saved=z.object({
@@ -34,7 +47,8 @@
   }).safeParse(history.state?.scenes).data
   let search=$state(saved?.search??''),sort=$state<string>(saved?.sort??sorts[0])
   let page=$state(saved?.page??1),limit=$state<number>(saved?.limit??20)
-  let list=$state(saved?.list??false),size=$state(saved?.size??targets.scene)
+  let list=$state(saved?.list??(prefs.preferences.values.browse.scene.view==='list'))
+  let size=$state<number>(saved?.size??prefs.preferences.values.browse.scene.size)
   let draft=$state<Filters>(saved?.draft??{tags:[],performers:[]})
   let applied=$state<Filters>(saved?.applied??{tags:[],performers:[]})
   let advanced=$state(saved?.advanced??blank()),editing=$state(saved?.editing??blank())
@@ -172,7 +186,7 @@
     <div class="row">
       <h1 bind:this={heading} tabindex="-1">{guided?'Guided Tagger':'Scenes'}</h1>
       {#if guided}
-        <label>Profile <select bind:value={profile}>{#each available as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
+        <label>Profile <select bind:value={profile} onchange={()=>profileTouched=true}>{#each available as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
         <span>Choose a scene to start or resume.</span>
       {/if}
       {#if result}<span role="status">{result.count} {result.count===1?'result':'results'}</span>{/if}

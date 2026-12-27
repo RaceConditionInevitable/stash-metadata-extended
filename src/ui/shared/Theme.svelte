@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  let {mode='dark',children}:{mode?:'light'|'dark',children:Snippet} = $props()
+  let {mode='dark',density='compact',children}:{mode?:'light'|'dark',density?:'compact'|'comfortable',children:Snippet} = $props()
 </script>
 
-<div class="theme" data-theme={mode}>{@render children()}</div>
+<div class="theme" data-theme={mode} data-density={density}>{@render children()}</div>
 
 <style>
   .theme {
@@ -23,6 +23,7 @@
     --danger:#aa2821; --success:#126446; --warning:#864f00; --edge:#687990;
   }
   .theme :global(*) { box-sizing:border-box }
+  .theme[data-density=comfortable] { --gap:16px; --control:36px }
   .theme :global(:is(button,input,select,textarea)) {
     font:inherit; font-size:13px; border:1px solid var(--edge); border-radius:var(--radius);
     color:var(--ink); background:var(--panel); padding:4px 8px; min-height:var(--control);
@@ -40,6 +41,6 @@
   .theme :global(h1) { font-size:24px; margin:0; line-height:32px }
   .theme :global(h2) { font-size:18px; margin:0 }
   @media(max-width:700px),(pointer:coarse) {
-    .theme { --control:40px; --bar:48px; --gap:8px }
+    .theme,.theme[data-density=comfortable] { --control:40px; --bar:48px; --gap:8px }
   }
 </style>

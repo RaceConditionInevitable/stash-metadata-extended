@@ -36,9 +36,12 @@
   import Picture from '../taxonomy/Picture.svelte'
   import type {Category} from '../../core/taxonomy'
   import {queueState,QueueWriteRetry,QueueWriteConflict,type Queue} from '../../adapters/stash/queue'
+  import {preferredProfile} from '../../core/preferences'
+  import {usePreferences} from '../preferences'
 
   let {mode,focusId,row,video,primary,update,guard,player}:{mode?:WorkflowMode,focusId?:string,player:import("svelte").Snippet<[number|undefined]>,row:SceneDetail,video?:HTMLVideoElement,primary:boolean,
     update:(next:SceneDetail)=>void,guard:(value:boolean)=>void}=$props()
+  const prefs=usePreferences()
   let session=$state<EditSession>(),proposal=$state<SceneReview>()
   let uploads=$state<Upload[]>([]),people=$state<Named[]>([])
   let tagEdits=$state<TagEdits>({add:[],remove:[]})
@@ -87,13 +90,15 @@
   }).filter(Boolean).join(' · '))
   const counts=$derived(document?.characters.length??0)
   const unlinkedPeople=$derived(rosterLinks(document,row.performers).nativeOnly)
-  let profile=$state<Profile>(typeof history.state?.profile==='string'?history.state.profile:'quick')
+  let profile=$state<Profile>(typeof history.state?.profile==='string'?history.state.profile:prefs.preferences.values.tagging.profile)
   let configuration=$state<RuleConfig>(builtInConfig),categories=$state<Category[]>([])
   let characterEditorOpen=$state(false)
   let selectedCharacter=$state<string>(history.state?.smxCharacter??''),selectedAppearance=$state('')
   const queueOriginSchema=z.object({scene:z.string(),profile:z.string(),cursor:z.int().nonnegative(),revision:z.int().nonnegative()})
   type QueueOrigin=z.infer<typeof queueOriginSchema>
   let queueOrigin=$state<QueueOrigin|undefined>(queueOriginSchema.safeParse(history.state?.smxQueue).data)
+  const storedQueueMode=history.state?.smxQueueMode
+  let queueMode=$state<'guided'|'free-form'>(storedQueueMode==='guided'||storedQueueMode==='free-form'?storedQueueMode:untrack(()=>mode)==='guided'?'guided':'free-form')
   let pendingAdvance=$state<{origin:QueueOrigin;delta:number;sceneSaved?:boolean}|undefined>()
   let queueFailure=$state<{message:string;retry:boolean}|undefined>()
   let loadNotice=$state(typeof history.state?.smxNotice==='string'?history.state.smxNotice:'')
@@ -166,8 +171,17 @@
   const guidedContext=$derived(guided?step?.key:undefined)
   $effect(()=>{if(guidedContext)characterEditorOpen=false})
   function navigate(next?:WorkflowMode,replace=false) {
+    if(next==='guided')queueMode='guided'
+    else if(next==='edit')queueMode='free-form'
+    if(queueOrigin)history.replaceState({...history.state,smxQueueMode:queueMode},'')
     navigateEditor(row.id,profile,next,replace)
   }
+  $effect(()=>{
+    const stored=history.state?.smxQueueMode
+    if(stored==='guided'||stored==='free-form')queueMode=stored
+    else if(mode==='guided')queueMode='guided'
+    else if(mode==='edit')queueMode='free-form'
+  })
   $effect(()=>{
     const next=mode
     if(!next) {
@@ -271,10 +285,12 @@
     if(!mode && hasRecovery(row.id)) {
       throw Error('A draft already exists in this tab. Open Guided tagging to resume or discard it.')
     }
+    let copiedProfile=false
     if(mode) {
       try {
         const copy=recover(next,migrate,configuration.revision)
         if(copy) {
+          copiedProfile=true
           profile=copy.profile
           cursor=copy.cursor
           next.draft=copy.draft
@@ -298,6 +314,8 @@
         }
       }
     }
+    if(!copiedProfile&&!configuration.profiles.some(entry=>entry.id===profile))
+      profile=preferredProfile(profile,configuration.profiles)
     session=next
     guard(true)
     if(requestedIdentify) {
@@ -449,11 +467,12 @@
     const nextId=saved.ids[saved.cursor]
     const nextOrigin={scene:nextId,profile:saved.profile,cursor:saved.cursor,revision:saved.revision}
     queueOrigin=nextOrigin
-    const state={...history.state,smxDetail:nextId,profile:saved.profile,smxQueue:nextOrigin}
+    const nextMode=queueMode
+    const state={...history.state,smxDetail:nextId,smxGuided:nextMode==='guided',smxQueueMode:nextMode,profile:saved.profile,smxQueue:nextOrigin}
     if(notice)state.smxNotice=notice
     else delete state.smxNotice
     history.replaceState(state,'',location.hash)
-    navigateEditor(nextId,saved.profile,'guided',true)
+    navigateEditor(nextId,saved.profile,nextMode==='guided'?'guided':'edit',true)
   }
   async function advance(delta:number){
     if(!queued||!queueOrigin)return

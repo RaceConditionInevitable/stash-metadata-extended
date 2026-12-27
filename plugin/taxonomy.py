@@ -330,7 +330,141 @@ def queue(args):
         return new
 
 
+PREFERENCE_LIMIT = 16 * 1024
+PREFERENCE_MAX_REVISION = 2**53 - 1
+PREFERENCE_BROWSE_BOUNDS = {
+    "scene": (100, 460),
+    "character": (100, 460),
+    "tag": (100, 460),
+    "category": (100, 460),
+    "song": (100, 300),
+}
+PREFERENCE_DASHBOARD_KINDS = ("resume", "progress", "contexts", "identification", "pending")
+
+
+def preference_defaults() -> dict[str, Any]:
+    return {
+        "version": 1,
+        "revision": 0,
+        "values": {
+            "display": {"theme": "dark", "density": "compact", "navigation": "collapsed"},
+            "browse": {
+                "scene": {"view": "grid", "size": 310},
+                "character": {"view": "grid", "size": 250},
+                "tag": {"view": "grid", "size": 170},
+                "category": {"view": "grid", "size": 260},
+                "song": {"view": "grid", "size": 180},
+            },
+            "tagging": {"profile": "quick", "mode": "guided", "playerShare": 54},
+            "dashboard": [{"kind": kind, "visible": True} for kind in PREFERENCE_DASHBOARD_KINDS],
+        },
+    }
+
+
+def validate_preferences(value: Any) -> None:
+    if not isinstance(value, dict) or set(value) != {"version", "revision", "values"}:
+        raise ValueError()
+    revision = value["revision"]
+    if (
+        value["version"] != 1
+        or type(revision) is not int
+        or not 0 <= revision <= PREFERENCE_MAX_REVISION
+    ):
+        raise ValueError()
+    values = value["values"]
+    if not isinstance(values, dict) or set(values) != {"display", "browse", "tagging", "dashboard"}:
+        raise ValueError()
+    display = values["display"]
+    if not isinstance(display, dict) or set(display) != {"theme", "density", "navigation"}:
+        raise ValueError()
+    if (
+        display["theme"] not in ("dark", "light")
+        or display["density"] not in ("compact", "comfortable")
+        or display["navigation"] not in ("collapsed", "expanded")
+    ):
+        raise ValueError()
+    browse = values["browse"]
+    if not isinstance(browse, dict) or set(browse) != set(PREFERENCE_BROWSE_BOUNDS):
+        raise ValueError()
+    for kind, (low, high) in PREFERENCE_BROWSE_BOUNDS.items():
+        row = browse[kind]
+        if not isinstance(row, dict) or set(row) != {"view", "size"}:
+            raise ValueError()
+        if row["view"] not in ("grid", "list") or type(row["size"]) is not int:
+            raise ValueError()
+        if not low <= row["size"] <= high:
+            raise ValueError()
+    tagging = values["tagging"]
+    if not isinstance(tagging, dict) or set(tagging) != {"profile", "mode", "playerShare"}:
+        raise ValueError()
+    profile = tagging["profile"]
+    if not isinstance(profile, str) or not 1 <= len(profile) <= 512:
+        raise ValueError()
+    if tagging["mode"] not in ("guided", "free-form"):
+        raise ValueError()
+    share = tagging["playerShare"]
+    if type(share) is not int or not 35 <= share <= 65:
+        raise ValueError()
+    dashboard = values["dashboard"]
+    if not isinstance(dashboard, list) or len(dashboard) != 5:
+        raise ValueError()
+    kinds = []
+    for row in dashboard:
+        if not isinstance(row, dict) or set(row) != {"kind", "visible"}:
+            raise ValueError()
+        if row["kind"] not in PREFERENCE_DASHBOARD_KINDS or type(row["visible"]) is not bool:
+            raise ValueError()
+        kinds.append(row["kind"])
+    if len(set(kinds)) != len(PREFERENCE_DASHBOARD_KINDS):
+        raise ValueError()
+
+
+def preferences(args: dict[str, Any]) -> dict[str, Any]:
+    read = args == {"mode": "preferences.read"}
+    if not read and (
+        set(args) != {"mode", "document"}
+        or args["mode"] != "preferences.commit"
+        or len(args["document"].encode("utf-8")) > PREFERENCE_LIMIT
+    ):
+        raise ValueError()
+    path = registry_path()
+    if read and not path.exists():
+        return preference_defaults()
+    new: dict[str, Any] | None = None
+    if not read:
+        new = json.loads(args["document"])
+        validate_preferences(new)
+    with sqlite3.connect(path, timeout=3) as db:
+        db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
+        if not read:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS taxonomy (id INTEGER PRIMARY KEY, body TEXT)"
+            )
+        try:
+            row = db.execute("SELECT body FROM taxonomy WHERE id = 6").fetchone()
+        except sqlite3.OperationalError:
+            if read:
+                return preference_defaults()
+            raise
+        if row:
+            if len(row[0].encode("utf-8")) > PREFERENCE_LIMIT:
+                raise ValueError()
+            current = json.loads(row[0])
+            validate_preferences(current)
+        else:
+            current = preference_defaults()
+        if read:
+            return current
+        assert new is not None
+        if new["revision"] != current["revision"] + 1:
+            return {"conflict": True}
+        db.execute("INSERT OR REPLACE INTO taxonomy VALUES (6, ?)", (args["document"],))
+        return new
+
+
 def operation(args):
+    if args.get("mode") in ("preferences.read", "preferences.commit"):
+        return preferences(args)
     if args.get("mode") in ("queue.read", "queue.commit"):
         return queue(args)
     if args.get("mode") in ("songs.read", "songs.commit"):

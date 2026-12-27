@@ -11,16 +11,18 @@
   import Notice from '../shared/Notice.svelte'
   import Toolbar from '../shared/Toolbar.svelte'
   import Workspace from '../shared/Workspace.svelte'
-  import {targets} from '../shared/media'
+  import {usePreferences} from '../preferences'
 
   const sorts=['Name A–Z','Name Z–A','Most native scenes']
+  const prefs=usePreferences()
   const saved=z.object({
     search:z.string(),sort:z.string(),gender:z.string(),tag:z.string(),membership:z.string(),
     list:z.boolean(),size:z.number().min(100).max(460),page:z.int().positive(),selected:z.string(),y:z.number()
   }).safeParse(history.state?.globalCharacters).data
   let search=$state(saved?.search??''),sort=$state(saved&&sorts.includes(saved.sort)?saved.sort:sorts[0])
   let gender=$state(saved?.gender??''),tag=$state(saved?.tag??''),membership=$state(saved?.membership??'')
-  let list=$state(saved?.list??false),size=$state<number>(saved?.size??targets.character)
+  let list=$state(saved?.list??(prefs.preferences.values.browse.character.view==='list'))
+  let size=$state<number>(saved?.size??prefs.preferences.values.browse.character.size)
   let page=$state(saved?.page??1),selected=$state(saved?.selected??'')
   let workspace:Workspace,heading:HTMLElement
   let grid=$state<HTMLDivElement>()

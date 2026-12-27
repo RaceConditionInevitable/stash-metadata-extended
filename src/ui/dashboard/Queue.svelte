@@ -5,6 +5,8 @@
   import {readRules} from '../../adapters/stash/rules'
   import type {RuleConfig} from '../../core/rules/config'
   import {appendQueue,replaceQueue,moveQueue,removeQueue,reapplyQueueDraft,queueCurrent,queueEnded,queueChanged,queueLimit} from '../../core/queue'
+  import {preferredProfile} from '../../core/preferences'
+  import {usePreferences} from '../preferences'
   import {addCompleteness,emptyCompleteness,percent,contextLabel,contextOrder} from '../../core/completeness'
   import Notice from '../shared/Notice.svelte'
   import Confirm from '../shared/Confirm.svelte'
@@ -12,6 +14,7 @@
   import {poster} from '../scenes/poster'
 
   let {hash,guard}:{hash:string,guard:(value:boolean)=>void}=$props()
+  const prefs=usePreferences()
   const controller=new AbortController()
   let baseAbort:AbortController|undefined,scanAbort:AbortController|undefined
   onDestroy(()=>{controller.abort();baseAbort?.abort();scanAbort?.abort();guard(false)})
@@ -152,8 +155,7 @@
     if(raw&&profiles.some(entry=>entry.id===raw))return {id:raw,note:''}
     let note=''
     if(raw)note=`Profile “${raw}” is not available.`
-    const id=queue&&profiles.some(entry=>entry.id===queue?.profile)?queue.profile
-      :profiles.some(entry=>entry.id==='quick')?'quick':profiles[0]?.id??'quick'
+    const id=preferredProfile(prefs.preferences.values.tagging.profile,profiles)
     return {id,note}
   }
   function applyLocation(value:string){
@@ -405,12 +407,17 @@
     guard(false)
     return true
   }
+  function neutralMode(){return prefs.preferences.values.tagging.mode}
+  function neutralHash(id:string,mode:'guided'|'free-form'){
+    return mode==='guided'?'#guided-tagger/'+id:'#scenes/'+id+'/edit'
+  }
   function enterQueueEditor(index:number,snapshot:Queue){
     const id=snapshot.ids[index]
     if(!id)return
+    const mode=neutralMode()
     const origin={scene:id,profile:snapshot.profile,cursor:index,revision:snapshot.revision}
     guard(false)
-    history.pushState({smxDetail:id,smxSteps:1,smxGuided:true,profile:snapshot.profile,smxQueue:origin},'','#guided-tagger/'+id)
+    history.pushState({smxDetail:id,smxSteps:1,smxGuided:mode==='guided',smxQueueMode:mode,profile:snapshot.profile,smxQueue:origin},'',neutralHash(id,mode))
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function resumeFromHeader(){
@@ -489,7 +496,8 @@
   function openAvailable(id:string){
     if(!prepareLeaveQueue())return
     guard(false)
-    history.pushState({smxDetail:id,smxSteps:1,smxGuided:true,profile},'','#guided-tagger/'+id)
+    const mode=neutralMode()
+    history.pushState({smxDetail:id,smxSteps:1,smxGuided:mode==='guided',smxQueueMode:mode,profile},'',neutralHash(id,mode))
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function toggleBatch(id:string,checked:boolean){

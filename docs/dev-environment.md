@@ -128,7 +128,7 @@ The playground uses `npm run build:playground` and `.dev/run/playground`. Deploy
 
 ### Graphite review
 
-The playground starts with 36 synthetic scenes. Use the fixture selector in the header to change compositions. The ten real navigation links still address the existing shell. Use Components for the original form, feedback, token samples and history examples. Use the header colour selector for whole-shell light preview on desktop. Widths, query controls, notes and staged changes belong to the current gallery session. Desktop rail expansion is the only preference stored across reloads.
+The playground starts with 36 synthetic scenes. Use the fixture selector in the header to change compositions. The real navigation links still address the existing shell, including **Settings**. Use Components for the original form, feedback, token samples and history examples. Use the header colour selector for a development-only whole-shell light preview on desktop; it never saves instance preferences. Widths, query controls, notes and staged changes belong to the current gallery session. The desktop rail toggle writes only the browser-local `smx.nav.expanded` override, while verified Settings preferences persist server-side.
 
 Run `uv --no-cache run --locked smx-dev test` with the guarded Stash stopped to refresh the named PNGs in `.dev/run/m3a-review/`. The folder is ignored by Git. It contains only viewport captures of the development fixtures made before the release and authentication runs. Open a PNG at its natural resolution for visual review. The filename prefix gives viewport width in CSS pixels. Heights are 1080 at 1920, 900 at 1440 and 812 at 375. The local index.html groups the current review set. The test refreshes the same PNG names. Copy evidence you want to retain before resetting the disposable environment.
 
@@ -251,7 +251,7 @@ On Windows use the established Edge setup. The Linux probe verifies catalog artw
 
 ## M12 dashboard and tagging queue verification
 
-Open [Dashboard](http://127.0.0.1:9998/plugin/smx/assets/index.html#dashboard), select a tagging profile and follow a completeness count into Tagging queue. Select scenes and save the queue. Open or resume an item to tag in the guided editor, then return to the queue after saving to see updated progress. Use Previous scene or Skip / next scene to change the persisted cursor.
+Open [Dashboard](http://127.0.0.1:9998/plugin/smx/assets/index.html#dashboard), select a tagging profile and follow a completeness count into Tagging queue. Select scenes and save the queue. Open or resume an item to tag in the guided editor, then return to the queue after saving to see updated progress. Use Previous scene or Skip / next scene to change the persisted cursor. Dashboard section order/visibility and interface defaults can be changed in [Settings](http://127.0.0.1:9998/plugin/smx/assets/index.html#settings); the built-in order and Quick/guided defaults remain the initial state.
 
 For a staged batch, select synthetic scenes, choose an Organized value and stage the changes. Review each before/after value, approve the intended scenes and commit. Re-stage an unresolved scene after reviewing any intervening changes.
 
@@ -263,3 +263,20 @@ uv --no-cache run --locked python -m m12_probe
 ```
 
 The probe checks applicable denominators, reviewed unknown versus unanswered, progress after save, server-backed queue resume after restart, selective batch approval and conflict recovery. Captures under `.dev/run/m12-dashboard-*.png` and `.dev/run/m12-queue-*.png` show both desktop widths and a narrow viewport.
+
+## M12A.5c Settings and preference verification
+
+Open [Settings](http://127.0.0.1:9998/plugin/smx/assets/index.html#settings) under **Configuration**, separate from Administration and with Classic Stash still reachable. Change display (Graphite dark/Light, compact/comfortable density, collapsed/expanded desktop navigation), new-entry browsing defaults for Scenes, Characters, Tags, Categories and Songs, tagging defaults (valid rule profile ID, guided/free-form mode, player share 35–65) and Dashboard section order/visibility. **Save preferences** applies and verifies the new values live; editing the draft does not restyle the app. **Cancel changes** discards dirty edits after confirmation. **Reset SMX defaults** stages the exact built-ins without deleting the helper row, can be cancelled, and writes only when saved.
+
+Browsing defaults apply on fresh collection entry and retained history/search/filter/view state wins. Neutral Dashboard/Queue entry follows saved mode; fresh profile choices use Quick or the first valid profile when the saved profile is unavailable, while active queues retain their saved profile and recovered drafts keep their cached profile with a mismatch notice. The browser-local `smx.nav.expanded` and `smx.scene.split` overrides take precedence for rail width and player split; **Use saved layout in this browser** clears only those two keys, never server preferences or recovery drafts. A malformed/unsupported stored preference row leaves Settings read-only with built-in or last verified values and a Retry path.
+
+Preferences live in row 6 of `config/smx-taxonomy.sqlite` through `preferences.read`/`preferences.commit`, as `{version:1,revision,values}` with strict keys/enums/bounds and a 16 KiB UTF-8 cap. Commits validate before opening/creating the database and again inside `BEGIN IMMEDIATE` at the next revision; unknown/malformed/future data is never normalized or overwritten. No Stash config, native metadata or second store is used. Reset commits defaults at the next revision rather than dropping the row.
+
+With the release deployed and the guarded development instance stopped, run the disposable preference persistence and browser probe:
+
+```bash
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.dev/browsers"
+uv --no-cache run --locked python -m m12a5c_probe
+```
+
+The probe creates a disposable marked lab, seeds synthetic data and a `quick` queue, exercises verified Save/cancel/reset/stale revision/lost response/injected failure/read-only recovery, checks consumers and browser-local override reset, then restarts the owned Stash process to verify saved defaults, second-context persistence and default restoration without changing native metadata, native config, unrelated helper rows or queue state. Captures are under `.dev/run/m12a5c-review/`; logs are under `.dev/run/m12a5c-*.log`.

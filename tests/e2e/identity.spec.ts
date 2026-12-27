@@ -139,7 +139,8 @@ test('M12A.4a identity and synchronization '+mode,async({page,context})=>{
     await remove.check()
     await expect(button('Save & next')).toBeEnabled()
     await button('Save & next').click()
-    await expect(page).toHaveURL(url+'#guided-tagger/'+other)
+    await expect(page).toHaveURL(url+'#scenes/'+other+'/edit')
+    await expect(main.getByRole('heading',{name:'Free-form editing',exact:true})).toBeVisible()
   } else if(mode==='m12a4a-duplicate'){
     await open('#characters/occurrences')
     await expect(main.getByText('Incomplete results. Invalid or mismatched scene data in 1 scenes.')).toBeVisible()

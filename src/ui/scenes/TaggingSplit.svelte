@@ -1,10 +1,11 @@
 <script lang="ts">
   import type {Snippet} from 'svelte'
+  import {usePreferences} from '../preferences'
   let {left,right}:{left:Snippet,right:Snippet}=$props()
-  const key='smx.scene.split'
-  function initial(){try{const n=Number(localStorage.getItem(key));return n>=35&&n<=65?n:54}catch{return 54}}
-  let percent=$state(initial()),container=$state<HTMLDivElement>(),dragging=$state(false)
-  function change(n:number){percent=Math.max(35,Math.min(65,n));try{localStorage.setItem(key,String(percent))}catch{/* transient preference */}}
+  const prefs=usePreferences()
+  const percent=$derived(prefs.splitOverride??prefs.preferences.values.tagging.playerShare)
+  let container=$state<HTMLDivElement>(),dragging=$state(false)
+  function change(n:number){prefs.setSplitOverride(Math.max(35,Math.min(65,n)))}
   function pointer(event:PointerEvent){if(!dragging||!container)return;const rect=container.getBoundingClientRect();change((event.clientX-rect.left)/rect.width*100)}
   function keyboard(event:KeyboardEvent){const next=event.key==='ArrowLeft'?percent-2:event.key==='ArrowRight'?percent+2:event.key==='Home'?35:event.key==='End'?65:undefined;if(next!==undefined){event.preventDefault();change(next)}}
 </script>

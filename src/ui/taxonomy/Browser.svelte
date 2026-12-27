@@ -15,11 +15,13 @@
   import Notice from '../shared/Notice.svelte'
   import ReferenceTree from '../shared/ReferenceTree.svelte'
   import {categoryChildren,categoryPath} from '../shared/taxonomyNavigation'
+  import {usePreferences} from '../preferences'
 
   let {data,index,route,instance,review,shown}:{
     data:Snapshot,index:ReturnType<typeof indexLibrary>,route:string,instance:string,
     review:(edit:Edit)=>void,shown:boolean
   }=$props()
+  const prefs=usePreferences()
   let workspace:Workspace
   let container:HTMLElement
   let heading=$state<HTMLHeadingElement>()
@@ -37,8 +39,8 @@
     if(chosen.some(id=>!ids.has(id))) chosen=chosen.filter(id=>ids.has(id))
   })
   type Item={id:string,title:string,description:string,meta:string,href:string,src?:string}
-  function defaults(){
-    return {search:'',sort:'Default',list:false,paged:false,page:1,filter:'',draft:'',selected:'',y:0,focus:''}
+  function defaults(kind:'category'|'tag'){
+    return {search:'',sort:'Default',list:prefs.preferences.values.browse[kind].view==='list',paged:false,page:1,filter:'',draft:'',selected:'',y:0,focus:''}
   }
   let views=$state<Record<string,ReturnType<typeof defaults>>>({})
   let current=$derived(views[route])
@@ -46,13 +48,13 @@
   let trails=$state<Record<string,string[]>>({})
   const trail=$derived(node?categoryPath(data.categories,node.id,trails[node.id]):[])
   const navigationTags=$derived(data.tags.map(t=>({key:t.id,displayName:t.name,primaryCategoryId:t.extension?.primary??'uncategorized',secondaryCategoryIds:t.extension?.secondary??[]})))
-  let sizes=$state({category:260,tag:170})
+  let sizes=$state({category:prefs.preferences.values.browse.category.size,tag:prefs.preferences.values.browse.tag.size})
   let kind=$derived(folders?'category' as const:'tag' as const)
 
   $effect(()=>{
     const key=route
     if(!shown) return
-    if(!views[key]) views[key]=defaults()
+    if(!views[key]) views[key]=defaults(kind)
     void tick().then(()=>{
       if(!shown || key!==route) return
       const state=views[key]

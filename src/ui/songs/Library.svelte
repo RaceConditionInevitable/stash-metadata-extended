@@ -28,13 +28,16 @@
   import Breadcrumbs from '../shared/Breadcrumbs.svelte'
   import Toolbar from '../shared/Toolbar.svelte'
   import Workspace from '../shared/Workspace.svelte'
+  import {usePreferences} from '../preferences'
   import {targets} from '../shared/media'
 
   let {hash,guard}:{hash:string,guard:(v:boolean)=>void}=$props()
+  const prefs=usePreferences()
 
   const browserSchema=z.object({
     search:z.string().default(''),sort:z.enum(songOrders).default(songOrders[0]),
-    list:z.boolean().default(false),size:z.number().min(100).max(300).default(targets.song),
+    list:z.boolean().default(prefs.preferences.values.browse.song.view==='list'),
+    size:z.number().min(100).max(300).default(prefs.preferences.values.browse.song.size),
     showArchived:z.boolean().default(false),page:z.int().positive().default(1),
     selected:z.string().default(''),focus:z.string().default(''),y:z.number().default(0)
   })
@@ -44,7 +47,8 @@
   function historyDepth(){const n=history.state?.songDepth;return Number.isSafeInteger(n)&&n>0?Number(n):0}
 
   let search=$state(saved?.search??''),sort=$state<string>(saved?.sort??songOrders[0])
-  let list=$state(saved?.list??false),size=$state<number>(Math.min(300,Math.max(100,saved?.size??targets.song)))
+  let list=$state(saved?.list??(prefs.preferences.values.browse.song.view==='list'))
+  let size=$state<number>(Math.min(300,Math.max(100,saved?.size??prefs.preferences.values.browse.song.size)))
   let showArchived=$state(saved?.showArchived??false),archiveDraft=$state(saved?.showArchived??false)
   let page=$state(saved?.page??1),selected=$state(saved?.selected??''),focus=$state(saved?.focus??'')
   let lastCriteria=JSON.stringify([saved?.search??'',saved?.sort??songOrders[0],saved?.showArchived??false])

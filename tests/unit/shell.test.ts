@@ -2,6 +2,7 @@ import {test, expect, vi} from 'vitest'
 import {render, fireEvent} from '@testing-library/svelte'
 import Shell from '../../src/ui/Shell.svelte'
 import {entryUrl, installEntry} from '../../src/plugin/navigation'
+import {defaultPreferences} from '../../src/core/preferences'
 
 test('entry retains only same-origin Stash prefixes', () => {
   const origin = 'https://example.test'
@@ -28,10 +29,19 @@ test('entry survives navbar replacement and disposes its observer', async () => 
 
 test('one hash listener persists across routes and is removed on unmount', async () => {
   vi.stubGlobal('ResizeObserver',class { observe(){} unobserve(){} disconnect(){} })
+  vi.stubGlobal('fetch',async(_url:string,init:RequestInit)=>{
+    const {query}=JSON.parse(String(init.body))
+    const ok=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'content-type':'application/json'}})
+    if(query.startsWith('query Version'))return ok({version:{version:'v0.32.1',hash:'297623e8a'},
+      systemStatus:{appSchema:86,databaseSchema:86,databasePath:'lab'}})
+    if(query.startsWith('mutation Operation'))return ok({runPluginOperation:structuredClone(defaultPreferences)})
+    throw Error('Unexpected request')
+  })
   const add = vi.spyOn(window, 'addEventListener')
   const remove = vi.spyOn(window, 'removeEventListener')
   try {
     const view = render(Shell)
+    await vi.waitFor(()=>expect(view.queryByText('Loading preferences…')).toBeNull())
     const nav = view.getByRole('navigation')
     for (const [hash, title] of [['#songs','Songs'], ['#bad','Dashboard'], ['#scenes','Scenes']]) {
       history.replaceState(null, '', hash)

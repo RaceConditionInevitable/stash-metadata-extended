@@ -6,7 +6,9 @@ Apply these rules alongside [UI journeys](ui.md) and [acceptance](acceptance.md)
 
 Give the available width to the media. Align the heading, count, toolbar and images on one left edge. Keep artwork square-cornered and flush with its label. Reserve surface changes and rules for hierarchy, focus and state. Avoid shadows, decorative gradients, pill buttons and containers around individual browsing items. Use line length limits for forms and prose.
 
-Use the scoped variables on `src/ui/shared/Theme.svelte`. Graphite is the default. The light variant overrides the same semantic roles. Use artwork colours only inside images. Future themes can override variables at the theme boundary.
+Use the scoped variables on `src/ui/shared/Theme.svelte`. Graphite (`dark`) is the default; the `light` variant overrides the same semantic roles. Verified instance preferences in `#settings` choose the active theme, density and desktop navigation and apply live only after Save; the playground colour selector remains a development-only preview. Use artwork colours only inside images.
+
+Density is controlled by two semantic variables: **Compact** (default) uses a 12px media gap and 32px desktop controls; **Comfortable** uses a 16px media gap and 36px controls on fine-pointer desktop. Both preserve the 40px narrow/coarse minimum control height, 48px narrow header, stacked workspace breakpoints and drawer behavior. Density changes spacing and control height only, not type scale or layout structure.
 
 | Role | Variable | Graphite |
 |---|---|---|
@@ -18,11 +20,17 @@ Use the scoped variables on `src/ui/shared/Theme.svelte`. Graphite is the defaul
 | Focus, selection and active surface | `--accent`, `--active` | #70B9BD, #223438 |
 | Error, success, warning | `--danger`, `--success`, `--warning` | #D77D79, #80B79D, #D2AE76 |
 
-Use system UI sans-serif at 14px, 13px for compact controls, 12px for supporting metadata and 24px for page headings. Use 4, 8, 12, 16 and 24px spacing. Page inset is 16px, grid gap 12px or 8px on small screens. Desktop controls are 32px high with a 2px radius. Increase targets on touch layouts. Use visible 2px focus rings. Do not rely on colour alone to communicate selection or failure.
+Use system UI sans-serif at 14px, 13px for compact controls, 12px for supporting metadata and 24px for page headings. Use 4, 8, 12, 16 and 24px spacing. Page inset is 16px, grid gap 12px or 8px on small screens. Compact desktop controls are 32px high (Comfortable: 36px; 40px minimum on narrow/coarse pointers) with a 2px radius. Increase targets on touch layouts. Use visible 2px focus rings. Do not rely on colour alone to communicate selection or failure.
 
 ## Navigation and contextual workspace
 
-`Shell.svelte` owns the 44px header, explicit Classic Stash link, grouped navigation and main landmark. Keep navigation vertically scrollable independently. Start with a 56px rail, use 184px when expanded and retain names and tooltips in both modes. Only the desktop expansion preference is stored in `smx.nav.expanded`. At 700px and below, open a temporary drawer with Escape and focus return. Preserve the existing fragment routes and plugin lifecycle.
+`Shell.svelte` owns the 44px header, explicit Classic Stash link, grouped navigation and main landmark. Keep navigation vertically scrollable independently. Start with the saved desktop default: a 56px collapsed rail or 184px expanded rail, retaining names and tooltips in both modes. The browser-local override `smx.nav.expanded` (`'0'`/`'1'`, malformed treated as unset) takes precedence over the saved default; changing the desktop rail writes only that key and local reset removes only it and `smx.scene.split`. At 700px and below, open a temporary drawer with Escape and focus return. Preserve the existing fragment routes and plugin lifecycle.
+
+## Settings and local overrides
+
+`#settings` sits under **Configuration**, separate from Administration, with the shared Classic Stash exit. Keep the form bounded to about 780px with dividers for Display, Browsing defaults, Tagging defaults and Dashboard layout. Use `Field`, `Confirm`, `Notice` and shared controls. Header status stays beside the primary **Save preferences**, secondary **Cancel changes** and **Reset SMX defaults** actions and announces changes. Stack labels above controls and wrap actions at narrow widths.
+
+Display includes the local override summary and separate **Use saved layout in this browser** explanation/confirmation; local clear affects only `smx.nav.expanded` and `smx.scene.split`, never server preferences or drafts. Browsing defaults list grid/list and bounded sizes per collection with a note that saved values apply on fresh entry and restored history wins. Tagging defaults use stable profile IDs from current rules, guided/free-form mode and player share 35–65. Dashboard layout renders an ordered checkbox plus named Move up/down controls for every section, retaining focus on the moved row; all-hidden Dashboard keeps heading/profile/navigation and links back to Settings. While editing a draft, never apply theme/density/layout globally. Read-only, conflict, stale, retry, unsaved, staged reset and verified-save states remain visibly distinct.
 
 `Toolbar.svelte` groups view search, filter count, sort, continuous or paged navigation, grid or list, size and inspector. Wrap controls without document overflow. Keep applied conditions visible with individual removal and clear-all. Preserve per-view size, list position, search, filters and sort on return from detail.
 
@@ -32,7 +40,7 @@ Store draft conditions, applied conditions, selected IDs and staged edits separa
 
 ## Media, selection and feedback
 
-Use `MediaGrid.svelte` with the target widths from `src/ui/shared/media.ts` and `Card.svelte` with the appropriate variant. Target widths are starting values. Fill available space with whole columns and allow independent adjustment by view. Use a single 64px thumbnail row in list mode. Keep the image ratio, show a legible missing-image state, and never stretch or round original artwork.
+Use `MediaGrid.svelte` with the target widths from `src/ui/shared/media.ts` and `Card.svelte` with the appropriate variant. Target widths are starting values. Fill available space with whole columns and allow independent adjustment by view. Fresh collection entries take their grid/list default and size from verified instance preferences (`100–460px`, song `100–300px`); restored history state, explicit user changes and active drafts win, and compact queue rows, inspectors and embedded pickers remain unaffected. Use a single 64px thumbnail row in list mode. Keep the image ratio, show a legible missing-image state, and never stretch or round original artwork.
 
 | Variant | Ratio | Target width | Content |
 |---|---|---:|---|

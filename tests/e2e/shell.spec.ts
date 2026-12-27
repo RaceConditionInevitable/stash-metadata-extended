@@ -1,6 +1,17 @@
 import {test, expect} from '@playwright/test'
+import {queries} from '../../src/adapters/stash/generated'
 const path = '/plugin/smx/assets/index.html'
 const mode = process.env.SMX_MODE
+
+function preferenceRead(request: any) {
+  if (['GET','HEAD'].includes(request.method())) return true
+  try {
+    const body=request.postDataJSON()
+    return body?.query===queries.Version||(
+      body?.query===queries.Operation&&body?.variables?.plugin==='smx'&&
+      body?.variables?.args?.mode==='preferences.read')
+  } catch { return false }
+}
 
 test.beforeEach(async ({context}) => {
   test.skip(['m4','m5','m6','m8','m9','m10','m11','m12'].some(prefix=>mode?.startsWith(prefix)))
@@ -48,14 +59,14 @@ test('Stash loader and shell', async ({page}) => {
   await expect(page).toHaveURL(path)
   await expect(heading).toBeVisible()
   const nav = page.getByRole('navigation', {name:'SMX'})
-  await expect(nav.getByRole('link')).toHaveCount(12)
+  await expect(nav.getByRole('link')).toHaveCount(13)
   const original = await nav.elementHandle()
   const routes = [
     ['scenes', 'Scenes'], ['characters', 'Characters'],
     ['unknown-characters', 'Unknown Characters'], ['categories', 'Categories'],
     ['all-tags', 'All Tags'], ['songs', 'Songs'], ['unknown-songs','Unidentified Songs'], ['guided-tagger', 'Guided Tagger'],
     ['rules-profiles', 'Administration'], ['queue','Tagging queue'], ['saved-filters', 'Saved Filters'],
-    ['dashboard', 'Dashboard']
+    ['settings', 'Settings'], ['dashboard', 'Dashboard']
   ]
   for (const [slug, title] of routes) {
     const link = nav.getByRole('link', {name:title, exact:true})
@@ -64,16 +75,16 @@ test('Stash loader and shell', async ({page}) => {
     await expect(page).toHaveURL(path + '#' + slug)
     await expect(page.locator('h1')).toHaveText(slug==='rules-profiles'?'Configuration':title)
     await expect(nav.locator('[aria-current=page]')).toHaveText(title)
-    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs','guided-tagger','rules-profiles','queue','saved-filters'].includes(slug) ? 0 : 1)
+    await expect(page.getByRole('heading', {name:'Not yet available', exact:true})).toHaveCount(['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs','guided-tagger','rules-profiles','queue','saved-filters','settings'].includes(slug) ? 0 : 1)
     expect(await original.evaluate(el => el.isConnected)).toBe(true)
   }
   await page.goBack()
-  await expect(page.locator('h1')).toHaveText('Saved Filters')
+  await expect(page.locator('h1')).toHaveText('Settings')
   await page.goForward()
   await expect(heading).toBeVisible()
   await page.goBack()
   await page.reload()
-  await expect(page.locator('h1')).toHaveText('Saved Filters')
+  await expect(page.locator('h1')).toHaveText('Settings')
   await expect(nav).toHaveCSS('display', 'block')
   await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href', /^\.\/assets\/index-.*\.css$/)
   await page.getByRole('link',{name:'Classic Stash',exact:true}).click()
@@ -130,7 +141,7 @@ test('release has no component gallery even on a deep link', async ({page})=>{
 test('development gallery navigation, keyboard, forms and feedback', async ({page})=>{
   test.skip(mode!=='playground')
   const writes:string[]=[]
-  page.on('request',req=>{if(!['GET','HEAD'].includes(req.method())) writes.push(req.method())})
+  page.on('request',req=>{if(!preferenceRead(req)) writes.push(req.method())})
   const gallery=path+'#dev/components'
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   const link=(name:string)=>page.getByRole('link',{name,exact:true})
@@ -240,7 +251,7 @@ for (const [width,height] of [[1920,1080],[1440,900],[375,812]]) {
     test.skip(mode!=='playground')
     test.setTimeout(60000)
     const writes:string[]=[]
-    page.on('request',req=>{if(!['GET','HEAD'].includes(req.method())) writes.push(req.method())})
+    page.on('request',req=>{if(!preferenceRead(req)) writes.push(req.method())})
     const errors:string[]=[]
     page.on('pageerror',err=>errors.push(err.message))
     await page.setViewportSize({width,height})

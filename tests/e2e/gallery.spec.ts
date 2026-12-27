@@ -24,12 +24,25 @@ test('character gallery '+mode,async({page,context})=>{
     await page.screenshot({path:'.dev/run/m5a-review/'+page.viewportSize()!.width+'-'+name+'.png'})
   }
   await page.setViewportSize({width:1920,height:1080})
+  async function denyTaxonomyReadOnce() {
+    let denied=false
+    await page.route('**/graphql',async route=>{
+      const body=route.request().postDataJSON()
+      if(!denied&&body?.query===queries.Operation&&body?.variables?.plugin==='smx'&&
+        body?.variables?.args?.mode==='taxonomy.read') {
+        denied=true
+        return route.fulfill({status:403})
+      }
+      return route.continue()
+    })
+  }
   if(mode==='m5a-identify') {
-    await page.route('**/graphql',r=>r.fulfill({status:403}),{times:1})
+    await denyTaxonomyReadOnce()
   }
   await page.goto(url+'#characters/occurrences')
   if(mode==='m5a-identify') {
     await expect(main.getByText(/Permission denied/)).toBeVisible()
+    await page.unroute('**/graphql')
     await button('Retry').click()
   }
   await expect(main.getByText('16 characters',{exact:true})).toBeVisible()
@@ -123,9 +136,10 @@ test('character gallery '+mode,async({page,context})=>{
     await expect(button('Unknown 2')).toHaveAttribute('aria-pressed','true')
     await main.getByRole('link',{name:'Open character details'}).click()
     await expect(main.getByText('Local unknown · Unknown 2')).toBeVisible()
-    await page.route('**/graphql',r=>r.fulfill({status:403}),{times:1})
+    await denyTaxonomyReadOnce()
     await page.goto(url+detail+'/appearances/absent')
     await expect(main.getByText(/Permission denied/)).toBeVisible()
+    await page.unroute('**/graphql')
     await button('Retry').click()
     await expect(main.getByText(/Character or appearance not found/)).toBeVisible()
   }

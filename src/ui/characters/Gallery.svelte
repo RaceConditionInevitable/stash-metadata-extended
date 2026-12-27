@@ -9,9 +9,10 @@
   import Toolbar from '../shared/Toolbar.svelte'
   import MediaGrid from '../shared/MediaGrid.svelte'
   import Notice from '../shared/Notice.svelte'
-  import {targets} from '../shared/media'
+  import {usePreferences} from '../preferences'
 
   let {unknown}:{unknown:boolean}=$props()
+  const prefs=usePreferences()
   const saved=z.object({
     search:z.string(),sort:z.enum(orders),size:z.number().min(100).max(460),list:z.boolean(),
     appearances:z.boolean(),status:z.enum(['all','identified','unknown','missing']),multiple:z.boolean(),
@@ -19,7 +20,8 @@
     y:z.number(),focus:z.string()
   }).safeParse(history.state?.gallery).data
   let search=$state(saved?.search??''),sort=$state<string>(saved?.sort??orders[0])
-  let size=$state<number>(saved?.size??targets.character),list=$state(saved?.list??false)
+  let size=$state<number>(saved?.size??prefs.preferences.values.browse.character.size)
+  let list=$state(saved?.list??(prefs.preferences.values.browse.character.view==='list'))
   let appearances=$state(saved?.appearances??false),multiple=$state(saved?.multiple??false)
   let status=$state<string>(saved?.status??'all'),page=$state(saved?.page??1),limit=$state<number>(saved?.limit??20)
   let data=$state.raw<{rows:Identity[],skipped:string[]}>(),error=$state(''),retry=$state(0),progress=$state('')

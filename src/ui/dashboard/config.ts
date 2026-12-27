@@ -1,6 +1,7 @@
 // The ordered list is the dashboard layout. Section-specific options are
-// deliberately bounded so a future preferences editor can validate them.
+// deliberately bounded and persisted through verified preferences.
 import {z} from 'zod'
+import type {PreferenceValues} from '../../core/preferences'
 const title=z.string().trim().min(1).max(80)
 export const sectionSchema=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('progress'),title}),
@@ -17,3 +18,14 @@ export const dashboardSections=dashboardSchema.parse([
   {kind:'identification',title:'Identification tasks'},
   {kind:'pending',title:'Scenes needing review',limit:6}
 ])
+export type DashboardSection=z.infer<typeof sectionSchema>
+export function dashboardSectionsFor(preferences:PreferenceValues['dashboard']):DashboardSection[] {
+  return preferences.flatMap(row=>{
+    if(!row.visible)return []
+    const section=dashboardSections.find(item=>item.kind===row.kind)
+    return section?[section]:[]
+  })
+}
+export function dashboardSectionTitle(kind:string) {
+  return dashboardSections.find(section=>section.kind===kind)?.title??kind
+}

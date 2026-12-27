@@ -31,7 +31,7 @@ test('authenticated native scenes, history, media and recovery',async({page,cont
       const args=payload.variables?.args
       // Stash exposes the read-only SMX helper through a GraphQL mutation.
       const read=payload.query===queries.Operation&&payload.variables?.plugin==='smx'&&
-        Object.keys(args??{}).length===1&&['taxonomy.read','rules.read','songs.read','search.read','queue.read'].includes(args?.mode)
+        Object.keys(args??{}).length===1&&['taxonomy.read','rules.read','songs.read','search.read','queue.read','preferences.read'].includes(args?.mode)
       if(!read)writes.push(payload.variables?.args?.mode??'mutation')
     }
   })

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, setContext, tick } from "svelte";
   import { resolveRoute, routes, preview, sceneKey, workflow, performerRoute } from "../plugin/routes";
   import Dashboard from "./dashboard/Workspace.svelte";
   import Songs from "./songs/Library.svelte";
@@ -10,9 +11,12 @@
   import Saved from "./scenes/Saved.svelte";
   import Scenes from "./scenes/Scenes.svelte";
   import Taxonomy from "./taxonomy/Taxonomy.svelte";
+  import Settings from "./settings/Settings.svelte";
   import Theme from "./shared/Theme.svelte";
-  import { tick } from "svelte";
-
+  import Notice from "./shared/Notice.svelte";
+  import { preferencesState } from "../adapters/stash/preferences";
+  import { clonePreferences, defaultPreferences, parseNavOverride, parseSplitOverride } from "../core/preferences";
+  import { preferencesContext, navStorageKey, splitStorageKey, type PreferencesStore } from "./preferences";
 
   let editingScene=false
   let sceneEntry:unknown
@@ -21,21 +25,96 @@
   let nav: HTMLElement;
   let toggle: HTMLButtonElement;
   let example = $state(preview && window.location.hash.startsWith('#'+preview.id+'/')?'Components':'Scenes')
-  let mode = $state<'dark'|'light'>('dark')
+  let previewTheme = $state<'dark'|'light'|undefined>(undefined)
   let width = $state(window.innerWidth)
   const compact = $derived(width <= 700)
-  const key = 'smx.nav.expanded'
-  function preference() {
-    try { return localStorage.getItem(key)==='1' } catch { return false }
+
+  function readLocal(key:string) {
+    try { return {value:localStorage.getItem(key),ok:true} }
+    catch { return {value:null,ok:false} }
   }
-  let expanded = $state(preference())
+  const initialNav=readLocal(navStorageKey),initialSplit=readLocal(splitStorageKey)
+  let preferenceRequest:AbortController|undefined
+  const preferences=$state<PreferencesStore>({
+    preferences:clonePreferences(defaultPreferences),
+    verified:false,hasVerified:false,loading:true,settled:false,error:'',
+    navOverride:parseNavOverride(initialNav.value),
+    splitOverride:parseSplitOverride(initialSplit.value),
+    storageAvailable:initialNav.ok&&initialSplit.ok,
+    retry:()=>loadPreferences(),
+    applyVerified:(saved)=>{
+      preferences.preferences=clonePreferences(saved)
+      preferences.verified=true;preferences.hasVerified=true
+      preferences.error='';preferences.loading=false;preferences.settled=true
+    },
+    setNavOverride:(value)=>{
+      preferences.navOverride=value
+      try {
+        if(value===undefined)localStorage.removeItem(navStorageKey)
+        else localStorage.setItem(navStorageKey,value?'1':'0')
+      } catch { preferences.storageAvailable=false }
+    },
+    setSplitOverride:(value)=>{
+      const next=value===undefined?undefined:Math.max(35,Math.min(65,value))
+      preferences.splitOverride=next
+      try {
+        if(next===undefined)localStorage.removeItem(splitStorageKey)
+        else localStorage.setItem(splitStorageKey,String(next))
+      } catch { preferences.storageAvailable=false }
+    },
+    clearLocalOverrides:()=>{
+      try {
+        localStorage.removeItem(navStorageKey)
+        localStorage.removeItem(splitStorageKey)
+      } catch { preferences.storageAvailable=false }
+      preferences.navOverride=undefined
+      preferences.splitOverride=undefined
+    }
+  })
+  setContext(preferencesContext,preferences)
+
+  async function loadPreferences(){
+    preferenceRequest?.abort()
+    const request=new AbortController()
+    preferenceRequest=request
+    preferences.loading=true;preferences.error=''
+    try {
+      const fresh=await preferencesState(request.signal)
+      if(request.signal.aborted)return
+      preferences.preferences=clonePreferences(fresh)
+      preferences.verified=true;preferences.hasVerified=true;preferences.error=''
+    } catch(error) {
+      if(request.signal.aborted)return
+      preferences.verified=false
+      preferences.error=error instanceof Error&&error.message?error.message:'Preferences could not be read or validated.'
+    } finally {
+      if(preferenceRequest===request){
+        preferences.loading=false;preferences.settled=true
+      }
+    }
+  }
+  onMount(()=>{
+    void loadPreferences()
+    return ()=>preferenceRequest?.abort()
+  })
+
   let drawer = $state(false)
-  $effect(()=>{if(!compact) drawer=false})
+  const savedExpanded=$derived(preferences.preferences.values.display.navigation==='expanded')
+  const expanded=$derived(preferences.navOverride??savedExpanded)
   const open = $derived(compact ? drawer : expanded)
+  const theme=$derived(previewTheme??preferences.preferences.values.display.theme)
+  const density=$derived(preferences.preferences.values.display.density)
+  const banner=$derived.by(()=>{
+    if(!preferences.error)return ''
+    const active=preferences.hasVerified?'Last verified preferences are active.':'Built-in preference defaults are active.'
+    return `Preferences unavailable: ${preferences.error} ${active} Settings is read-only until a valid read.`
+  })
+  $effect(()=>{if(!compact) drawer=false})
+  const byId=(id:string)=>routes.find(route=>route.id===id)!
   const groups = [
-    {label:'Library', items:routes.slice(0,8)},
-    {label:'Workflow', items:[...routes.slice(8,10),routes[11]]},
-    {label:'Configuration', items:[routes[10]]},
+    {label:'Library', items:['dashboard','scenes','characters','unknown-characters','categories','all-tags','songs','unknown-songs'].map(byId)},
+    {label:'Workflow', items:['guided-tagger','queue','saved-filters'].map(byId)},
+    {label:'Configuration', items:['rules-profiles','settings'].map(byId)},
     ...(preview ? [{label:'Development',items:[preview]}] : [])
   ]
   async function toggleNav() {
@@ -45,8 +124,7 @@
       if (drawer) nav.querySelector('a')?.focus()
       else toggle.focus()
     } else {
-      expanded=!expanded
-      try { localStorage.setItem(key,expanded?'1':'0') } catch { /* session only */ }
+      preferences.setNavOverride(!expanded)
     }
   }
   async function navigate() {
@@ -63,7 +141,7 @@
     hash = window.location.hash;
     if (preview && hash.startsWith("#"+preview.id+"/")) example="Components"
     await tick();
-    if (current !== preview) document.querySelector<HTMLElement>('main h1')?.focus();
+    if (current !== preview && preferences.settled) document.querySelector<HTMLElement>('main h1')?.focus();
   }
 </script>
 
@@ -72,7 +150,7 @@
   if (compact && drawer && e.key==='Escape') void toggleNav()
 }} />
 
-<Theme {mode}>
+<Theme mode={theme} density={density}>
   <header>
     <button class="toggle" bind:this={toggle} aria-label="Toggle navigation" aria-expanded={open}
       aria-controls="sections" onclick={toggleNav} title="Toggle navigation">
@@ -89,7 +167,7 @@
           <option>{name}</option>
         {/each}
       </select>
-      <select aria-label="Colour scheme" bind:value={mode}><option value="dark">Graphite</option><option value="light">Light</option></select>
+      <select aria-label="Colour scheme" value={theme} onchange={event=>previewTheme=event.currentTarget.value as 'dark'|'light'}><option value="dark">Graphite</option><option value="light">Light</option></select>
     {/if}
     <a class="classic" href="../../../">Classic Stash <span aria-hidden="true">↗</span></a>
   </header>
@@ -112,35 +190,44 @@
     {/each}
   </nav>
   <main inert={compact && drawer} class:wide={expanded}>
-    {#if import.meta.env.MODE === "playground" && current === preview}
-      {#await import("./dev/Preview.svelte") then module}
-        <module.default {hash} root={"#" + current.id} bind:example />
-      {/await}
-    {:else if current.id==="songs" || current.id==="unknown-songs"}
-      {#key current.id}<Songs {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
-    {:else if current.id==="rules-profiles"}
-      <RuleLibrary {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
-    {:else if current.id==="saved-filters"}
-      <Saved/>
-    {:else if current.id==="scenes" || current.id==="guided-tagger"}
-      {#key sceneKey(hash)}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
-    {:else if current.id==="characters" || current.id==="unknown-characters"}
-      {#key hash}
-        {@const global=performerRoute(hash)}
-        {#if hash==="#characters"}
-          <GlobalGallery/>
-        {:else if global}
-          <GlobalDetail id={global.id} edit={global.edit} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
-        {:else if hash==="#characters/occurrences" || hash==="#unknown-characters"}
-          <Gallery unknown={hash==="#unknown-characters"}/>
-        {:else}
-          <CharacterDetail {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
-        {/if}
-      {/key}
-    {:else if current.id==="categories" || current.id==="all-tags"}
-      <Taxonomy {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+    {#if !preferences.settled}
+      <div class="pref-state"><Notice kind="loading" message="Loading preferences…"/></div>
     {:else}
-      {#key current.id}<Dashboard {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+      {#if preferences.error}
+        <div class="pref-banner"><Notice kind="partial" message={banner} retry={()=>void preferences.retry()}/></div>
+      {/if}
+      {#if import.meta.env.MODE === "playground" && current === preview}
+        {#await import("./dev/Preview.svelte") then module}
+          <module.default {hash} root={"#" + current.id} bind:example />
+        {/await}
+      {:else if current.id==="songs" || current.id==="unknown-songs"}
+        {#key current.id}<Songs {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+      {:else if current.id==="rules-profiles"}
+        <RuleLibrary {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+      {:else if current.id==="settings"}
+        <Settings guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+      {:else if current.id==="saved-filters"}
+        <Saved/>
+      {:else if current.id==="scenes" || current.id==="guided-tagger"}
+        {#key sceneKey(hash)}<Scenes {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+      {:else if current.id==="characters" || current.id==="unknown-characters"}
+        {#key hash}
+          {@const global=performerRoute(hash)}
+          {#if hash==="#characters"}
+            <GlobalGallery/>
+          {:else if global}
+            <GlobalDetail id={global.id} edit={global.edit} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+          {:else if hash==="#characters/occurrences" || hash==="#unknown-characters"}
+            <Gallery unknown={hash==="#unknown-characters"}/>
+          {:else}
+            <CharacterDetail {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+          {/if}
+        {/key}
+      {:else if current.id==="categories" || current.id==="all-tags"}
+        <Taxonomy {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
+      {:else}
+        {#key current.id}<Dashboard {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+      {/if}
     {/if}
   </main>
 </Theme>
@@ -175,6 +262,8 @@
   svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round }
   main { margin-left:var(--rail); padding-top:var(--bar); min-height:100dvh; overflow-wrap:anywhere }
   main.wide { margin-left:var(--expanded) }
+  .pref-state,.pref-banner { padding:var(--margin) var(--margin) 0 }
+  .pref-state { padding-top:var(--margin) }
   @media(max-width:700px) {
     header>span,header:has(select) strong,header select+select,nav:not(.open) { display:none }
     nav div a { min-height:44px }

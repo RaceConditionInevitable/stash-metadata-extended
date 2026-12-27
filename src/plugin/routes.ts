@@ -10,7 +10,8 @@ export const routes = [
   { id: 'guided-tagger', title: 'Guided Tagger', icon: 'M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9' },
   { id: 'queue', title: 'Tagging queue', icon: 'M3 5h18 M3 12h18 M3 19h12' },
   { id: 'rules-profiles', title: 'Administration', icon: 'M3 7h5m5 0h8 M8 4h5v6H8z M3 17h10m5 0h3 M13 14h5v6h-5z' },
-  { id: 'saved-filters', title: 'Saved Filters', icon: 'M5 3h14v18l-7-5-7 5z' }
+  { id: 'saved-filters', title: 'Saved Filters', icon: 'M5 3h14v18l-7-5-7 5z' },
+  { id: 'settings', title: 'Settings', icon: 'M4 7h10 M18 7h2 M4 12h2 M10 12h10 M4 17h8 M16 17h4 M14 4v6 M6 9v6 M12 14v6' }
 ] as const
 
 export const preview = import.meta.env.MODE === 'playground'
@@ -20,7 +21,7 @@ export const preview = import.meta.env.MODE === 'playground'
 export function resolveRoute(hash:string) {
   if (preview && (hash === '#'+preview.id || hash.startsWith('#'+preview.id+'/'))) return preview
   const section=hash.split(/[/?]/)[0]
-  if(section==="#queue" || section==="#songs" || section==="#rules-profiles" || section==="#guided-tagger" || section==="#characters" || section==="#scenes" || section==="#categories" || section==="#all-tags") return routes.find(r=>"#"+r.id===section)!
+  if(section==="#queue" || section==="#songs" || section==="#rules-profiles" || section==="#guided-tagger" || section==="#characters" || section==="#scenes" || section==="#categories" || section==="#all-tags" || section==="#settings") return routes.find(r=>"#"+r.id===section)!
   return routes.find(route => "#" + route.id === hash) ?? routes[0]
 }
 

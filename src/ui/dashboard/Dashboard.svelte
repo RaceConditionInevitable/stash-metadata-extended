@@ -6,7 +6,9 @@
   import type {RuleConfig} from '../../core/rules/config'
   import {addCompleteness,emptyCompleteness,percent,contextLabel,contextRank,type Completeness} from '../../core/completeness'
   import {queueCurrent,queueEnded} from '../../core/queue'
-  import {dashboardSections} from './config'
+  import {preferredProfile} from '../../core/preferences'
+  import {usePreferences} from '../preferences'
+  import {dashboardSectionsFor} from './config'
   import {draftSummaries} from '../../adapters/stash/draft'
   import {sceneReader,title as sceneTitle} from '../../adapters/stash/scenes'
   import type {SceneDetail} from '../../adapters/stash/probe'
@@ -15,6 +17,7 @@
   import {poster} from '../scenes/poster'
 
   let {hash}:{hash:string}=$props()
+  const prefs=usePreferences()
   const controller=new AbortController()
   let baseAbort:AbortController|undefined
   let scanController:AbortController|undefined
@@ -44,9 +47,10 @@
       counts.set(key,addCompleteness(counts.get(key)??emptyCompleteness(),value))
     return [...counts.entries()].sort((a,b)=>contextRank(a[0])-contextRank(b[0])||a[0].localeCompare(b[0]))
   })
-  const columns=$derived.by(()=>dashboardSections.length>3
-    ? [dashboardSections.slice(0,3),dashboardSections.slice(3)]
-    : [dashboardSections])
+  const sections=$derived(dashboardSectionsFor(prefs.preferences.values.dashboard))
+  const columns=$derived.by(()=>sections.length>3
+    ? [sections.slice(0,3),sections.slice(3)]
+    : sections.length?[sections]:[])
   const queueProfileValid=$derived(!!queue&&profiles.some(entry=>entry.id===queue?.profile))
   const currentId=$derived(queue&&queue.ids.length&&!queueEnded(queue)?queueCurrent(queue):undefined)
   const currentRow=$derived(currentId?byId.get(currentId):undefined)
@@ -158,7 +162,7 @@
     if(rulesResult.status==='fulfilled'){
       config=rulesResult.value;profiles=config.profiles
       const valid=(id:string|undefined)=>!!id&&profiles.some(entry=>entry.id===id)
-      profile=valid(requested)?requested! : valid('quick')?'quick' : profiles[0]?.id??'quick'
+      profile=valid(requested)?requested! : preferredProfile(prefs.preferences.values.tagging.profile,profiles)
     } else configError=message(rulesResult.reason,'Could not read profiles')
     baseLoading=false;baseReady=true
     await Promise.all([loadCurrentDetail(),loadDraftSummaries()])
@@ -178,15 +182,22 @@
   function refresh(){
     void loadBase()
   }
+  function neutralTarget(id:string){
+    const mode=prefs.preferences.values.tagging.mode
+    return {mode,target:mode==='guided'?'#guided-tagger/'+id:'#scenes/'+id+'/edit'}
+  }
   function openScene(id:string){
-    navigate('#guided-tagger/'+id)
+    const {mode,target}=neutralTarget(id)
+    history.pushState({smxDetail:id,smxSteps:1,smxGuided:mode==='guided',smxQueueMode:mode,profile},'',target)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function resumeQueue(){
     if(!queue)return
     const id=queueCurrent(queue)
     if(!id)return
+    const {mode,target}=neutralTarget(id)
     const origin={scene:id,profile:queue.profile,cursor:queue.cursor,revision:queue.revision}
-    history.pushState({smxDetail:id,smxSteps:1,smxGuided:true,profile:queue.profile,smxQueue:origin},'','#guided-tagger/'+id)
+    history.pushState({smxDetail:id,smxSteps:1,smxGuided:mode==='guided',smxQueueMode:mode,profile:queue.profile,smxQueue:origin},'',target)
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   function openDraft(entry:{scene:string,profile:string}){
@@ -227,7 +238,13 @@
   {#if baseLoading&&!baseReady}<Notice kind="loading" message="Reading the saved queue and profiles…"/>{/if}
   {#if queueError}<Notice kind="error" message={'Saved queue unavailable: '+queueError} retry={refresh}/>{/if}
   {#if configError}<Notice kind="error" message={'Profiles unavailable: '+configError} retry={refresh}/>{/if}
-  <div class="columns" class:single={columns.length===1}>
+  {#if !sections.length}
+    <div class="empty-dashboard">
+      <Notice kind="empty" message="All dashboard sections are hidden in saved preferences."/>
+      <a href="#settings">Open Settings to show dashboard sections</a>
+    </div>
+  {/if}
+  <div class="columns" class:single={columns.length<=1} hidden={!sections.length}>
     {#each columns as column,columnIndex}
       <div class="column" data-column={columnIndex}>
         {#each column as section (section.kind)}
@@ -372,6 +389,8 @@
 
 <style>
   .workspace {padding:var(--margin);display:grid;gap:16px;min-width:0}
+  .empty-dashboard {display:grid;gap:10px;justify-items:start;padding:16px 0;border-top:1px solid var(--line)}
+  .empty-dashboard a {color:var(--accent)}
   header,.controls {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header {justify-content:space-between}
   a {color:var(--accent)}
