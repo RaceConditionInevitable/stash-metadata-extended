@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Kind } from './media'
   import type { Snippet } from 'svelte'
-  let {variant,title,meta,href,image,art,open,select,selected=false,list=false,duration,description,badge,actionLabel}:{
+  let {variant,title,meta,href,image,art,open,select,selected=false,current=false,list=false,duration,description,badge,actionLabel}:{
     variant:'media'|'entity'|Kind,
     title:string,meta:string,href?:string,image?:string,art?:Snippet,open?:(event:MouseEvent)=>void,
-    select?:()=>void,selected?:boolean,list?:boolean,duration?:string,description?:string,badge?:string,actionLabel?:string
+    select?:()=>void,selected?:boolean,current?:boolean,list?:boolean,duration?:string,description?:string,badge?:string,actionLabel?:string
   } = $props()
   const metaId=$props.id()
   const badgeId=metaId+'-badge'
@@ -41,9 +41,9 @@
     </span>
   {/snippet}
   {#if href}
-    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} onclick={open}>{@render content()}</a>
+    <a class="item" href={href.startsWith('#') ? href : undefined} aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} aria-current={current?'true':undefined} onclick={open}>{@render content()}</a>
   {:else if open || select}
-    <button class="item" aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
+    <button class="item" aria-label={actionLabel??title} title={actionLabel} aria-describedby={describedBy} aria-current={current?'true':undefined} aria-pressed={open?undefined:selected} onclick={open ?? select}>{@render content()}</button>
   {:else}
     <div class="item">{@render content()}</div>
   {/if}

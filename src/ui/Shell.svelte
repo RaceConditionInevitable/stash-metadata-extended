@@ -117,7 +117,7 @@
         <module.default {hash} root={"#" + current.id} bind:example />
       {/await}
     {:else if current.id==="songs" || current.id==="unknown-songs"}
-      {#key hash}<Songs {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
+      {#key current.id}<Songs {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>{/key}
     {:else if current.id==="rules-profiles"}
       <RuleLibrary {hash} guard={value=>{editingScene=value;sceneEntry=history.state}}/>
     {:else if current.id==="saved-filters"}

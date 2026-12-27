@@ -49,6 +49,43 @@ export function performerLink(id:string,edit=false) {
   return '#characters/performers/'+encodeURIComponent(id)+(edit?'/edit':'')
 }
 
+export type SongsRoute =
+  | { kind:'collection' }
+  | { kind:'unknown' }
+  | { kind:'song'; songId:string }
+  | { kind:'recording'; songId:string; recordingId:string }
+  | { kind:'invalid' }
+
+function songSegment(value:string) {
+  if(!value) return null
+  try {
+    const decoded=decodeURIComponent(value)
+    if(!decoded || /\s/.test(decoded)) return null
+    return decoded
+  } catch { return null }
+}
+
+export function songsRoute(hash:string):SongsRoute {
+  if(hash==='#songs') return {kind:'collection'}
+  if(hash==='#unknown-songs') return {kind:'unknown'}
+  if(!hash.startsWith('#songs/')) return {kind:'invalid'}
+  const parts=hash.slice('#songs/'.length).split('/')
+  if(parts.length===1) {
+    const songId=songSegment(parts[0])
+    return songId?{kind:'song',songId}:{kind:'invalid'}
+  }
+  if(parts.length===3 && parts[1]==='recordings') {
+    const songId=songSegment(parts[0]), recordingId=songSegment(parts[2])
+    return songId&&recordingId?{kind:'recording',songId,recordingId}:{kind:'invalid'}
+  }
+  return {kind:'invalid'}
+}
+
+export function songLink(songId:string, recordingId?:string) {
+  return '#songs/'+encodeURIComponent(songId)+
+    (recordingId===undefined?'':'/recordings/'+encodeURIComponent(recordingId))
+}
+
 export function performerRoute(hash:string) {
   const match=/^#characters\/performers\/([1-9]\d*)(\/edit)?$/.exec(hash)
   return match?{id:match[1],edit:!!match[2]}:undefined

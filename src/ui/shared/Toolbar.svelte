@@ -1,8 +1,10 @@
 <script lang="ts">
   let {search=$bindable(''),sort=$bindable('Default'),list=$bindable(false),size=$bindable(310),
-    paged=$bindable(false),label,count,pagesOnly=false,sorts=["Default","A–Z","Z–A"],filters,inspect,options}:{
+    paged=$bindable(false),label,count,pagesOnly=false,sorts=["Default","A–Z","Z–A"],filters,inspect,options,
+    minSize=100,maxSize=460,step=10}:{
     search?:string,sort?:string,list?:boolean,size?:number,paged?:boolean,label:string,
-    options?:import("svelte").Snippet,pagesOnly?:boolean,sorts?:readonly string[],count:number,filters:()=>void,inspect:()=>void
+    options?:import("svelte").Snippet,pagesOnly?:boolean,sorts?:readonly string[],count:number,filters:()=>void,inspect:()=>void,
+    minSize?:number,maxSize?:number,step?:number
   }=$props()
 </script>
 <div role="group" aria-label="Display and search">
@@ -14,7 +16,7 @@
   </select>{/if}
   <button class:push={pagesOnly} aria-pressed={!list} onclick={()=>list=false}>Grid</button>
   <button aria-pressed={list} onclick={()=>list=true}>List</button>
-  <label>Size <input aria-label="Image size" type="range" min="100" max="460" step="10" bind:value={size} disabled={list}/>{size}px</label>
+  <label>Size <input aria-label="Image size" type="range" min={minSize} max={maxSize} step={step} bind:value={size} disabled={list}/>{size}px</label>
   {@render options?.()}
   <button onclick={inspect}>Inspector</button>
 </div>
