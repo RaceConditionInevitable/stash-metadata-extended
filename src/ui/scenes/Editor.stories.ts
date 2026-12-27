@@ -12,7 +12,7 @@ const meta = {
   title: 'Scenes/Editor',
   component: Editor,
   tags: ['autodocs'],
-  parameters: { layout: 'fullscreen' },
+  parameters: { layout: 'fullscreen', smxMock: { scenario: 'default' } },
   argTypes: {
     row: { control: false },
     update: { control: false },

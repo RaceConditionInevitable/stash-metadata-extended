@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
+import { expect, userEvent, within } from 'storybook/test'
 
 import SceneTags from './SceneTags.svelte'
 import { sampleSceneDoc } from '../../../.storybook/storyFixtures'
@@ -24,6 +25,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+export const SelectionInteraction: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole('combobox', { name: 'Scene tags' })
+    await userEvent.click(input)
+    await userEvent.type(input, 'Legacy')
+    const option = await canvas.findByRole('option', { name: /SMX Legacy/ })
+    await userEvent.click(option)
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+  },
+}
 
 export const NoTags: Story = {
   args: { tags: [] },

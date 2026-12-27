@@ -68,6 +68,15 @@ SMX uses Stash's GraphQL API for native metadata and extends scene, tag and perf
 
 Keep the Stash database, blobs and SMX registry together when backing up. On Windows, Stash can temporarily lock a recently saved image. If replacement fails, check the tag and review the pending operation after restarting the development instance. See the [development guide](docs/dev-environment.md) for backup, recovery and local development commands.
 
+## Storybook
+
+Component stories live beside the UI under `src/ui/**/*.stories.ts`. Data-dependent views use a shared request-boundary mock with routes, characters, scenes, tags, songs, profiles and rules built from the existing fixtures, so no Stash server is required. See [Storybook fixtures and request mocking](docs/storybook.md) for scenarios, story parameters and extension guidance.
+
+```sh
+npm run storybook          # interactive Storybook on port 6006
+npm run build-storybook    # verify the static Storybook build
+```
+
 ## Development and testing
 
 The development CLI, Python probes and Python unit tests live in [scripts/](scripts/). Run their commands from the repository root as shown below. The UI uses Svelte 5, strict TypeScript and Vite. The [domain logic](src/core/) runs independently of the UI. [Stash adapters](src/adapters/stash/) handle API access.

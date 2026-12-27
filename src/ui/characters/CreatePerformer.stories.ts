@@ -7,7 +7,7 @@ const meta = {
   title: 'Characters/CreatePerformer',
   component: CreatePerformer,
   tags: ['autodocs'],
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', smxMock: { scenario: 'default' } },
   args: {
     scene: '1',
     file: '1',

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
+import { expect, within } from 'storybook/test'
 
 import TagEditor from './TagEditor.svelte'
 import {
@@ -14,7 +15,7 @@ const meta = {
   title: 'Taxonomy/TagEditor',
   component: TagEditor,
   tags: ['autodocs'],
-  parameters: { layout: 'fullscreen' },
+  parameters: { layout: 'fullscreen', smxMock: { scenario: 'default' } },
   argTypes: {
     tag: { control: false },
     categories: { control: false },
@@ -43,5 +44,10 @@ export const ExistingTag: Story = {
     trail: (id: string) => id === 'accessories' ? [sampleCategories[0], sampleCategories[2]] : [],
     parents: [],
     editLink: '#all-tags/edit/1',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(await canvas.findByText('Aliases · Spectacles')).toBeTruthy()
+    expect(await canvas.findByRole('link', { name: 'Edit tag' })).toBeTruthy()
   },
 }

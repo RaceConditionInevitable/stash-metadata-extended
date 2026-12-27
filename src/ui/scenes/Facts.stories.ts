@@ -7,7 +7,7 @@ const meta = {
   title: 'Scenes/Facts',
   component: Facts,
   tags: ['autodocs'],
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', smxMock: { scenario: 'default' } },
   argTypes: { row: { control: false } },
   args: { row: sampleSceneDetail() },
 } satisfies Meta<typeof Facts>
