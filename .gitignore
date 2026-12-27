@@ -18,3 +18,6 @@ dev.local.toml
 *.log
 .DS_Store
 *.egg-info/
+
+*storybook.log
+storybook-static

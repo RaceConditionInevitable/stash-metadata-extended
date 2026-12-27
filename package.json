@@ -8,7 +8,9 @@
     "build": "vite build && vite build --mode entry",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "smoke": "playwright test"
+    "smoke": "playwright test",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "devDependencies": {
     "@graphql-codegen/core": "4.0.2",
@@ -25,7 +27,16 @@
     "svelte-check": "4.8.1",
     "typescript": "5.9.3",
     "vite": "7.3.8",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "storybook": "^11.1.0",
+    "@storybook/svelte-vite": "^11.1.0",
+    "@chromatic-com/storybook": "latest",
+    "@storybook/addon-vitest": "^11.1.0",
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/addon-docs": "^11.1.0",
+    "@vitest/browser-playwright": "4.1.12",
+    "@vitest/coverage-v8": "4.1.12",
+    "playwright": "latest"
   },
   "dependencies": {
     "zod": "4.6.7"
