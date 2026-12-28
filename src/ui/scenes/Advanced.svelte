@@ -89,17 +89,26 @@
 {#if kind==='gender'}
   <GenderField {value} change={gender=>value=gender}/>
 {:else if kind==='performer'}
-  <SearchChoice label="Linked Performer" selected={performerName||value} load={loadPerformers} choose={item=>{value=item.id;performerName=item.name}}/>
+  <SearchChoice label="Linked Performer" selected={performerName||value} selectedId={value||null} load={loadPerformers}
+    choose={item=>{value=item.id;performerName=item.name}} onClear={()=>{value='';performerName=''}}/>
 {:else if kind==='song'}
-  <SearchChoice label="Song" options={songs.map(s=>({id:s.id,name:songLabel(s)}))} selected={songs.find(s=>s.id===value)?songLabel(songs.find(s=>s.id===value)!):value} choose={item=>{value=item.id;recording=''}}/>
+  <SearchChoice label="Song" options={songs.map(s=>({id:s.id,name:songLabel(s)}))}
+    selectedId={value||null} selected={songs.find(s=>s.id===value)?songLabel(songs.find(s=>s.id===value)!):value}
+    choose={item=>{value=item.id;recording=''}} onClear={()=>{value='';recording=''}}/>
   {#if value}
-    <SearchChoice label="Recording (optional)" options={[{id:'',name:'Any recording'},...recordings.map(r=>({id:r.id,name:r.version}))]} selected={recordings.find(r=>r.id===recording)?.version??'Any recording'} choose={item=>recording=item.id}/>
+    <SearchChoice label="Recording (optional)" options={[{id:'',name:'Any recording'},...recordings.map(r=>({id:r.id,name:r.version}))]}
+      selectedId={recording} selected={recordings.find(r=>r.id===recording)?.version??'Any recording'}
+      choose={item=>recording=item.id} onClear={()=>recording=''}/>
   {/if}
 {:else if kind==='usage-time'}
   <label>Start (s)<input type="number" min="0" step="any" bind:value={start}/></label>
   <label>End (s)<input type="number" min="0" step="any" bind:value={end}/></label>
 {:else if kind!=='unknown'&&kind!=='unknown-song'&&kind!=='no-soundtrack'}
-  <SearchChoice label={kind==='category'?'Category':'Contextual tag'} options={kind==='category'?(library?.categories??[]).map(c=>({id:c.id,name:c.label})):eligibleTags} selected={kind==='category'?library?.categories.find(c=>c.id===value)?.label??value:eligibleTags.find(t=>t.id===value)?.name??value} choose={item=>{value=item.id;role=''}}/>
+  <SearchChoice label={kind==='category'?'Category':'Contextual tag'}
+    options={kind==='category'?(library?.categories??[]).map(c=>({id:c.id,name:c.label})):eligibleTags}
+    selectedId={value||null}
+    selected={kind==='category'?library?.categories.find(c=>c.id===value)?.label??value:eligibleTags.find(t=>t.id===value)?.name??value}
+    choose={item=>{value=item.id;role=''}} onClear={()=>{value='';role=''}}/>
   {#if library}
     <details open><summary>Browse taxonomy</summary>
       {#key kind}

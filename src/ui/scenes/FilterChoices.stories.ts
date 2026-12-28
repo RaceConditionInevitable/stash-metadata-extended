@@ -21,7 +21,9 @@ export const Performers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('combobox', { name: 'Performers' }))
-    expect(await canvas.findByRole('option', { name: 'Akira' })).toBeTruthy()
+    const option = await canvas.findByRole('option', { name: /Akira/ })
+    expect(option.textContent).toContain('Performer #2')
+    expect(option.querySelector('img')).toBeTruthy()
   },
 }
 
@@ -31,7 +33,7 @@ export const SearchInteraction: Story = {
     const input = canvas.getByRole('combobox', { name: 'Performers' })
     await userEvent.click(input)
     await userEvent.type(input, 'Akira')
-    const option = await canvas.findByRole('option', { name: 'Akira' })
+    const option = await canvas.findByRole('option', { name: /Akira/ })
     await userEvent.click(option)
     expect(await canvas.findByRole('button', { name: 'Remove Akira' })).toBeTruthy()
   },

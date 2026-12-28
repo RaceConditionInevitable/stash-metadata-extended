@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import Browser from './Browser.svelte'
 import type { MockScenario } from '../../../.storybook/mockData'
@@ -32,6 +32,30 @@ export const SearchInteraction: Story = {
     await userEvent.type(search, 'Golden hour')
     expect(await canvas.findByText('1 result')).toBeTruthy()
     expect(await canvas.findByText('Golden hour')).toBeTruthy()
+  },
+}
+
+export const PerformerFilterInteraction: Story = {
+  args: { guided: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Night Signal')
+    const before = await canvasElement.querySelectorAll('main [id^="scene-"]').length
+    await userEvent.click(canvas.getByRole('button', { name: /^Filters \(/ }))
+    await canvas.findByRole('complementary', { name: 'Filters' })
+    const input = await canvas.findByRole('combobox', { name: 'Performers' })
+    await userEvent.click(input)
+    await userEvent.keyboard('Akira')
+    const option = await canvas.findByRole('option', { name: /Akira/ })
+    expect(option.textContent).toContain('Performer #2')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(await canvas.findByRole('button', { name: 'Remove Akira' })).toBeTruthy()
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe(''))
+    expect(await canvas.findByText('Unapplied changes')).toBeTruthy()
+    expect(canvasElement.querySelectorAll('main [id^="scene-"]').length).toBe(before)
+    await userEvent.click(canvas.getByRole('button', { name: 'Apply filters' }))
+    expect(await canvas.findByText('2 results')).toBeTruthy()
+    expect(await canvas.findByRole('button', { name: /Performer · Akira/ })).toBeTruthy()
   },
 }
 
@@ -72,4 +96,30 @@ export const ErrorState: Story = {
 
 export const MissingEvidence: Story = {
   parameters: parameters('missing'),
+}
+
+export const ContextualClearKeepsTerms: Story = {
+  args: { guided: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Night Signal')
+    await userEvent.click(canvas.getByRole('button', { name: /^Filters \(/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: /^Contextual search/ }))
+    const region = await canvas.findByRole('region', { name: 'Contextual query' })
+    const tag = within(region).getByRole('combobox', { name: 'Contextual tag' })
+    await userEvent.click(tag)
+    await userEvent.keyboard('Glasses')
+    await userEvent.click(await within(region).findByRole('option', { name: 'Glasses' }))
+    await userEvent.click(within(region).getByRole('button', { name: 'Add condition' }))
+    await within(region).findByText('Glasses')
+    const nextTag = within(region).getByRole('combobox', { name: 'Contextual tag' })
+    await userEvent.click(nextTag)
+    await userEvent.keyboard('White Hair')
+    await within(region).findByRole('option', { name: 'White Hair' })
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await userEvent.click(within(region).getByRole('button', { name: 'Clear Contextual tag' }))
+    await waitFor(() => expect((nextTag as HTMLInputElement).value).toBe(''))
+    expect(await within(region).findByText('Glasses')).toBeTruthy()
+    expect(canvas.queryByText('2 results')).toBeNull()
+  },
 }

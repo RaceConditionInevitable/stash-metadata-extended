@@ -52,7 +52,7 @@
           <button class="remove" aria-label={'Remove '+item.name} title={'Remove '+item.name} onclick={()=>remove(item.id)}>×</button></div>
       {/each}
     </div>
-    <SearchChoice label="Performers" {load} choose={item=>add(item)}/>
+    <SearchChoice label="Performers" {load} choose={item=>add(item)} rich optionMeta={item=>`Performer #${item.id}`}/>
   {/if}
 </section>
 <style>
