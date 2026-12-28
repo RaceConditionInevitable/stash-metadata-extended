@@ -45,8 +45,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Song',
       options,
-      selected: '',
-      selectedId: null,
+      selection: null,
       choose,
     })
     const input = ui.getByRole('combobox', { name: 'Song' }) as HTMLInputElement
@@ -84,7 +83,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Tag',
       options: [{ id: 'off', name: 'Disabled choice', disabled: true }, { id: 'ok', name: 'Enabled choice' }],
-      selectedId: null,
+      selection: null,
       choose,
     })
     const input = ui.getByRole('combobox', { name: 'Tag' }) as HTMLInputElement
@@ -106,7 +105,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Recording',
       options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }],
-      selectedId: null,
+      selection: null,
       choose,
     })
     const input = ui.getByRole('combobox', { name: 'Recording' })
@@ -117,7 +116,7 @@ describe('SearchChoice', () => {
     await tick()
     expect(choose).toHaveBeenLastCalledWith({ id: '', name: 'Any recording' })
 
-    await ui.rerender({ label: 'Recording', options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }], selectedId: '', selected: 'Any recording', choose })
+    await ui.rerender({ label: 'Recording', options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }], selection: { id: '', name: 'Any recording' }, choose })
     await tick()
     expect(input).toHaveProperty('value', 'Any recording')
     await openByFocus(input)
@@ -128,7 +127,7 @@ describe('SearchChoice', () => {
     expect(input).toHaveProperty('value', 'Any recording')
     expect(choose).toHaveBeenCalledTimes(1)
 
-    const rich = render(SearchChoice, { label: 'Performer', options: [richOption], selectedId: null, choose })
+    const rich = render(SearchChoice, { label: 'Performer', options: [richOption], selection: null, choose })
     const richInput = rich.getByRole('combobox', { name: 'Performer' })
     await openByFocus(richInput)
     await fireEvent.keyDown(richInput, { key: 'Enter' })
@@ -141,8 +140,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Recording',
       options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }],
-      selectedId: 'rec-1',
-      selected: 'Radio Edit',
+      selection: { id: 'rec-1', name: 'Radio Edit' },
       choose: vi.fn(),
       onClear: clear,
     })
@@ -157,7 +155,7 @@ describe('SearchChoice', () => {
     await tick()
     expect(clear).toHaveBeenCalledTimes(1)
 
-    await ui.rerender({ label: 'Recording', options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }], selectedId: '', selected: 'Any recording', choose: vi.fn(), onClear: clear })
+    await ui.rerender({ label: 'Recording', options: [{ id: '', name: 'Any recording' }, { id: 'rec-1', name: 'Radio Edit' }], selection: { id: '', name: 'Any recording' }, choose: vi.fn(), onClear: clear })
     await tick()
     expect(ui.queryByRole('button', { name: 'Clear Recording' })).toBeNull()
   })
@@ -175,10 +173,9 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Performer',
       options: [],
-      selectedId: null,
+      selection: null,
       choose,
       load,
-      rich: true,
     })
     const input = ui.getByRole('combobox', { name: 'Performer' }) as HTMLInputElement
     await openByFocus(input)
@@ -192,13 +189,13 @@ describe('SearchChoice', () => {
     await vi.waitFor(() => expect(ui.getByText('Page one')).toBeTruthy(), { timeout: 1000 })
     const nextButton = ui.getByText('Next', { selector: 'button' }) as HTMLButtonElement
     const previousButton = ui.getByText('Previous', { selector: 'button' }) as HTMLButtonElement
-    expect(nextButton.disabled).toBe(false)
-    expect(previousButton.disabled).toBe(true)
+    expect(nextButton.getAttribute('aria-disabled')).toBe('false')
+    expect(previousButton.getAttribute('aria-disabled')).toBe('true')
 
     await fireEvent.click(nextButton)
     await vi.waitFor(() => expect(load).toHaveBeenCalledWith('', 2, expect.any(AbortSignal)), { timeout: 1000 })
     await vi.waitFor(() => expect(ui.getByText('Second page')).toBeTruthy(), { timeout: 1000 })
-    expect((ui.getByText('Next', { selector: 'button' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(ui.getByText('Next', { selector: 'button' }).getAttribute('aria-disabled')).toBe('true')
     expect(document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent).toContain('Second page')
 
     input.value = 'Mismatch'
@@ -216,7 +213,7 @@ describe('SearchChoice', () => {
       if (query === 'slow') return new Promise<{ rows: { id: string; name: string }[]; count: number }>(resolve => { resolveLate = resolve })
       return Promise.resolve({ rows: [{ id: 'fresh', name: 'Fresh result' }], count: 1 })
     })
-    const ui = render(SearchChoice, { label: 'Tag', options: [], selectedId: null, choose: vi.fn(), load })
+    const ui = render(SearchChoice, { label: 'Tag', options: [], selection: null, choose: vi.fn(), load })
     const input = ui.getByRole('combobox', { name: 'Tag' }) as HTMLInputElement
     await openByFocus(input)
     input.value = 'slow'
@@ -250,8 +247,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Song',
       options,
-      selectedId: 'one',
-      selected: 'Night Signal',
+      selection: { id: 'one', name: 'Night Signal' },
       choose,
     })
     const input = ui.getByRole('combobox', { name: 'Song' }) as HTMLInputElement
@@ -296,8 +292,7 @@ describe('SearchChoice', () => {
     const ui = render(SearchChoice, {
       label: 'Song',
       options,
-      selectedId: 'one',
-      selected: 'Night Signal',
+      selection: { id: 'one', name: 'Night Signal' },
       choose,
     })
     const input = ui.getByRole('combobox', { name: 'Song' }) as HTMLInputElement
@@ -317,7 +312,7 @@ describe('SearchChoice', () => {
 
   test('Enter before an enabled option exists never chooses', async () => {
     const choose = vi.fn()
-    const ui = render(SearchChoice, { label: 'Tag', options: [], selectedId: null, choose })
+    const ui = render(SearchChoice, { label: 'Tag', options: [], selection: null, choose })
     const input = ui.getByRole('combobox', { name: 'Tag' })
     await openByFocus(input)
     await fireEvent.keyDown(input, { key: 'Enter' })

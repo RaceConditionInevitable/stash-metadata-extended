@@ -37,19 +37,17 @@ const meta = {
   argTypes: {
     label: { control: 'text' },
     options: { control: 'object' },
-    selected: { control: 'text' },
-    selectedId: { control: 'text' },
+    selection: { control: 'object' },
     choose: { control: false },
     load: { control: false },
     disabled: { control: 'boolean' },
-    rich: { control: 'boolean' },
     onClear: { control: false },
-    optionMeta: { control: false },
+    option: { control: false },
   },
   args: {
     label: 'Song',
     options,
-    selected: 'Night Signal',
+    selection: options[0],
     choose: noop,
   },
 } satisfies Meta<typeof SearchChoice>
@@ -224,7 +222,7 @@ export const ExplicitSentinel: Story = {
 }
 
 export const EmptyOptions: Story = {
-  args: { label: 'Tags', options: [], selected: '', choose: noop },
+  args: { label: 'Tags', options: [], selection: null, choose: noop },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openMenu({ canvasElement })
@@ -233,7 +231,7 @@ export const EmptyOptions: Story = {
 }
 
 export const Disabled: Story = {
-  args: { label: 'Song', options, selected: 'Night Signal', disabled: true },
+  args: { label: 'Song', options, selection: options[0], disabled: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const input = canvas.getByRole('combobox', { name: 'Song' })
@@ -245,7 +243,7 @@ export const RemoteLoading: Story = {
   args: {
     label: 'Tag',
     options: [],
-    selected: '',
+    selection: null,
     choose: noop,
     load: async (query: string, page: number) => remoteRows(query, page),
   },
@@ -277,7 +275,7 @@ export const AsyncPagingKeyboard: Story = {
     await userEvent.keyboard('{Tab}')
     const previous = canvas.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement
     const next = canvas.getByRole('button', { name: 'Next page' }) as HTMLButtonElement
-    expect(previous.disabled).toBe(true)
+    expect(previous.getAttribute('aria-disabled')).toBe('true')
     await waitFor(() => expect(document.activeElement).toBe(next))
     await userEvent.keyboard('{Enter}')
     await canvas.findByRole('option', { name: /Remote result 2\.1/ })
@@ -314,6 +312,21 @@ export const AsyncPagingPointer: Story = {
       expect(document.getElementById(active!)?.textContent).toContain('Remote result 2.1')
     })
   },
+}
+
+export const RemoteFocusDeparture: Story = {
+  render: () => ({
+    Component: SearchChoiceHarness,
+    props: {
+      label: 'Tag',
+      choose: noop,
+      showExit: true,
+      load: async (query: string, page: number) => {
+        await new Promise(resolve => setTimeout(resolve, 500))
+        return remoteRows(query, page)
+      },
+    },
+  }),
 }
 
 export const AsyncRetryPointer: Story = {
@@ -380,7 +393,7 @@ export const AsyncEmpty: Story = {
   args: {
     label: 'Tag',
     options: [],
-    selected: '',
+    selection: null,
     choose: noop,
     load: async () => ({ rows: [], count: 0 }),
   },
@@ -427,9 +440,9 @@ export const RichPortraitFallback: Story = {
       choose: noop,
       rich: true,
       options: [
-        { id: 'performer-1', name: 'Ada', meta: 'Performer #1', image_path: null },
-        { id: 'performer-2', name: 'Bo', meta: 'Performer #2', image_path: '/missing/performer.png' },
-        { id: 'performer-3', name: 'Cy', meta: 'Performer #3' },
+        { id: '1', name: 'Ada', image_path: null },
+        { id: '2', name: 'Bo', image_path: '/performer/2/image' },
+        { id: '3', name: 'Cy' },
       ],
     },
   }),
@@ -440,7 +453,7 @@ export const RichPortraitFallback: Story = {
     const option = await canvas.findByRole('option', { name: /Ada Performer #1/ })
     expect(option.querySelector('img[title*="Generated cover"]')).toBeTruthy()
     await userEvent.click(option)
-    await waitFor(() => expect(canvas.getByTestId('selected-id').textContent).toBe('"performer-1"'))
+    await waitFor(() => expect(canvas.getByTestId('selected-id').textContent).toBe('"1"'))
     expect(canvas.getByTestId('last-chosen').textContent).toContain('"image_path":null')
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   },
@@ -489,7 +502,8 @@ export const NestedConfirmDialog: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(inside.queryByRole('listbox')).toBeNull())
     expect((dialog as HTMLDialogElement).open).toBe(true)
-    await userEvent.keyboard('{Escape}')
+    // The trusted second Escape is covered by the Playwright native-dialog test.
+    await userEvent.click(inside.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect((dialog as HTMLDialogElement).open).toBe(false))
     expect(document.activeElement).toBe(canvas.getByRole('button', { name: 'Open dialog' }))
   },

@@ -1,124 +1,66 @@
-<script lang="ts">
-  import { tick } from 'svelte'
-  import { Combobox } from 'bits-ui'
-  import { portrait } from '../../adapters/stash/sceneEdit'
-  import Cover from './Cover.svelte'
-
-  export type SearchChoiceOption = {
+<script lang="ts" module>
+  type SearchChoiceOption = {
     id: string
     name: string
-    image_path?: string | null
-    gender?: string | null
     disabled?: boolean
     meta?: string
   }
+</script>
 
+<script lang="ts" generics="Choice extends SearchChoiceOption">
+  import type { Snippet } from 'svelte'
+  import { Combobox } from 'bits-ui'
+
+  type Page = { rows: readonly Choice[]; count: number }
+  type Remote = { status: 'loading' | 'error'; count: number } | ({ status: 'ready' } & Page)
   type Props = {
     label: string
-    options?: readonly SearchChoiceOption[]
-    selected?: string
-    selectedId?: string | null
-    choose: (choice: SearchChoiceOption) => void
-    load?: (query: string, page: number, signal: AbortSignal) => Promise<{ rows: readonly SearchChoiceOption[]; count: number }>
+    options?: readonly Choice[]
+    choose: (choice: Choice) => void
+    load?: (query: string, page: number, signal: AbortSignal) => Promise<Page>
     disabled?: boolean
-    rich?: boolean
-    optionMeta?: (choice: SearchChoiceOption) => string | undefined
+    // Omit for add-only; null is an empty field. An option with id '' is a value.
+    selection?: { id: string; name: string } | null
     onClear?: () => void
+    option?: Snippet<[Choice]>
   }
 
-  let {
-    label,
-    options = [],
-    selected = '',
-    selectedId = undefined,
-    choose,
-    load,
-    disabled = false,
-    rich = false,
-    optionMeta,
-    onClear,
-  }: Props = $props()
-
+  let { label, options = [], choose, load, disabled = false, selection, onClear, option }: Props = $props()
   const inputId = $props.id()
-  const valuePrefix = 'smx-choice:'
+  const encode = (id: string) => `smx-choice:${id}`
   const pageSize = 12
-  const encode = (id: string) => valuePrefix + id
-  const decode = (value: string) => value.startsWith(valuePrefix) ? value.slice(valuePrefix.length) : null
 
   let open = $state(false)
-  let bitsValue = $state('')
   let query = $state('')
-  let page = $state(1)
-  let retry = $state(0)
-  let remote = $state.raw<{ rows: readonly SearchChoiceOption[]; count: number }>()
-  let loading = $state(false)
-  let failed = $state(false)
-  let remoteCount = $state(0)
+  let request = $state({ page: 1, count: 0 })
+  let remote = $state.raw<Remote>({ status: 'loading', count: 0 })
   let input = $state<HTMLInputElement | null>(null)
-  let wrapper = $state<HTMLDivElement | null>(null)
-  let previousButton = $state<HTMLButtonElement | null>(null)
-  let nextButton = $state<HTMLButtonElement | null>(null)
+  let boundary = $state<HTMLDivElement>()
+  let previous = $state<HTMLButtonElement>()
+  let next = $state<HTMLButtonElement>()
   let suppressFocusOpen = false
-  let pendingPageFocus: 'previous' | 'next' | null = null
-  let requestSerial = 0
 
-  const selectedOption = $derived(selectedId !== undefined && selectedId !== null
-    ? [...options, ...(remote?.rows ?? [])].find(option => option.id === selectedId)
-    : undefined)
-  const committedLabel = $derived(selectedId === undefined
-    ? selected
-    : selectedId === null
-      ? ''
-      : selectedOption?.name ?? selected)
-  const displayValue = $derived(open ? query : committedLabel)
-  const controlledValue = () => selectedId === undefined || selectedId === null ? '' : encode(selectedId)
   const rows = $derived(load
-    ? remote?.rows ?? []
-    : options.filter(option => option.name.toLowerCase().includes(query.trim().toLowerCase())))
-  const encodedItems = $derived([...options, ...(remote?.rows ?? [])]
-    .filter((option, index, all) => all.findIndex(item => item.id === option.id) === index)
-    .map(option => ({ value: encode(option.id), label: option.name, disabled: option.disabled ?? false })))
-  const clearVisible = $derived(!!onClear && selectedId !== undefined && selectedId !== null && selectedId !== '')
-  const pagingVisible = $derived(remoteCount > 0 && (page > 1 || page * pageSize < remoteCount))
-  const footerFocusable = $derived(!!load && (failed || pagingVisible))
+    ? remote.status === 'ready' ? remote.rows : []
+    : options.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())))
+  const pages = $derived(Math.max(request.page, Math.ceil(remote.count / pageSize)))
+  const showPager = $derived(pages > 1 || request.count > pageSize)
+  const clearable = $derived(!disabled && !!onClear && !!selection?.id)
+  const hasFooter = $derived(!!load && (remote.status === 'error' || pages > 1))
 
   $effect(() => {
-    bitsValue = controlledValue()
-  })
-
-  $effect(() => {
-    const active = open && !!load && !disabled
-    if (!active) {
-      loading = false
-      failed = false
-      remote = undefined
-      return
-    }
-    const reader = load!
+    if (!open || disabled || !load) return
+    const read = load
     const search = query
-    const requestedPage = page
-    const request = ++requestSerial
-    retry
+    const { page, count } = request
     const controller = new AbortController()
-    remote = undefined
-    loading = true
-    failed = false
-    const timer = setTimeout(() => {
-      Promise.resolve()
-        .then(() => reader(search, requestedPage, controller.signal))
-        .then(result => {
-          if (controller.signal.aborted || request !== requestSerial) return
-          remote = result
-          remoteCount = result.count
-          loading = false
-          failed = false
-        })
-        .catch(() => {
-          if (controller.signal.aborted || request !== requestSerial) return
-          loading = false
-          failed = true
-          remote = undefined
-        })
+    const timer = setTimeout(async () => {
+      try {
+        const result = await read(search, page, controller.signal)
+        if (!controller.signal.aborted) remote = { status: 'ready', ...result }
+      } catch {
+        if (!controller.signal.aborted) remote = { status: 'error', count }
+      }
     }, 180)
     return () => {
       clearTimeout(timer)
@@ -127,235 +69,160 @@
   })
 
   $effect(() => {
-    if (!open && input && input.value !== committedLabel) input.value = committedLabel
+    if (disabled && open) setOpen(false)
   })
 
-  $effect(() => {
-    if (disabled && open) changeOpen(false)
-  })
-
-  $effect(() => {
-    if (loading || !open || !pendingPageFocus) return
-    const direction = pendingPageFocus
-    pendingPageFocus = null
-    if (wrapper?.contains(document.activeElement)) return
-    const target = direction === 'next'
-      ? nextButton && !nextButton.disabled ? nextButton : previousButton
-      : previousButton && !previousButton.disabled ? previousButton : nextButton
-    if (target && !target.disabled) target.focus()
-    else input?.focus()
-  })
-
-  function changeOpen(next: boolean) {
-    if (open === next) return
-    open = next
+  function setOpen(value: boolean) {
+    if (open === value || (value && disabled)) return
+    open = value
     query = ''
-    page = 1
-    remoteCount = 0
-    remote = undefined
-    failed = false
-    loading = false
-    pendingPageFocus = null
-    if (!next && bitsValue !== controlledValue()) void tick().then(() => { bitsValue = controlledValue() })
+    startPage(1, 0)
   }
 
-  function handleFocus() {
-    if (disabled) return
-    if (suppressFocusOpen) {
-      suppressFocusOpen = false
-      return
-    }
-    if (!open) changeOpen(true)
+  function startPage(page: number, count: number) {
+    remote = { status: 'loading', count }
+    request = { page, count }
   }
 
-  function handleInput(event: Event & { currentTarget: HTMLInputElement }) {
-    if (event.currentTarget.value !== query) {
-      query = event.currentTarget.value
-      page = 1
-      remoteCount = 0
-    }
+  function search(value: string) {
+    setOpen(true)
+    if (value === query) return
+    query = value
+    startPage(1, 0)
   }
 
-  function selectedOptionFor(id: string) {
-    return rows.find(option => option.id === id || undefined)
-      ?? [...options, ...(remote?.rows ?? [])].find(option => option.id === id)
+  function select(value: string) {
+    const item = rows.find(row => encode(row.id) === value)
+    if (item && !item.disabled) choose(item)
   }
 
-  function handleValueChange(value: string) {
-    const id = decode(value)
-    if (id === null) return
-    const choice = selectedOptionFor(id)
-    if (!choice || choice.disabled) return
-    bitsValue = encode(choice.id)
-    choose(choice)
-  }
-
-  function handleInteractOutside(event: PointerEvent) {
-    if (event.target instanceof Node && wrapper?.contains(event.target)) event.preventDefault()
-  }
-
-  function handlePointerMoveCapture(event: PointerEvent) {
-    if (event.target instanceof Element && event.target.closest('[data-disabled]')) event.stopPropagation()
-  }
-
-  function handleKeydownCapture(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open) {
-      event.preventDefault()
-      event.stopPropagation()
-      changeOpen(false)
-      input?.focus()
-      return
-    }
-    if (event.key !== 'Tab' || event.shiftKey || !open || event.target !== input || !footerFocusable) return
-    event.stopPropagation()
-  }
-
-  function handleFocusOut(event: FocusEvent & { currentTarget: HTMLDivElement }) {
-    const next = event.relatedTarget
-    if (next instanceof Node && event.currentTarget.contains(next)) return
-    setTimeout(() => {
-      if (!open || loading || pendingPageFocus) return
-      if (wrapper && !wrapper.contains(document.activeElement)) changeOpen(false)
-    }, 0)
-  }
-
-  function keepFocus(event: MouseEvent) {
-    event.preventDefault()
-  }
-
-  function cssText(style: unknown) {
-    if (typeof style === 'string') return style
-    if (!style || typeof style !== 'object') return ''
-    return Object.entries(style as Record<string, string | number | undefined>)
-      .filter(([, value]) => value !== undefined && value !== null && value !== '')
-      .map(([key, value]) => `${key.startsWith('--') ? key : key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}:${value}`)
-      .join(';')
-  }
-
-  function metaFor(choice: SearchChoiceOption) {
-    return choice.meta ?? optionMeta?.(choice) ?? (rich ? `Performer #${choice.id}` : undefined)
-  }
-
-  async function clearSelection() {
-    query = ''
-    if (open) changeOpen(false)
-    onClear?.()
-    await tick()
+  function clear() {
+    // Focus before removing the clear button; avoid opening a fresh search.
     suppressFocusOpen = true
     input?.focus()
-    setTimeout(() => { suppressFocusOpen = false }, 0)
+    suppressFocusOpen = false
+    setOpen(false)
+    onClear?.()
   }
 
-  async function retryLoad() {
-    retry += 1
-    await tick()
-    input?.focus()
+  function turnPage(direction: -1 | 1, button: HTMLButtonElement) {
+    const target = request.page + direction
+    if (target < 1 || target > pages) return
+    if (document.activeElement === button) {
+      if (direction === 1 && target === pages) previous?.focus()
+      if (direction === -1 && target === 1) next?.focus()
+    }
+    startPage(target, remote.count)
   }
 
-  function changePage(next: number) {
-    if (next < 1 || (remoteCount > 0 && next > Math.max(1, Math.ceil(remoteCount / pageSize)))) return
-    pendingPageFocus = next > page ? 'next' : 'previous'
-    page = next
+  function retry(button: HTMLButtonElement) {
+    if (document.activeElement === button) input?.focus()
+    startPage(request.page, remote.count)
+  }
+
+  function leave(event: FocusEvent & { currentTarget: HTMLDivElement }) {
+    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }
+
+  function keydown(event: KeyboardEvent) {
+    // Bits closes on input Tab. Let native Tab reach the sibling actions first.
+    if (event.key === 'Tab' && !event.shiftKey && open && hasFooter && event.target === input) event.stopPropagation()
+  }
+
+  function outside(event: PointerEvent) {
+    // Bits sees the footer as outside its listbox; it is inside our focus boundary.
+    if (event.target instanceof Node && boundary?.contains(event.target)) event.preventDefault()
+  }
+
+  function hover(event: PointerEvent) {
+    // Bits excludes disabled items on the keyboard but still highlights them on hover.
+    if (event.target instanceof Element && event.target.closest('[role=option][aria-disabled=true]')) event.stopPropagation()
+  }
+
+  function keepInputFocus(event: MouseEvent) {
+    if (document.activeElement === input) event.preventDefault()
   }
 </script>
 
 <label for={inputId}>{label}</label>
-<div class="search" bind:this={wrapper} onkeydowncapture={handleKeydownCapture} onpointermovecapture={handlePointerMoveCapture} onfocusout={handleFocusOut}>
+<div class="search" bind:this={boundary} onkeydowncapture={keydown} onfocusout={leave} onpointermovecapture={hover}>
   <Combobox.Root
     type="single"
-    value={bitsValue}
-    onValueChange={handleValueChange}
-    open={open}
-    onOpenChange={changeOpen}
-    inputValue={displayValue}
-    items={encodedItems}
-    disabled={disabled}
+    bind:value={() => selection ? encode(selection.id) : '', select}
+    bind:open={() => open, setOpen}
+    {disabled}
     allowDeselect={false}
-    loop={false}
   >
-    <div class="control">
+    <div class="control" class:clearable>
       <Combobox.Input
         id={inputId}
         bind:ref={input}
         autocomplete="off"
         placeholder={'Search ' + label.toLowerCase() + '…'}
-        onfocus={handleFocus}
-        onclick={() => { if (!disabled && !open) changeOpen(true) }}
-        oninput={handleInput}
-      />
-      {#if clearVisible}
-        <button type="button" class="clear" aria-label={'Clear ' + label} title={'Clear ' + label} onclick={() => void clearSelection()}>×</button>
+        onfocus={() => { if (!suppressFocusOpen) setOpen(true) }}
+        onclick={() => setOpen(true)}
+        oninput={event => search(event.currentTarget.value)}
+      >
+        {#snippet child({ props })}
+          <!-- Bits writes a label on activation. Render the caller's display instead. -->
+          <input {...props} value={open ? query : selection?.name ?? ''}/>
+        {/snippet}
+      </Combobox.Input>
+      {#if clearable}
+        <button type="button" class="clear" aria-label={'Clear ' + label} title={'Clear ' + label} onclick={clear}>×</button>
       {/if}
     </div>
     <Combobox.Content
       side="bottom"
       align="start"
       sideOffset={2}
-      alignOffset={0}
       collisionPadding={8}
-      avoidCollisions={true}
       strategy="fixed"
       preventScroll={false}
-      escapeKeydownBehavior="close"
-      onInteractOutside={handleInteractOutside}
+      onInteractOutside={outside}
+      onEscapeKeydown={() => input?.focus()}
     >
       {#snippet child({ props, wrapperProps })}
-        <div
-          {...wrapperProps}
-          class="menu-shell"
-          style={`${cssText(wrapperProps.style)};z-index:5;min-width:var(--bits-floating-anchor-width);max-width:min(440px,calc(100vw - 16px))`}
-        >
+        <div {...wrapperProps} class="menu-shell" inert={!open}
+          style:min-width="min(var(--bits-floating-anchor-width), calc(100vw - 16px))"
+          style:z-index="5">
           <div {...props} class="menu-list" aria-label={'Available ' + label.toLowerCase()}>
             <Combobox.Viewport class="menu-viewport">
-              {#each rows as choice (choice.id)}
-                <Combobox.Item
-                  value={encode(choice.id)}
-                  label={choice.name}
-                  disabled={choice.disabled ?? false}
-                  class={rich ? 'choice-item rich' : 'choice-item'}
-                >
+              {#each rows as item (item.id)}
+                <Combobox.Item value={encode(item.id)} label={item.name} disabled={item.disabled} class="choice-item">
                   <span class="option-body">
-                    {#if rich}
-                      <span class="option-art" aria-hidden="true">
-                        {#if choice.image_path && portrait(choice)}
-                          <img src={portrait(choice)} alt="" />
-                        {:else}
-                          <Cover kind="character" id={'performer/' + choice.id} />
-                        {/if}
+                    {#if option}
+                      {@render option(item)}
+                    {:else}
+                      <span class="option-copy">
+                        <span>{item.name}</span>
+                        {#if item.meta}<small>{item.meta}</small>{/if}
                       </span>
                     {/if}
-                    <span class="option-copy">
-                      <span class="option-label">{choice.name}</span>
-                      {#if metaFor(choice)}
-                        <span class="option-meta">{metaFor(choice)}</span>
-                      {/if}
-                    </span>
                     <span class="option-check" aria-hidden="true">✓</span>
                   </span>
                 </Combobox.Item>
               {/each}
             </Combobox.Viewport>
           </div>
-          {#if load}
-            {#if failed}
-              <div class="menu-message" role="alert">
-                <span>Cannot load choices.</span>
-                <button type="button" class="menu-action" onmousedown={keepFocus} onclick={() => void retryLoad()}>Retry</button>
-              </div>
-            {:else if loading}
-              <div class="menu-message" role="status">Loading…</div>
-            {:else if !rows.length}
-              <div class="menu-message" role="status">No matches</div>
-            {/if}
-            {#if pagingVisible}
-              <div class="menu-pages">
-                <button type="button" bind:this={previousButton} disabled={page <= 1} aria-label="Previous page" onmousedown={keepFocus} onclick={() => changePage(page - 1)}>Previous</button>
-                <span>Page {page} of {Math.max(1, Math.ceil(remoteCount / pageSize))}</span>
-                <button type="button" bind:this={nextButton} disabled={page * pageSize >= remoteCount} aria-label="Next page" onmousedown={keepFocus} onclick={() => changePage(page + 1)}>Next</button>
-              </div>
-            {/if}
+          {#if load && remote.status === 'error'}
+            <div class="menu-message">
+              <span role="alert">Cannot load choices.</span>
+              <button type="button" onmousedown={keepInputFocus} onclick={event => retry(event.currentTarget)}>Retry</button>
+            </div>
+          {:else if load && remote.status === 'loading'}
+            <div class="menu-message" role="status">Loading…</div>
           {:else if !rows.length}
             <div class="menu-message" role="status">No matches</div>
+          {/if}
+          {#if load && showPager}
+            <div class="menu-message">
+              <button type="button" bind:this={previous} aria-disabled={request.page <= 1} tabindex={request.page <= 1 ? -1 : 0}
+                aria-label="Previous page" onmousedown={keepInputFocus} onclick={event => turnPage(-1, event.currentTarget)}>Previous</button>
+              <span>Page {request.page} of {pages}</span>
+              <button type="button" bind:this={next} aria-disabled={request.page >= pages} tabindex={request.page >= pages ? -1 : 0}
+                aria-label="Next page" onmousedown={keepInputFocus} onclick={event => turnPage(1, event.currentTarget)}>Next</button>
+            </div>
           {/if}
         </div>
       {/snippet}
@@ -365,29 +232,24 @@
 
 <style>
   label { display: block; font-size: 13px; margin: 6px 0 4px; }
-  .search { position: relative; min-width: 0; }
-  .control { position: relative; display: flex; align-items: center; min-width: 0; }
-  .control :global(input) { width: 100%; min-width: 0; }
-  .clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-height: 24px; min-width: 28px; padding: 0 4px; border: 0; background: transparent; color: var(--sub); line-height: 1; }
-  .clear:hover { color: var(--ink); }
-  .search :global(.menu-shell) { z-index: 5; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; color: var(--ink); }
-  .search :global(.menu-list) { max-height: 220px; overflow: hidden; padding: 0; }
-  .search :global(.menu-viewport) { max-height: 220px; overflow-y: auto; padding: 4px; }
-  .search :global(.choice-item) { display: block; cursor: pointer; color: var(--ink); font-size: 13px; }
+  .search, .control { position: relative; min-width: 0; }
+  .control input { width: 100%; }
+  .clearable input { padding-inline-end: 32px; }
+  .clear { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); min-width: 28px; padding: 0 4px; border: 0; background: transparent; color: var(--sub); }
+  /* Let collision detection flip a populated menu instead of squeezing it into a sliver. */
+  .menu-shell { display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: max(min(160px, 40dvh), var(--bits-floating-available-height)); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); overflow: auto; color: var(--ink); }
+  .menu-list { max-height: 220px; min-height: 0; overflow: hidden; }
+  .menu-list :global(.menu-viewport) { min-height: 0; overflow-y: auto; padding: 4px; }
+  .search :global(.choice-item) { color: var(--ink); font-size: 13px; cursor: pointer; }
   .search :global(.choice-item[data-highlighted]) { background: var(--active); color: var(--accent); }
   .search :global(.choice-item[data-selected]) { color: var(--accent); }
   .search :global(.choice-item[data-disabled]) { color: var(--sub); opacity: .55; cursor: not-allowed; }
-  .option-body { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; }
-  .option-copy { display: grid; min-width: 0; flex: 1; gap: 1px; }
-  .option-label { overflow-wrap: anywhere; }
-  .option-meta { font-size: 12px; color: var(--sub); overflow-wrap: anywhere; }
-  .option-check { visibility: hidden; color: var(--accent); flex: none; }
+  .option-body { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; overflow-wrap: anywhere; }
+  .option-copy { display: grid; min-width: 0; flex: 1; }
+  .option-copy small { color: var(--sub); }
+  .option-check { visibility: hidden; color: var(--accent); }
   .search :global(.choice-item[data-selected] .option-check) { visibility: visible; }
-  .option-art { display: grid; place-items: center; width: 24px; height: 36px; flex: none; border: 1px solid var(--line); background: var(--raised); overflow: hidden; }
-  .option-art :global(img) { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .menu-message { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--line); }
-  .menu-message:first-child { border-top: 0; }
-  .menu-action { min-height: 24px; padding: 1px 6px; font-size: 12px; }
-  .menu-pages { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 4px 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); }
-  .menu-pages button { min-height: 24px; padding: 1px 6px; font-size: 12px; }
+  .menu-message { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 8px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--line); }
+  .menu-message button { padding: 1px 6px; font-size: 12px; }
+  .menu-message button[aria-disabled=true] { opacity: .62; cursor: not-allowed; }
 </style>

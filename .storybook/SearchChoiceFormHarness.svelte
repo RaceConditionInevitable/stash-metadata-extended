@@ -12,7 +12,7 @@
 </script>
 
 <form onsubmit={event => { event.preventDefault(); submits += 1 }}>
-  <SearchChoice label="Song" {options} selectedId={null} selected="" choose={item => { chosen = item.id }} />
+  <SearchChoice label="Song" {options} selection={null} choose={item => { chosen = item.id }} />
   <button type="submit">Submit outer form</button>
 </form>
 <p data-testid="form-submits">{submits}</p>

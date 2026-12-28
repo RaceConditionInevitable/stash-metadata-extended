@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import SearchChoice from '../src/ui/shared/SearchChoice.svelte'
+  import PerformerChoice from '../src/ui/scenes/PerformerChoice.svelte'
 
   type Choice = {
     id: string
@@ -23,8 +24,8 @@
     load,
     disabled = false,
     rich = false,
-    optionMeta,
     clearable = true,
+    showExit = false,
   }: {
     label?: string
     options?: readonly Choice[]
@@ -35,42 +36,41 @@
     load?: Load
     disabled?: boolean
     rich?: boolean
-    optionMeta?: (choice: Choice) => string | undefined
     clearable?: boolean
+    showExit?: boolean
     choose?: (choice: Choice) => void
   } = $props()
 
-  let selectedId = $state<string | null>(untrack(() => initialSelectedId))
-  let selectedLabel = $state(untrack(() => initialSelected))
+  let selection = $state(untrack(() => initialSelectedId === null ? null : { id: initialSelectedId, name: initialSelected }))
+  const selectedId = $derived(selection?.id ?? null)
+  const selectedLabel = $derived(selection?.name ?? '')
   let chosen = $state<Choice>()
   let clearCount = $state(0)
 
   function choose(choice: Choice) {
-    selectedId = choice.id
-    selectedLabel = choice.name
+    selection = choice
     chosen = choice
   }
 
   function clear() {
     clearCount += 1
     chosen = undefined
-    selectedId = afterClearId
-    selectedLabel = afterClearLabel
+    selection = afterClearId === null ? null : { id: afterClearId, name: afterClearLabel }
   }
 </script>
 
 <SearchChoice
   {label}
   {options}
-  selectedId={selectedId}
-  selected={selectedLabel}
+  {selection}
   choose={choose}
   onClear={clearable ? clear : undefined}
   {load}
   {disabled}
-  {rich}
-  {optionMeta}
+  option={rich ? performer : undefined}
 />
+{#snippet performer(person: Choice)}<PerformerChoice {person}/>{/snippet}
+{#if showExit}<button type="button">After picker</button>{/if}
 <dl class="result">
   <div><dt>Selected ID</dt><dd data-testid="selected-id">{selectedId === null ? 'none' : JSON.stringify(selectedId)}</dd></div>
   <div><dt>Selected display</dt><dd data-testid="selected-label">{selectedLabel || 'none'}</dd></div>

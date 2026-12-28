@@ -30,6 +30,8 @@
     }
   })
   const recordings=$derived(library?.soundtrack?.recordings.filter(r=>r.songId===value)??[])
+  const songChoices=$derived(songs.map(s=>({id:s.id,name:songLabel(s)})))
+  const recordingChoices=$derived([{id:'',name:'Any recording'},...recordings.map(r=>({id:r.id,name:r.version}))])
   function editTerm(term:Condition,index:number){
     performerName='';editingIndex=index;kind=term.kind==='recording'?'song':term.kind;recording=term.kind==='recording'?term.value:'';value=term.kind==='recording'?library?.soundtrack?.recordings.find(r=>r.id===term.value)?.songId??'':'value' in term?term.value:'';role=term.kind==='tag'?term.role??'':'';minimum=term.kind==='tag'?term.minimum:undefined
     start='during' in term?term.during?.start:undefined;end='during' in term?term.during?.end:undefined;detailed=!!(role||minimum!==undefined||start!==undefined||end!==undefined)
@@ -39,6 +41,7 @@
   function removeTerm(index:number){query.terms.splice(index,1);if(editingIndex===index)resetBuilder();else if(editingIndex!==undefined&&editingIndex>index)editingIndex--}
   const tags=$derived(library?.tags.filter(t=>t.extension)??[])
   const eligibleTags=$derived(tags.filter(t=>kind!=='song-tag'&&kind!=='recording-tag'||t.extension?.signatures.some(s=>s.slots.some(r=>r.allowedTypes.includes(kind==='song-tag'?'song':'recording')))))
+  const taxonomyChoices=$derived(kind==='category'?(library?.categories??[]).map(c=>({id:c.id,name:c.label})):eligibleTags)
   const definitions=$derived(eligibleTags.map(t=>({key:t.id,displayName:t.name,primaryCategoryId:t.extension?.primary??'uncategorized',secondaryCategoryIds:t.extension?.secondary??[]})))
   const artwork=$derived(eligibleTags.map(t=>({key:t.id,artwork:t.extension?.artwork??null})))
   const roles=$derived(new Map(tags.find(t=>t.id===value)?.extension?.signatures.flatMap(s=>
@@ -89,15 +92,15 @@
 {#if kind==='gender'}
   <GenderField {value} change={gender=>value=gender}/>
 {:else if kind==='performer'}
-  <SearchChoice label="Linked Performer" selected={performerName||value} selectedId={value||null} load={loadPerformers}
+  <SearchChoice label="Linked Performer" selection={value?{id:value,name:performerName||value}:null} load={loadPerformers}
     choose={item=>{value=item.id;performerName=item.name}} onClear={()=>{value='';performerName=''}}/>
 {:else if kind==='song'}
-  <SearchChoice label="Song" options={songs.map(s=>({id:s.id,name:songLabel(s)}))}
-    selectedId={value||null} selected={songs.find(s=>s.id===value)?songLabel(songs.find(s=>s.id===value)!):value}
+  <SearchChoice label="Song" options={songChoices}
+    selection={value?(songChoices.find(s=>s.id===value)??{id:value,name:value}):null}
     choose={item=>{value=item.id;recording=''}} onClear={()=>{value='';recording=''}}/>
   {#if value}
-    <SearchChoice label="Recording (optional)" options={[{id:'',name:'Any recording'},...recordings.map(r=>({id:r.id,name:r.version}))]}
-      selectedId={recording} selected={recordings.find(r=>r.id===recording)?.version??'Any recording'}
+    <SearchChoice label="Recording (optional)" options={recordingChoices}
+      selection={recordingChoices.find(r=>r.id===recording)??{id:recording,name:'Any recording'}}
       choose={item=>recording=item.id} onClear={()=>recording=''}/>
   {/if}
 {:else if kind==='usage-time'}
@@ -105,9 +108,8 @@
   <label>End (s)<input type="number" min="0" step="any" bind:value={end}/></label>
 {:else if kind!=='unknown'&&kind!=='unknown-song'&&kind!=='no-soundtrack'}
   <SearchChoice label={kind==='category'?'Category':'Contextual tag'}
-    options={kind==='category'?(library?.categories??[]).map(c=>({id:c.id,name:c.label})):eligibleTags}
-    selectedId={value||null}
-    selected={kind==='category'?library?.categories.find(c=>c.id===value)?.label??value:eligibleTags.find(t=>t.id===value)?.name??value}
+    options={taxonomyChoices}
+    selection={value?(taxonomyChoices.find(t=>t.id===value)??{id:value,name:value}):null}
     choose={item=>{value=item.id;role=''}} onClear={()=>{value='';role=''}}/>
   {#if library}
     <details open><summary>Browse taxonomy</summary>

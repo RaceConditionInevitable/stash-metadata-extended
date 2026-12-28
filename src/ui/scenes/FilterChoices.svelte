@@ -5,6 +5,7 @@
   import {paths} from '../taxonomy/catalog'
   import {portrait} from '../../adapters/stash/sceneEdit'
   import SearchChoice from '../shared/SearchChoice.svelte'
+  import PerformerChoice from './PerformerChoice.svelte'
   import ReferenceTree from '../shared/ReferenceTree.svelte'
   import Card from '../shared/Card.svelte'
   import Cover from '../shared/Cover.svelte'
@@ -52,7 +53,9 @@
           <button class="remove" aria-label={'Remove '+item.name} title={'Remove '+item.name} onclick={()=>remove(item.id)}>×</button></div>
       {/each}
     </div>
-    <SearchChoice label="Performers" {load} choose={item=>add(item)} rich optionMeta={item=>`Performer #${item.id}`}/>
+    <SearchChoice label="Performers" {load} choose={add}>
+      {#snippet option(person)}<PerformerChoice {person}/>{/snippet}
+    </SearchChoice>
   {/if}
 </section>
 <style>
