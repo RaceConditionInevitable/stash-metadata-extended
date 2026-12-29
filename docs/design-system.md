@@ -56,6 +56,8 @@ On phones allow two small square tiles when they fit. In guided selection use sm
 
 Use `Breadcrumbs` for return paths and `Field` for labelled text inputs. Align short fields and labels in compact rows, stacking at narrow widths. `Review` shows before and after values. `Confirm` provides modal keyboard containment, Escape, cancellation and focus return. `Notice` announces status or urgent errors. Provide permission, loading, empty, missing, partial, validation, unsaved, conflict, retry and success states as applicable.
 
+`SearchChoice` uses the approved simplified Bits UI Combobox implementation and behavior in the [SearchChoice contract](search-choice.md): one caller-owned committed selection (or explicit add-only mode), bounded remote results outside the listbox, and a single scoped dismissal/focus boundary with no late focus restoration. Bits UI is an approved preferred foundation only for suitable complex generic components; evaluate further primitives selectively in M12A.6b.1 after M12A.6b CSS foundations, retaining native controls and SMX composites by default.
+
 ## Review for every UI milestone
 
 1. Reuse shared components, strict TypeScript, Svelte runes and scoped CSS. Keep platform access outside the pure core. Keep fixture artwork, development selectors and illustrative interactions out of release builds.

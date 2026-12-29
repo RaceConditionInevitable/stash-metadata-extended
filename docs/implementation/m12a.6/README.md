@@ -1,6 +1,6 @@
 # M12A.6 implementation handover
 
-This directory records the approved frontend direction and is the implementation brief for DeepSeek. **Planning only; no package has been implemented or accepted.** Source baseline `631422c`, including M12A.4a, completed M12A.5 and fixture-backed Storybook. Stash v0.32.1 / `297623e8a`, app and database schema 86.
+This directory records the approved frontend direction and implementation briefs. **M12A.6a is complete and accepted (29 December 2026); M12A.6b is next and not started.** The approved simplified Bits UI SearchChoice checkpoint is `04c7237` on `m12a6a-searchchoice-simplification` (integrated into `main`). The original custom baseline (`d6476db`), original trial (`147358b`) and independent review remain preserved as historical evidence. Planning baseline `631422c`; official Stash v0.32.1 / `297623e8a`, app/database schema 86.
 
 | Read | Purpose |
 |---|---|
@@ -8,11 +8,15 @@ This directory records the approved frontend direction and is the implementation
 | [Visual and interaction conventions](VISUAL-CONVENTIONS.md) | Exact roles, state distinctions, layout and agent discretion |
 | [Visual reference index](VISUAL-REFERENCES.md) | Approved prototype, tracked baseline images, local live capture requirements |
 | [Storybook acceptance](STORYBOOK-ACCEPTANCE.md) | Canonical references, fixture use and local visual regression |
-| [6a — Bits UI SearchChoice proof of concept](M12A.6a-SEARCHCHOICE.md) | Disposable comparison; stop for independent go/no-go |
-| [6b — Visual foundations and shared controls](M12A.6b-FOUNDATIONS.md) | Graphite patterns using existing native controls |
+| [SearchChoice contract](../../search-choice.md) | Approved simplified SearchChoice state ownership, interaction, focus and dismissal contract |
+| [Third-party notices](../../../THIRD_PARTY_NOTICES.md) | Distributed runtime dependency license notices, including adopted Bits UI tree |
+| [6a — Bits UI SearchChoice (completed)](M12A.6a-SEARCHCHOICE.md) | Historical proof-of-concept brief; superseded by approved simplified implementation |
+| [6a — Independent review](M12A.6a-INDEPENDENT-REVIEW.md) | Historical trial review and comparison that led to alternative B adoption |
+| [6b — CSS architecture, visual foundations and shared controls](M12A.6b-FOUNDATIONS.md) | Shared CSS architecture, Graphite patterns and native control foundations (next) |
+| [6b.1 — Selective Bits UI expansion](M12A.6b.1-BITS.md) | Planned case-by-case evaluation of genuine complex generic primitives after 6b |
 | [6c — Shared media and layout consolidation](M12A.6c-MEDIA-LAYOUT.md) | Media wells, collections and detail/inspector composition |
 | [6d — Complex workflow usability consolidation](M12A.6d-WORKFLOWS.md) | Contextual search, assignments, tagging and detail applications |
 | [6e — Integrated regression and acceptance](M12A.6e-ACCEPTANCE.md) | Final Stash, accessibility, performance and evidence gate |
 | [Agent handoff](AGENT-HANDOFF.md) | Copyable first prompt and checkpoint template |
 
-Read [AGENTS.md](../../../AGENTS.md), [README](../../../README.md), [roadmap](../../../ROADMAP.md), [progress](../../progress.md), [architecture](../../../ARCHITECTURE.md), [data model](../../data-model.md), [design system](../../design-system.md), [UI](../../ui.md) and [acceptance](../../acceptance.md). The approved V3 prototype lives in the local `.dev/smx-m12a-codex-handover/` directory; observable requirements and tracked evidence here make the handover independent of the external conversation. If the original is missing, use the tracked evidence to start; obtain the approved handover from the requester or an authorized local copy before visual sign-off where the screenshots do not show the required interaction.
+Read [AGENTS.md](../../../AGENTS.md), [README](../../../README.md), [roadmap](../../../ROADMAP.md), [progress](../../progress.md), [architecture](../../../ARCHITECTURE.md), [data model](../../data-model.md), [design system](../../design-system.md), [UI](../../ui.md), [SearchChoice contract](../../search-choice.md), [acceptance](../../acceptance.md) and [third-party notices](../../../THIRD_PARTY_NOTICES.md). The approved V3 prototype lives in the local `.dev/smx-m12a-codex-handover/` directory; observable requirements and tracked evidence here make the handover independent of the external conversation. If the original is missing, use the tracked evidence to start; obtain the approved handover from the requester or an authorized local copy before visual sign-off where the screenshots do not show the required interaction. Sequence after M12A.6a: **6b → 6b.1 → 6c → 6d → 6e**. M12A.6b must incorporate the product-design collaborator's additional CSS architecture requirements before implementation; M12A.6b.1 is the only package that evaluates further Bits UI primitives.

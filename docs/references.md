@@ -19,4 +19,4 @@ References checked 17 December 2026. Current documentation may describe newer re
 - MusicBrainz (optional future lookup): https://musicbrainz.org/doc/MusicBrainz_API
 - Codex AGENTS.md: https://developers.openai.com/codex/guides/agents-md
 
-No third-party source code copied. Verify repository license at exact commit before reuse. No production credentials required.
+No third-party source code copied from reference projects. Distributed runtime dependency licenses and notices are recorded in [third-party notices](../THIRD_PARTY_NOTICES.md); verify repository license at the exact commit before reuse. No production credentials required.

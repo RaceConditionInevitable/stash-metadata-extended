@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M12A.5 complete.** SMX runs against Stash v0.32.1 with synthetic development data. Characters use native performer profiles and a separate scene roster, with reviewed identification, merges and final native tag decisions. See the [roadmap](ROADMAP.md) and [verification history](docs/progress.md) for milestone and platform coverage.
+**Development preview · M12A.5 and M12A.6a complete.** SMX runs against Stash v0.32.1 with synthetic development data. Characters use native performer profiles and a separate scene roster, with reviewed identification, merges and final native tag decisions. See the [roadmap](ROADMAP.md) and [verification history](docs/progress.md) for milestone and platform coverage.
 
 > Use the isolated development instance only. SMX writes native scene, tag and performer metadata, links and images. Installation against a personal or production library has not been validated.
 
@@ -25,7 +25,7 @@ SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV co
 
 ## Roadmap
 
-M12A revises the daily workflow in separately reviewed work packages. Songs, dashboard, queue and preferences are complete. The [M12A.6 handover](docs/implementation/m12a.6/README.md) plans a bounded combobox trial, shared UI and workflow consolidation, and final integrated acceptance. Incremental re-review and migration remain planned afterward. [Full roadmap and acceptance gates](ROADMAP.md).
+M12A revises the daily workflow in separately reviewed work packages. Songs, dashboard, queue and preferences are complete. M12A.6a completed the SearchChoice trial with the approved simplified Bits UI Combobox implementation ([contract](docs/search-choice.md)); M12A.6b CSS architecture and shared controls, M12A.6b.1 selective Bits UI expansion, M12A.6c media/layout and M12A.6d workflow consolidation remain planned, followed by M12A.6e integrated acceptance. Incremental re-review and migration remain planned afterward. [Full roadmap and acceptance gates](ROADMAP.md).
 
 ## Run locally
 
@@ -101,4 +101,4 @@ uv --no-cache run --locked python -m m12a4a_probe
 
 The browser suite checks the plugin shell and component gallery. The M4 probe exercises tag and category writes, restart and backup restoration. The M9 probe checks contextual matching, exact pagination and saved searches across a Stash restart. The M10 probe checks scoped rules, category limits, shared tree selection, persisted profiles and draft migration. The M11 probe checks song and recording reuse, usage tagging, optional guided questions, saved usage filters, artwork, catalog transfer and durable restore. The M12 probe checks dashboard completeness, queue restart, per-scene batch review and selective conflict recovery. These probes use temporary instances with synthetic data.
 
-For more detail, see the [architecture](ARCHITECTURE.md), [category model](docs/categories.md), [UI design system](docs/design-system.md), [acceptance criteria](docs/acceptance.md) and [verification history](docs/progress.md).
+For more detail, see the [architecture](ARCHITECTURE.md), [category model](docs/categories.md), [UI design system](docs/design-system.md), [SearchChoice contract](docs/search-choice.md), [acceptance criteria](docs/acceptance.md), [verification history](docs/progress.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

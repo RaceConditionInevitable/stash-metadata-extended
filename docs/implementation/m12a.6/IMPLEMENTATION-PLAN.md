@@ -4,8 +4,8 @@
 
 | Layer | Responsibility |
 |---|---|
-| Visual foundations | Keep `src/ui/shared/Theme.svelte` and app-scoped Graphite/light CSS as the single source of semantic colors, sizing and density. Document repeated visual intents; no second styling system. |
-| Generic interaction | Prefer native buttons, links, select, checkbox, radio, input, textarea, details and existing `Field`, `Confirm`, `Notice`. `SearchChoice` is the only Bits UI trial. Public SMX component APIs remain stable where possible. |
+| Visual foundations | M12A.6b establishes the shared CSS architecture and keeps `src/ui/shared/Theme.svelte` and app-scoped Graphite/light CSS as the single source of semantic colors, sizing and density. Incorporate the product-design collaborator's additional CSS architecture requirements before implementation. Document repeated visual intents; no second styling system. |
+| Generic interaction | Prefer native buttons, links, select, checkbox, radio, input, textarea, details and existing `Field`, `Confirm`, `Notice`, `SearchChoice` and SMX composites. `SearchChoice` uses the approved simplified Bits UI Combobox implementation (checkpoint `04c7237`, pinned `bits-ui@2.24.4`); retain its [contract](../../search-choice.md) and architecture. Bits UI is an approved preferred foundation for suitable complex generic components; M12A.6b.1 evaluates only genuine tab panels, dropdown menus, popovers and tooltips case by case. Do not migrate all components. Public SMX component APIs remain stable where possible. |
 | SMX composites | Strengthen `Card`, `MediaGrid`, `Cover`, `Portrait`/`Picture`, `Toolbar`, `Workspace`, `Breadcrumbs`, `ReferenceTree`, `Review`, `SlotEditor`, `Timeline` and `TaggingSplit` in place. Shared presentation accepts display data and emits typed intent. It does not own queries, validation, history or save decisions. |
 | Workflows | Existing feature containers, `Shell`/routes and adapters still own data acquisition, staged changes and server operations. Keep pure `src/core/`, pinned adapters, the standard plugin and current deployment boundaries. |
 
@@ -14,19 +14,20 @@ Reuse before extraction. A repeated class or snippet is sufficient for styling a
 ## Dependency and approval map
 
 ```text
-Accepted investigation ── 6a trial (disposable branch) ── explicit go / no-go
-                     └─── 6b ── review ── 6c ── review ── 6d ── review ── 6e ── final acceptance
+Accepted investigation ── 6a (complete, adopted simplified Bits UI) ── 6b CSS architecture/foundations ── 6b.1 selective Bits UI ── 6c ── 6d ── 6e
 ```
 
 | Gate | Implementation handoff rule |
 |---|---|
-| **6a** | Run first by default to establish a comparison. Only this branch may install Bits UI plus reviewed, pinned necessary peers. A successful test run is evidence, not permission to merge. Stop with the paired evidence, dependency inventory, maintainability assessment and recommendation. A go decision must say which implementation/callers are approved and how they enter the release line. If rejected or still undecided, leave trial commits and dependencies out of 6b–6e; start from the dependency-free baseline/custom component. No source branch switching just to clear unrelated changes. |
-| **6b → 6c** | Review computed sizes, palette parity, keyboard/assistive semantics and the representative title/action/feedback pattern before wider use. No decision on Bits UI required. |
-| **6c → 6d** | Review shared collection, media geometry and detail/inspector pattern before composing workflow screens. History, restoration and asset policies must remain intact. |
-| **6d → 6e** | Review changed interactions: query draft/application, role direction and cardinality, narrow tagging flow and suite of detail/administration screens. Record known limitations and risks before integrated testing. |
+| **6a** | **Complete.** The simplified Bits UI SearchChoice at checkpoint `04c7237` was approved and integrated into `main` with pinned `bits-ui@2.24.4` and `@internationalized/date@3.8.1`. Preserve the approved single-owner selection/focus architecture, the [SearchChoice contract](../../search-choice.md), existing regression coverage and historical trial/baseline evidence (`147358b`, `d6476db`). Do not return to the original trial architecture or re-add its deferred focus/synchronization code. |
+| **6b** | Establish CSS architecture and shared visual foundations using native controls and existing SMX composites before any further library expansion. Incorporate the product-design collaborator's additional CSS architecture requirements before implementation. Review computed sizes, palette parity, keyboard/assistive semantics and representative title/action/feedback patterns. Stop for approval before 6b.1. |
+| **6b.1** | Only after accepted 6b, evaluate genuine tab panels, dropdown menus, popovers and tooltips individually as Bits UI candidates. Require per-component keyboard/focus, theme/density, viewport, accessibility, release artifact and license evidence; native controls remain preferred. No broad migration or additional component library. Stop for review before 6c. |
+| **6b.1 → 6c** | Review shared media geometry, collection and detail/inspector patterns after accepted foundations. History, restoration, source/image policies and SearchChoice contract must remain intact. |
+| **6c → 6d** | Review shared collection, media geometry and detail/inspector patterns before composing workflow screens. Preserve draft/application, role direction/cardinality, one scene draft and verified actions. |
+| **6d → 6e** | Review integrated risk and residual issues before integrated testing. |
 | **6e** | Approve the local visual baselines and accept the integrated real Stash journeys; review accessibility, performance and residual issues with evidence. Stop; M12B and production deploy require separate authorization. |
 
-6b–6e always work with the custom selector. If 6a is approved separately, verify its exact merge scope, integrate at an explicitly agreed checkpoint and rerun affected tests against that combination. Do not mix 6a into an unrelated package to get it merged. Each gate requires the user's acceptance before advancing. No commits unless requested.
+M12A.6a is already integrated; do not revert it to a custom selector. M12A.6b focuses on CSS architecture and shared controls, not library migration; M12A.6b.1 is the only gate that evaluates further Bits UI primitives, case by case. Do not mix later 6b/6b.1 work into unrelated packages. Each gate requires the user's acceptance before advancing. No commits unless requested.
 
 ## Invariants across all packages
 
