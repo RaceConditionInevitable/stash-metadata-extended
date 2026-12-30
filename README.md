@@ -2,7 +2,7 @@
 
 SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV collections. It adds a visual category browser and tag editor while keeping your scenes, performers and tags in Stash. You can switch back to Classic Stash from any SMX page.
 
-**Development preview · M12A.5 and M12A.6a complete.** SMX runs against Stash v0.32.1 with synthetic development data. Characters use native performer profiles and a separate scene roster, with reviewed identification, merges and final native tag decisions. See the [roadmap](ROADMAP.md) and [verification history](docs/progress.md) for milestone and platform coverage.
+**Development preview · M12A.5, M12A.6a and M12A.6b complete.** SMX runs against Stash v0.32.1 with synthetic development data. Characters use native performer profiles and a separate scene roster, with reviewed identification, merges and final native tag decisions. See the [roadmap](ROADMAP.md) and [verification history](docs/progress.md) for milestone and platform coverage.
 
 > Use the isolated development instance only. SMX writes native scene, tag and performer metadata, links and images. Installation against a personal or production library has not been validated.
 
@@ -25,7 +25,7 @@ SMX is a [Stash](https://github.com/stashapp/stash) plugin for organizing AMV co
 
 ## Roadmap
 
-M12A revises the daily workflow in separately reviewed work packages. Songs, dashboard, queue and preferences are complete. M12A.6a completed the SearchChoice trial with the approved simplified Bits UI Combobox implementation ([contract](docs/search-choice.md)); M12A.6b CSS architecture and shared controls, M12A.6b.1 selective Bits UI expansion, M12A.6c media/layout and M12A.6d workflow consolidation remain planned, followed by M12A.6e integrated acceptance. Incremental re-review and migration remain planned afterward. [Full roadmap and acceptance gates](ROADMAP.md).
+M12A revises the daily workflow in separately reviewed work packages. Songs, dashboard, queue and preferences are complete. M12A.6a adopted the simplified Bits UI Combobox for [SearchChoice](docs/search-choice.md) and M12A.6b established the shared visual foundations. The [selective Bits UI brief](docs/implementation/m12a.6/M12A.6b.1-BITS.md) is approved for implementation, followed by media/layout, workflow consolidation and integrated acceptance. Incremental re-review and migration remain planned afterward. [Full roadmap and acceptance gates](ROADMAP.md).
 
 ## Run locally
 

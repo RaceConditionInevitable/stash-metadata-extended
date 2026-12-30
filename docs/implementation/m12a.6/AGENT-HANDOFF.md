@@ -1,10 +1,14 @@
 # DeepSeek handoff and checkpoint
 
+## M12A.6b.1 startup prompt (use after planning approval)
+
+> Implement only [M12A.6b.1](M12A.6b.1-BITS.md) in SMX. Read the work package and its linked requirements. Use accepted baseline `3c16533`; preserve the pinned dependencies and the simplified SearchChoice contract. Implement and measure assignment signature Tabs first, then verify the collapsed desktop rail Tooltip with the bounded positioning/Escape check. Keep the existing rail if that check fails and report why. Run the package's offline and guarded Stash tests, report per-phase cost and evidence in `docs/progress.md`, then stop for acceptance. Do not start 6c or commit unless requested.
+
 ## Historical M12A.6a startup prompt (completed and preserved)
 
 > Implement **only M12A.6a** in SMX, on a disposable development branch. Read `AGENTS.md`, `docs/progress.md`, `docs/implementation/m12a.6/README.md` and `M12A.6a-SEARCHCHOICE.md` in that directory, then the linked conventions, Storybook and visual criteria. Record the custom SearchChoice baseline first. Trial only the pinned Bits UI Combobox behind the existing SearchChoice seam; preserve IDs, the Any recording sentinel, pending/committed selection, bounded async loading and draft/application semantics. Verify both themes, keyboard and focus in Storybook and guarded Stash, and compare raw/gzip artifacts and dependency deltas. Preserve user work and existing SMX domain and save contracts. Report go/no-go evidence in progress, then stop for user approval. Do not merge the trial, adopt other components, start 6b or commit unless requested.
 
-The operator selects DeepSeek; the prompt does not change model configuration or authorize delegation. For later packages, replace the package name/file and state accepted prerequisites. Explicitly record whether the 6a candidate may enter the release line and exactly which caller scope is authorized. No previous chat or external designer access is required.
+The operator selects DeepSeek; the prompts do not change model configuration or authorize delegation. Record the exact caller scope authorized for the current package. No previous chat or external designer access is required for 6b.1.
 
 ## Checkpoint for `docs/progress.md`
 

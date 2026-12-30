@@ -1,8 +1,16 @@
 # Implementation and verification history
 
-**M12A.5, M12A.6a and M12A.6b complete; M12A.6b.1 is next and not started. M12A.6c, M12A.6d and M12A.6e are not started.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. Historical live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
+**M12A.5, M12A.6a and M12A.6b complete; M12A.6b.1 planning approved, implementation not started. M12A.6c, M12A.6d and M12A.6e are not started.** The [roadmap](../ROADMAP.md) tracks scope, the [acceptance checklist](acceptance.md) defines regression coverage and the [development guide](dev-environment.md) gives reproducible commands. Historical live checks used isolated synthetic data on official Stash v0.32.1 (build `297623e8a`, app and database schema 86).
 
 Keep detailed progress for the latest milestone or work package at the top. On starting a new milestone, compact the previous milestone into the history table with its commit, verification results, evidence and limitations. Full historical details remain available in the referenced commits (for example, `git show 75edfe4:docs/progress.md`).
+
+## M12A.6b.1 — Planning approval
+
+- **Baseline:** `main` at `8da9c14`, accepted implementation `3c16533`; production source, packages and tests unchanged.
+- **Approved scope:** adopt Tabs for assignment signatures first, then try Tooltip only on collapsed desktop route links. Keep existing action groups, inline rich explorers, native dialogs, selects and disclosures. The tooltip gets a bounded rail/overlay integration check and may be dropped independently. [Work package](implementation/m12a.6/M12A.6b.1-BITS.md), [plan](implementation/m12a.6/IMPLEMENTATION-PLAN.md), [DeepSeek handoff](implementation/m12a.6/AGENT-HANDOFF.md), [Storybook acceptance](implementation/m12a.6/STORYBOOK-ACCEPTANCE.md), directory index, README and roadmap updated.
+- **Checks:** inspected actual caller source, Storybook stories, guard/probe entry points and the installed Bits UI 2.24.4 exports/types and implementation. CodeGraph reported no usable index; used the working-tree source via file reads and `rg`. Measured existing accepted release with `wc -c`, `gzip -n -c` and `sha256sum`: app JS 1,234,202 / 305,193 bytes raw/gzip, app CSS 90,870 / 16,128, Classic 709 / 460. No new build, runtime tests or Stash access during planning; candidate cost and behavior remain unverified.
+- **Documentation verification:** `git diff --check` passed. A `.venv/bin/python` check resolved the local work-package links and confirmed 12 existing story IDs in the accepted static Storybook index. The system `python` and `python3` commands were unavailable; the repository interpreter worked.
+- **Next step:** hand the approved brief to DeepSeek for implementation. Stop at package acceptance before 6c.
 
 ## Earlier milestones
 
