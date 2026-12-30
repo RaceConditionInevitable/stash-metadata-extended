@@ -1,10 +1,13 @@
 <script lang="ts">
+  import type {Snippet} from 'svelte'
   import type {Signature} from '../../core/model'
+  import Tabs from '../shared/Tabs.svelte'
   import {signatureLabel} from './signatureHelpers'
 
-  let {signatures,selected=$bindable(0),add,panelId='signature-tabpanel'}:{
-    signatures:Signature[],selected?:number,add?:()=>void,panelId?:string
+  let {signatures,selected=$bindable(0),add,panel}:{
+    signatures:Signature[],selected?:number,add?:()=>void,panel:Snippet<[number]>
   }=$props()
+  let tabs=$state<Tabs>()
   const labels=$derived.by(()=>{
     const bases=signatures.map((signature,index)=>signatureLabel(signature,index))
     const totals=new Map<string,number>()
@@ -17,35 +20,38 @@
       return `${base} · ${order}`
     })
   })
-  function key(event:KeyboardEvent,index:number){
-    let next:number|undefined
-    if(event.key==='ArrowRight') next=(index+1)%signatures.length
-    else if(event.key==='ArrowLeft') next=(index-1+signatures.length)%signatures.length
-    else if(event.key==='Home') next=0
-    else if(event.key==='End') next=signatures.length-1
-    if(next===undefined) return
-    event.preventDefault()
-    selected=next
-    const tabs=(event.currentTarget as HTMLElement).parentElement
-    tabs?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus()
+  const items=$derived(signatures.map((_,index)=>({value:String(index),label:labels[index]})))
+  const active=$derived(signatures.length?String(Math.min(Math.max(0,Math.trunc(selected)),signatures.length-1)):'')
+  function change(value:string){
+    const index=Number(value)
+    if(Number.isInteger(index)&&index>=0&&index<signatures.length&&index!==selected) selected=index
   }
+  export function focusActive(){tabs?.focusActive()}
 </script>
 
+{#snippet addAction()}
+  <button type="button" class="add" onclick={()=>add?.()}>+ Signature</button>
+{/snippet}
+{#snippet tabPanel(value:string)}
+  <div class="tab-content">{@render panel(Number(value))}</div>
+{/snippet}
+
 <div class="signature-tabs">
-  <div class="tabs smx-tablist" role="tablist" aria-label="Assignment signatures">
-    {#each signatures as signature,index (index)}
-      <button type="button" class="smx-tab" role="tab" id={`signature-tab-${index}`} aria-selected={selected===index}
-        aria-controls={panelId} tabindex={selected===index?0:-1}
-        onclick={()=>selected=index} onkeydown={event=>key(event,index)}>{labels[index]}</button>
-    {/each}
-  </div>
-  {#if add}<button type="button" class="add" onclick={add}>+ Signature</button>{/if}
+  {#if !signatures.length}
+    <div class="empty">
+      <p class="smx-hint">No assignment signatures configured.</p>
+      {#if add}<button type="button" class="add" onclick={()=>add?.()}>+ Signature</button>{/if}
+    </div>
+  {:else}
+    <Tabs bind:this={tabs} label="Assignment signatures" {items} value={active} onChange={change}
+      panel={tabPanel} actions={add ? addAction : undefined}/>
+  {/if}
 </div>
 
 <style>
-  .signature-tabs{display:flex;align-items:stretch;gap:var(--space-2);height:var(--control);min-height:var(--control);
-    margin:var(--space-2) 0 var(--space-3);min-width:0}
-  .tabs{flex:1;min-width:0}
-  .tabs button[role=tab]{height:var(--control);min-height:var(--control);padding:4px 10px}
-  .add{height:var(--control);min-height:var(--control);flex:none;align-self:stretch}
+  .signature-tabs {margin:var(--space-2) 0 var(--space-3);min-width:0}
+  .empty {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;min-width:0}
+  .empty p {margin:0}
+  .add {height:var(--control);min-height:var(--control);flex:none}
+  .tab-content {min-width:0}
 </style>

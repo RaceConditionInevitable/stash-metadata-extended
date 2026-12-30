@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path'
 
 // Serve the prebuilt test-only stories through Playwright; no external server.
 const origin = 'http://storybook.invalid'
-const root = resolve('.dev/run/m12a6a-storybook-simplification')
+const root = resolve(process.env.SMX_STORYBOOK_DIR ?? '.dev/run/m12a6a-storybook-simplification')
 test.skip(process.env.SMX_MODE !== 'm12a6a-storybook', 'Run against the isolated static Storybook build')
 
 async function story(page: Page, id: string, light = false) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {onDestroy,untrack} from 'svelte'
+  import {onDestroy,tick,untrack} from 'svelte'
   import {equal,links,newExtension,type Tag,type Category,type Edit} from '../../core/taxonomy'
   import {adapter} from '../../adapters/stash/probe'
   import {stashTransport} from '../../adapters/stash/taxonomy'
@@ -10,7 +10,7 @@
   import MediaGrid from '../shared/MediaGrid.svelte'
   import Artwork from './Artwork.svelte'
   import Links from './Links.svelte'
-  import Signatures from './Signatures.svelte'
+  import Signatures,{type SignaturePreset} from './Signatures.svelte'
   import SignatureTabs from './SignatureTabs.svelte'
   import RelationshipLanguage from './RelationshipLanguage.svelte'
   import TagUsage from './TagUsage.svelte'
@@ -31,10 +31,11 @@
     return sectionNames.find(name=>name===value)??'Overview'
   }
   let section=$state<Section>(untrack(initialSection))
-  let selected=$state(0),configure=$state(false)
+  let selected=$state(0),configure=$state(false),signaturePreset=$state<SignaturePreset>('Simple')
   let upload=$state.raw<Upload>(),working=$state(false),discard:Confirm
   let aliases=$state<string[]>(),aliasError=$state(false)
-  let signaturesEditor=$state<Signatures>()
+  let signaturesEditor=$state<Signatures>(),signatureTabs=$state<SignatureTabs>()
+  let disposed=false
   const editing=$derived(initialEdit||!tag)
   const editHref=$derived.by(()=>{
     if(!editLink) return undefined
@@ -46,12 +47,12 @@
   let draft=$state<Tag>(untrack(()=>structuredClone(initial)))
   let ext=$state(untrack(()=>structuredClone(initialExtension)))
   const dirty=$derived(configure||!equal(initial,draft)||!equal(initialExtension,ext))
-  const sig=$derived(ext.signatures[selected]??ext.signatures[0])
   const currentImage=$derived(tag && ext.artwork===(tag.extension?.artwork??null)?nativeImage(tag):undefined)
   const source=$derived(upload?png+upload.data:currentImage??image(ext.artwork??ext.catalogKey))
   $effect(()=>guard?.(dirty))
-  onDestroy(()=>guard?.(false))
-  $effect(()=>{if(selected>=ext.signatures.length)selected=Math.max(0,ext.signatures.length-1)})
+  onDestroy(()=>{disposed=true;guard?.(false)})
+  function resolveSignature(count:number,index:number){return count>0?Math.min(Math.max(0,Math.trunc(index)),count-1):0}
+  $effect(()=>{const next=resolveSignature(ext.signatures.length,selected);if(next!==selected)selected=next})
   let previous=untrack(()=>tag)
   $effect(()=>{
     if(!tag || tag===previous)return
@@ -60,7 +61,7 @@
       initial=structuredClone(tag!)
       initialExtension=structuredClone(tag?.extension??newExtension(instance,initial.id))
       draft=structuredClone(initial);ext=structuredClone(initialExtension)
-      selected=Math.min(selected,ext.signatures.length-1)
+      selected=resolveSignature(ext.signatures.length,selected)
       upload=undefined;configure=false
     })
   })
@@ -86,6 +87,13 @@
     upload=undefined;configure=false;selected=0
   }
   function switchSection(next:Section){section=next}
+  function signatureRemoved(){
+    const route=location.hash
+    void tick().then(()=>{
+      if(disposed||location.hash!==route||!signatureTabs) return
+      signatureTabs.focusActive()
+    })
+  }
 </script>
 
 <div class="tag-detail smx-page">
@@ -167,15 +175,17 @@
   {:else if section==='Usage' && tag}
     <TagUsage {tag} {instance}/>
   {:else if tag?.extension||(configure&&editing)||!tag}
-    <SignatureTabs signatures={ext.signatures} bind:selected
-      add={editing&&section==='Assignment definition'?()=>signaturesEditor?.openAdd():undefined}/>
-    <div id="signature-tabpanel" role="tabpanel" aria-label={section}>
-      {#if section==='Assignment definition'}
-        <Signatures bind:this={signaturesEditor} bind:values={ext.signatures} bind:selected {editing}/>
-      {:else if sig}
-        {#key selected}<RelationshipLanguage signature={sig} tag={draft.name} {editing}/>{/key}
-      {/if}
-    </div>
+    <SignatureTabs bind:this={signatureTabs} signatures={ext.signatures} bind:selected
+      add={editing&&section==='Assignment definition'?()=>signaturesEditor?.openAdd():undefined}>
+      {#snippet panel(index)}
+        {#if section==='Assignment definition'}
+          <Signatures bind:this={signaturesEditor} bind:values={ext.signatures} bind:selected {editing}
+            bind:preset={signaturePreset} onremoved={signatureRemoved}/>
+        {:else if ext.signatures[index]}
+          {#key index}<RelationshipLanguage signature={ext.signatures[index]!} tag={draft.name} {editing}/>{/key}
+        {/if}
+      {/snippet}
+    </SignatureTabs>
   {:else}
     <p>This native tag does not have an assignment definition yet.</p>
     {#if editing}<button onclick={()=>{configure=true;section='Assignment definition'}}>Configure assignment</button>{/if}

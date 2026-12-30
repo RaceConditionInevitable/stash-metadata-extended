@@ -52,6 +52,14 @@ export const TagDetail: Story = {
     const canvas = within(canvasElement)
     expect(await canvas.findByRole('heading', { name: 'Glasses' })).toBeTruthy()
     expect(await canvas.findByText('Aliases · Spectacles')).toBeTruthy()
+    await userEvent.click(canvas.getByRole('button', { name: 'Assignment definition' }))
+    const list = await canvas.findByRole('tablist', { name: 'Assignment signatures' })
+    expect(within(list).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Wearer'])
+    expect(within(list).getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true')
+    await userEvent.click(canvas.getByRole('button', { name: 'Relationship language' }))
+    expect(canvas.getByRole('tablist', { name: 'Assignment signatures' })).toBeTruthy()
+    await userEvent.click(canvas.getByRole('button', { name: 'Overview' }))
+    expect(canvas.getByText('Aliases · Spectacles')).toBeTruthy()
   },
 }
 
@@ -66,6 +74,11 @@ export const TagEditSaveInteraction: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Save changes' }))
     expect(await canvas.findByText('Changes saved and verified.')).toBeTruthy()
     expect(await canvas.findByRole('heading', { name: 'Story spectacles' })).toBeTruthy()
+    await userEvent.click(canvas.getByRole('button', { name: 'Assignment definition' }))
+    const list = await canvas.findByRole('tablist', { name: 'Assignment signatures' })
+    expect(within(list).getAllByRole('tab').every(tab => tab.getAttribute('aria-selected') === 'true' || tab.getAttribute('aria-selected') === 'false')).toBe(true)
+    expect(within(list).getAllByRole('tab').filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1)
+    await userEvent.click(canvas.getByRole('button', { name: 'Overview' }))
   },
 }
 

@@ -1,12 +1,17 @@
+<script lang="ts" module>
+  export const signaturePresets=['Simple','Group','Relationship','Custom'] as const
+  export type SignaturePreset=typeof signaturePresets[number]
+</script>
+
 <script lang="ts">
   import {signature,type Signature,type EntityType,type Slot} from '../../core/model'
   import Confirm from '../shared/Confirm.svelte'
   import {entityTypeChoice,entityTypeChoicesFor,entityTypeLabel} from './signatureHelpers'
 
-  let {values=$bindable(),selected=$bindable(0),editing=true}:{values:Signature[],selected?:number,editing?:boolean}=$props()
-  const presets=['Simple','Group','Relationship','Custom'] as const
-  type Preset=typeof presets[number]
-  let preset=$state<Preset>('Simple'), add:Confirm, remove:Confirm
+  let {values=$bindable(),selected=$bindable(0),editing=true,preset=$bindable<SignaturePreset>('Simple'),onremoved}:{
+    values:Signature[],selected?:number,editing?:boolean,preset?:SignaturePreset,onremoved?:(removed:number,fallback:number)=>void
+  }=$props()
+  let add:Confirm, remove:Confirm
   const current=$derived(values[selected]??values[0])
 
   function key(prefix:string,taken:string[]){
@@ -21,6 +26,12 @@
   function changeType(slot:Slot,value:string){
     const choice=entityTypeChoicesFor(slot.allowedTypes).find(item=>item.value===value)
     if(choice)slot.allowedTypes=[...choice.types]
+  }
+  function removeCurrent(){
+    const removed=selected
+    values.splice(removed,1)
+    selected=Math.max(0,removed-1)
+    onremoved?.(removed,selected)
   }
   function create(){
     const slots=preset==='Group'?[role('participants','Participants','character',2,null)]:
@@ -102,9 +113,9 @@
 
 <Confirm bind:this={add} title="Add assignment signature" action="Add signature" confirm={create}>
   <p>Choose a starting configuration. Every slot remains editable.</p>
-  <div class="row">{#each presets as p}<button type="button" aria-pressed={preset===p} onclick={()=>preset=p}>{p}</button>{/each}</div>
+  <div class="row">{#each signaturePresets as p}<button type="button" aria-pressed={preset===p} onclick={()=>preset=p}>{p}</button>{/each}</div>
 </Confirm>
-<Confirm bind:this={remove} title="Remove signature from draft?" action="Remove signature" confirm={()=>{values.splice(selected,1);selected=Math.max(0,selected-1)}}>
+<Confirm bind:this={remove} title="Remove signature from draft?" action="Remove signature" confirm={removeCurrent}>
   <p>Review will check saved scene assignments and rule references before this can be saved.</p>
 </Confirm>
 
