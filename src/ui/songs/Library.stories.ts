@@ -59,6 +59,34 @@ export const Unidentified: Story = {
   },
 }
 
+export const SelectionAndDetail: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Example Track')
+    const initialHash = window.location.hash
+    const select = canvas.getAllByRole('button', { name: /^Select / })[0]
+    await userEvent.click(select)
+    const inspector = await canvas.findByRole('complementary', { name: 'Inspector' })
+    expect(within(inspector).getByRole('button', { name: 'Open details' })).toBeTruthy()
+    expect(window.location.hash).toBe(initialHash)
+    await userEvent.keyboard('{Escape}')
+    expect(select).toHaveFocus()
+    const link = canvasElement.querySelector<HTMLAnchorElement>('article a.item')!
+    await userEvent.click(link)
+    expect(window.location.hash).not.toBe(initialHash)
+    window.history.replaceState(null, '', initialHash || '#songs')
+  },
+}
+
+export const ListMode: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Example Track')
+    await userEvent.click(canvas.getByRole('button', { name: 'List' }))
+    expect(canvasElement.querySelectorAll('article.list').length).toBeGreaterThan(0)
+  },
+}
+
 export const SongDetail: Story = {
   args: { hash: '#songs/work-a' },
   play: async ({ canvasElement }) => {

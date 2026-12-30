@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, fireEvent } from '@testing-library/svelte'
+import { createRawSnippet } from 'svelte'
 import { detailId } from '../../src/plugin/routes'
 import Card from '../../src/ui/shared/Card.svelte'
 import Confirm from '../../src/ui/shared/Confirm.svelte'
@@ -7,8 +8,10 @@ import Field from '../../src/ui/shared/Field.svelte'
 import Notice from '../../src/ui/shared/Notice.svelte'
 import Review from '../../src/ui/shared/Review.svelte'
 import TagSelector from '../../src/ui/shared/TagSelector.svelte'
+import Workspace from '../../src/ui/shared/Workspace.svelte'
+import Picture from '../../src/ui/taxonomy/Picture.svelte'
 
-afterEach(()=>{cleanup(); vi.restoreAllMocks()})
+afterEach(()=>{cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals()})
 
 test('detail segments decode once and reject invalid paths',()=>{
   expect(detailId('#a/m%2F1','#a')).toBe('m/1')
@@ -141,6 +144,9 @@ test.each(['scene','character','unknown','tag','category','song'] as const)('sep
   const props={variant,title:'Example',meta:'Sample',open,select}
   const view=render(Card,props)
   expect(view.getByRole('article').dataset.kind).toBe(variant)
+  expect(view.container.querySelector('.picture')?.classList.contains('smx-media-well')).toBe(true)
+  expect(view.container.querySelector('.picture')?.classList.contains(variant==='scene'?'smx-media-well--scene':variant==='character'||variant==='unknown'?'smx-media-well--portrait':'smx-media-well--square')).toBe(true)
+  expect(view.container.querySelector('button button,a button,button a')).toBeNull()
   await fireEvent.click(view.getByRole('button',{name:'Select Example'}))
   expect(select).toHaveBeenCalledOnce()
   expect(open).not.toHaveBeenCalled()
@@ -148,4 +154,63 @@ test.each(['scene','character','unknown','tag','category','song'] as const)('sep
   expect(view.getByRole('button',{name:'Select Example'}).getAttribute('aria-pressed')).toBe('true')
   await fireEvent.click(view.getByRole('button',{name:'Example'}))
   expect(open).toHaveBeenCalledOnce()
+})
+
+test('card reserves the media well for missing and failed artwork',async()=>{
+  const view=render(Card,{variant:'scene',title:'Missing',meta:'Sample',open:vi.fn()})
+  expect(view.getByText('No image')).toBeTruthy()
+  await view.rerender({variant:'scene',title:'Failed',meta:'Sample',image:'/missing-art.png',open:vi.fn()})
+  const image=view.container.querySelector('img')!
+  await fireEvent.error(image)
+  expect(view.getByText('No image')).toBeTruthy()
+  expect(view.container.querySelector('.picture')?.classList.contains('smx-media-well--scene')).toBe(true)
+})
+
+test('picture contains artwork inside a well and falls back or reports failure',async()=>{
+  const view=render(Picture,{src:'/local-art.png',alt:'Portrait',fallback:{kind:'character',id:'performer/1'}})
+  expect(view.getByAltText('Portrait')).toBeTruthy()
+  await fireEvent.error(view.getByAltText('Portrait'))
+  expect(view.container.querySelector('[data-cover="character"]')).toBeTruthy()
+  await view.rerender({src:'/local-art-2.png',alt:'Portrait',fallback:undefined})
+  await fireEvent.error(view.getByAltText('Portrait'))
+  expect(view.getByText('Image unavailable')).toBeTruthy()
+})
+
+test('workspace overlay traps textarea and custom tabbable controls, respects dialogs and restores opener',async()=>{
+  vi.stubGlobal('ResizeObserver',class { observe(){} unobserve(){} disconnect(){} })
+  const rects=vi.spyOn(Element.prototype,'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
+  const children=createRawSnippet(()=>({render:()=>`<div><button type="button">Opener</button></div>`}))
+  const filters=createRawSnippet(()=>({render:()=>`<div><p>Filters</p></div>`}))
+  const inspector=createRawSnippet(()=>({render:()=>`<div><label>Note <textarea></textarea></label><a href="#detail">Custom link</a><button type="button">Open details</button></div>`}))
+  const view=render(Workspace,{children,filters,inspector,visible:true})
+  const opener=view.getByRole('button',{name:'Opener'})
+  opener.focus()
+  await view.component.show('Inspector')
+  const panel=view.getByRole('complementary',{name:'Inspector'})
+  expect(panel.getAttribute('data-layout')).toBe('overlay')
+  expect(document.activeElement).toBe(panel)
+  const note=view.getByLabelText('Note'), link=view.getByRole('link',{name:'Custom link'})
+  const controls=Array.from(panel.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]'))
+  const first=controls[0], last=controls.at(-1)!
+  expect(controls).toContain(note)
+  expect(controls).toContain(link)
+  expect(panel.closest('[inert]')).toBeNull()
+  expect(panel.getClientRects().length).toBeGreaterThan(0)
+  const key = (key: string, shiftKey = false) => window.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }))
+  last.focus()
+  key('Tab')
+  expect(document.activeElement).toBe(first)
+  first.focus()
+  key('Tab', true)
+  expect(document.activeElement).toBe(last)
+  const dialog=document.createElement('dialog')
+  dialog.setAttribute('open','')
+  document.body.append(dialog)
+  key('Escape')
+  expect(view.queryByRole('complementary',{name:'Inspector'})).toBeTruthy()
+  dialog.remove()
+  key('Escape')
+  await vi.waitFor(() => expect(view.queryByRole('complementary',{name:'Inspector'})).toBeNull())
+  await vi.waitFor(() => expect(document.activeElement).toBe(opener))
+  rects.mockRestore()
 })

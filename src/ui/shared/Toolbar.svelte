@@ -7,7 +7,7 @@
     minSize?:number,maxSize?:number,step?:number
   }=$props()
 </script>
-<div class="toolbar smx-actions" role="group" aria-label="Display and search">
+<div class="toolbar smx-toolbar" role="group" aria-label="Display and search">
   <input type="search" aria-label={'Search '+label} placeholder={'Search '+label.toLowerCase()+'…'} bind:value={search}/>
   <button onclick={filters}>Filters ({count})</button>
   <select aria-label="Sort" bind:value={sort}>{#each sorts as option}<option>{option}</option>{/each}</select>
@@ -22,9 +22,10 @@
 </div>
 <style>
   .toolbar { margin-bottom:var(--space-3) }
-  label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); font-variant-numeric:tabular-nums }
-  input[type=search] { width:min(300px,100%) }
-  input[type=range] { width:88px }
+  label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); font-variant-numeric:tabular-nums; min-width:0 }
+  input[type=search] { width:min(300px,100%); min-width:0 }
+  input[type=range] { width:88px; max-width:100% }
+  select { min-width:0 }
   .push { margin-left:auto }
   @media(max-width:1100px) { .push { margin-left:0 } }
 </style>

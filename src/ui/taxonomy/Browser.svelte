@@ -148,21 +148,34 @@
     {#snippet inspector()}
       {#if inspected}
         {@const row=inspected}
-        <Picture src={row.src} fallback={{kind:'tag',id:folders?'category/'+row.id:row.id}}/>
-        <h2 class="smx-section-title">{row.title}</h2><p class="smx-meta">{row.meta}</p><p>{row.description}</p>
-        <a class="smx-button-link" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
-        <a class="smx-button-link" href={row.href} onclick={()=>remember(row)}>Open details →</a>
+        <div class="smx-inspector-art smx-inspector-art--square smx-media-well smx-media-well--square">
+          <Picture src={row.src} fallback={{kind:'tag',id:folders?'category/'+row.id:row.id}}/>
+        </div>
+        <h2 class="smx-section-title">{row.title}</h2>
+        <p class="smx-meta">{row.meta}</p>
+        {#if row.description}<p>{row.description}</p>{/if}
+        <div class="smx-actions">
+          <a class="smx-button-link" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
+          <a class="smx-button-link smx-button-link--primary" href={row.href} onclick={()=>remember(row)}>Open details →</a>
+        </div>
       {:else}<Notice kind="empty" message="No matching items."/>{/if}
     {/snippet}
     {#if current}
       <section class="smx-page">
-        <div class="bar">
-          <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{title}</h1>
-          <small class="smx-meta smx-numeric">{items.length} items</small>
-          <a class="smx-action-link" href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
-          {#if !tree}<a class="smx-action-link" href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
-          {#if route===all}<a class="smx-action-link" href={mappings}>Catalog mappings</a>{/if}
-          <div class="actions smx-actions">
+        {#if node}
+          <Breadcrumbs ancestors={[{label:'Categories',href:categories},...trail.slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
+        {/if}
+        <header class="smx-page-head">
+          <div class="smx-title-block">
+            <div class="smx-title-row">
+              <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{title}</h1>
+              <span class="smx-meta smx-numeric">{items.length} items</span>
+            </div>
+          </div>
+          <div class="smx-actions actions">
+            <a class="smx-action-link" href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
+            {#if !tree}<a class="smx-action-link" href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
+            {#if route===all}<a class="smx-action-link" href={mappings}>Catalog mappings</a>{/if}
             {#if node}<a class="smx-button-link" href={withOrigin(editCategory(node.id),route)}>Edit category</a>{/if}
             {#if folders}
               <a class="smx-button-link smx-button-link--primary" href={withOrigin(manage,route)}><span aria-hidden="true">+ </span>Add category</a>
@@ -170,11 +183,10 @@
               <a class="smx-button-link smx-button-link--primary" href={withOrigin(addTag,route)}><span aria-hidden="true">+ </span>Add tag</a>
             {/if}
           </div>
-        </div>
+        </header>
         {#if node}
-          <Breadcrumbs ancestors={[{label:'Categories',href:categories},...trail.slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
-          <p>{node.description} · {index.members.get(node.id)?.size} distinct tags</p>
-          {#if node.secondary.length}<p>Also under
+          <p class="smx-meta">{node.description} · {index.members.get(node.id)?.size} distinct tags</p>
+          {#if node.secondary.length}<p class="smx-meta">Also under
             {#each node.secondary as id}<a class="smx-action-link" href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
           </p>{/if}
         {/if}
@@ -185,29 +197,23 @@
             {#if tree}<button aria-pressed={!treeMode} onclick={()=>treeMode=false}>Visual</button><button aria-pressed={treeMode} onclick={()=>treeMode=true}>Tree</button>{/if}
           {/snippet}
         </Toolbar>
-        {#if current.filter}
-          <div class="bar">
-            <button onclick={()=>apply('')}>{index.byId.get(current.filter)?.label??'Uncategorized'} ×</button>
-            <button onclick={()=>apply('')}>Clear all</button>
+        {#if current.filter || current.search}
+          <div class="smx-applied" role="group" aria-label="Applied filters and search">
+            {#if current.search}<button onclick={()=>{current.search='';current.page=1}}>Search · {current.search} ×</button>{/if}
+            {#if current.filter}<button onclick={()=>apply('')}>{index.byId.get(current.filter)?.label??'Uncategorized'} ×</button>{/if}
+            <button onclick={()=>{current.search='';apply('')}}>Clear all</button>
           </div>
         {/if}
         {#if bulk && items.length}
           <fieldset>
             <legend>Assign selected tags · {chosen.length} selected</legend>
-            <div class="bar">
+            <div class="smx-actions">
               <button onclick={()=>chosen=visible.map(row=>row.id)}>Select visible</button>
               <button onclick={()=>chosen=[]}>Clear selection</button>
             </div>
             <Links categories={data.categories} bind:primary bind:secondary/>
             <button data-primary disabled={!chosen.length} onclick={classify}>Review assignment</button>
           </fieldset>
-        {/if}
-        {#if current.paged}
-          <div class="bar">
-            <button disabled={page===1} onclick={()=>current.page=page-1}>Previous</button>
-            Page {page} of {pages}
-            <button disabled={page===pages} onclick={()=>current.page=page+1}>Next</button>
-          </div>
         {/if}
         {#if tree}
           <div hidden={!treeMode||!!current.search.trim()}>
@@ -230,17 +236,21 @@
         {:else}
           <Notice kind="empty" message={current.search||current.filter?'No matching items.':folders?'No categories here. Use Add category to add one.':bulk?'No unassigned tags.':'No tags here.'}/>
         {/if}
+        {#if current.paged}
+          <div class="smx-pager">
+            <button disabled={page===1} onclick={()=>current.page=page-1}>Previous</button>
+            <span class="smx-meta smx-numeric">Page {page} of {pages}</span>
+            <button disabled={page===pages} onclick={()=>current.page=page+1}>Next</button>
+          </div>
+        {/if}
       </section>
     {/if}
   </Workspace>
 </div>
 
 <style>
-  .bar { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; margin-bottom:var(--space-3) }
-  .bar h1 { margin-right:4px }
-  .actions { margin-left:auto }
-  small,p { color:var(--sub) }
-  fieldset { display:grid; min-width:0; gap:var(--space-2); margin:0 0 var(--space-3); border:var(--border-width) solid var(--line); padding:var(--space-3); max-width:760px }
-  .bar+fieldset { margin-top:var(--space-3) }
-  @media(max-width:700px){.actions { margin-left:0 }}
+  .actions { justify-content:flex-end }
+  .smx-page > p { margin:0; overflow-wrap:anywhere }
+  fieldset { display:grid; min-width:0; gap:var(--space-2); margin:0; border:var(--border-width) solid var(--line); padding:var(--space-3); max-width:760px }
+  @media(max-width:700px){.actions { justify-content:flex-start }}
 </style>

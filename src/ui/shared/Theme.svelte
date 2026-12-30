@@ -158,10 +158,30 @@
   }
 
   /* Shared layout and form conventions. */
-  .theme :global(.smx-page) { padding:var(--margin); display:grid; gap:var(--space-4); min-width:0 }
+  .theme :global(.smx-page) { padding:var(--margin); display:grid; gap:var(--space-4); min-width:0; overflow-wrap:anywhere }
   .theme :global(.smx-page-head) {
     display:flex; align-items:flex-start; justify-content:space-between;
     gap:var(--space-3); flex-wrap:wrap; min-width:0;
+  }
+  .theme :global(.smx-title-block) { display:grid; gap:var(--space-1); min-width:0 }
+  .theme :global(.smx-title-row) {
+    display:flex; align-items:baseline; gap:var(--space-1) var(--space-3); flex-wrap:wrap; min-width:0;
+  }
+  .theme :global(.smx-section-head) {
+    display:flex; align-items:center; gap:var(--space-2) var(--space-3);
+    flex-wrap:wrap; min-width:0;
+  }
+  .theme :global(.smx-toolbar) {
+    display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;
+    margin-bottom:var(--space-3); min-width:0;
+  }
+  .theme :global(.smx-applied) {
+    display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;
+    margin-bottom:var(--space-3); min-width:0;
+  }
+  .theme :global(.smx-pager) {
+    display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;
+    margin-top:var(--space-4); color:var(--sub); min-width:0;
   }
   .theme :global(.smx-actions) {
     display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; min-width:0;
@@ -245,16 +265,36 @@
   .theme :global(.smx-option[data-selected] .smx-option-check),
   .theme :global(.smx-option[aria-selected=true] .smx-option-check) { visibility:visible }
   .theme :global(.smx-media-well) {
-    position:relative; display:grid; place-items:center; overflow:hidden; min-width:0;
+    position:relative; display:grid; place-items:center; overflow:hidden; min-width:0; min-height:0;
     background:var(--raised); color:var(--sub); border-radius:var(--radius-media);
     font-size:var(--text-meta); line-height:var(--leading-meta);
   }
-  .theme :global(.smx-media-well > :is(img,svg)) {
-    width:100%; height:100%; object-fit:contain; display:block;
+  .theme :global(.smx-media-well > :is(img,svg,video)) {
+    width:100%; height:100%; min-width:0; min-height:0; object-fit:contain; display:block;
+  }
+  .theme :global(.smx-media-well > .smx-picture) {
+    width:100%; height:100%; aspect-ratio:auto; min-width:0; min-height:0;
   }
   .theme :global(.smx-media-well--scene) { aspect-ratio:var(--ratio-scene) }
   .theme :global(.smx-media-well--portrait) { aspect-ratio:var(--ratio-portrait) }
   .theme :global(.smx-media-well--square) { aspect-ratio:var(--ratio-square) }
+  .theme :global(.smx-picture) {
+    display:grid; place-items:center; width:100%; min-width:0; overflow:hidden;
+    color:var(--sub); font-size:var(--text-meta); line-height:var(--leading-meta);
+  }
+  .theme :global(.smx-picture > :is(img,svg)) {
+    width:100%; height:100%; min-width:0; min-height:0; object-fit:contain; display:block;
+  }
+  .theme :global(.smx-media-fallback) {
+    padding:var(--space-2); text-align:center; color:var(--sub);
+    font-size:var(--text-meta); line-height:var(--leading-meta);
+  }
+  .theme :global(.smx-inspector-art) {
+    width:100%; min-width:0; max-width:160px; margin-bottom:var(--space-2);
+  }
+  .theme :global(.smx-inspector-art--scene) { max-width:220px }
+  .theme :global(.smx-inspector-art--portrait) { max-width:128px }
+  .theme :global(.smx-inspector-art--square) { max-width:150px }
 
   /* Breadcrumbs, true tabs and current steps. */
   .theme :global(.smx-breadcrumbs) {

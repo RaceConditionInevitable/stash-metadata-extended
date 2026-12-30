@@ -2,10 +2,21 @@ import type { Meta, StoryObj } from '@storybook/svelte-vite'
 
 import References from './References.svelte'
 import { noop, sampleIdentifiedCharacter } from '../../../.storybook/storyFixtures'
+import { STORY_PNG_BASE64, STORY_PNG_KEY } from '../../../.storybook/mockData'
 
-const item = {
+const timestampOnly = {
   ...sampleIdentifiedCharacter,
   references: [{ timestamp: 1.5 }],
+}
+
+const framed = {
+  ...sampleIdentifiedCharacter,
+  references: [{ assetId: STORY_PNG_KEY, timestamp: 1.5 }],
+}
+
+const unknownReference = {
+  ...sampleIdentifiedCharacter,
+  references: [{ assetId: 'unsaved-reference', timestamp: 1.5 }],
 }
 
 const meta = {
@@ -20,7 +31,7 @@ const meta = {
     working: { control: false },
   },
   args: {
-    item,
+    item: timestampOnly,
     uploads: [],
     editing: true,
     add: noop,
@@ -36,4 +47,17 @@ export const Editing: Story = {}
 
 export const Readonly: Story = {
   args: { editing: false },
+}
+
+export const FramedReference: Story = {
+  args: {
+    item: framed,
+    uploads: [{ key: STORY_PNG_KEY, data: STORY_PNG_BASE64 }],
+  },
+}
+
+export const UnknownImageReference: Story = {
+  args: {
+    item: unknownReference,
+  },
 }

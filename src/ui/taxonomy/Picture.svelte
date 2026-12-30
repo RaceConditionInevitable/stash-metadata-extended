@@ -25,14 +25,15 @@
   })
   const url=$derived(src.startsWith('png:')?loaded:src)
 </script>
-<span bind:this={host}>
+<span class="smx-picture" bind:this={host}>
   {#if (!src || failed) && fallback}
     <Cover {...fallback}/>
-  {:else if failed || !src}Image unavailable
+  {:else if failed || !src}
+    <span class="smx-media-fallback">Image unavailable</span>
   {:else if url}<img src={url} {alt} onerror={()=>failed=true}/>
-  {:else}Loading image…{/if}
+  {:else}<span class="smx-media-fallback">Loading image…</span>{/if}
 </span>
 <style>
-  span { display:grid; place-items:center; width:100%; aspect-ratio:1; color:var(--sub); font-size:12px }
-  img { width:100%; height:100%; min-height:0; object-fit:contain; display:block; aspect-ratio:1 }
+  .smx-picture { aspect-ratio:var(--ratio-square) }
+  .smx-picture > img { width:100%; height:100%; min-height:0; object-fit:contain; display:block }
 </style>

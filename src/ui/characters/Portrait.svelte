@@ -5,8 +5,8 @@
   import Picture from '../taxonomy/Picture.svelte'
   import Card from '../shared/Card.svelte'
   import {characterName} from '../../core/identity'
-  let {entry,open,list=false,select,selected=false,caption,badge,uploads=[]}:{
-    caption?:string,badge?:string,uploads?:Upload[],
+  let {entry,open,href,list=false,select,selected=false,caption,badge,uploads=[]}:{
+    caption?:string,badge?:string,uploads?:Upload[],href?:string,
     entry:Entry,open?:()=>void,list?:boolean,select?:()=>void,selected?:boolean
   }=$props()
   const visual=$derived(portraitVisual(entry,uploads))
@@ -17,7 +17,7 @@
   const meta=$derived(context+' · #'+entry.scene+' '+entry.title+' · '+identity)
 </script>
 <Card variant="character" title={entry.look?.label??name}
-  image={visual.native} {open} {list} {select} {selected} {badge} meta={caption??meta}>
+  image={visual.native} {open} {href} {list} {select} {selected} {badge} meta={caption??meta}>
   {#snippet art()}
     <Picture src={visual.source} fallback={visual.fallback}/>
   {/snippet}

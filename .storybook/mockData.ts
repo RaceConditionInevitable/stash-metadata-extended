@@ -341,7 +341,10 @@ function buildScenes(scenario: MockScenario, baseDoc: Scene, tagIds: Map<string,
       const performerId = performerCount ? String((index % performerCount) + 1) : undefined
       doc = minimalDocument(id, duration, mode, performerId)
       // Give some scenes native links that are not represented in the local roster.
-      if (index === 1 && performerCount) doc.characters = []
+      if (index === 1 && performerCount) {
+        doc.characters = []
+        doc.reviewStates = doc.reviewStates.filter(review => !['character', 'appearance'].includes(review.entity.type))
+      }
     }
     if (index === 0) {
       // Scene 0 retains the fixture's native links and the fixture's local evidence.

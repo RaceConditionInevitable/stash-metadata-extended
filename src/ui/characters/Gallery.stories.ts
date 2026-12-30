@@ -45,6 +45,28 @@ export const FilterInteraction: Story = {
   },
 }
 
+export const Inspection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Rin')
+    const select = canvas.getAllByRole('button', { name: /^Select / })[0]
+    await userEvent.click(select)
+    const inspector = await canvas.findByRole('complementary', { name: 'Inspector' })
+    expect(within(inspector).getByRole('button', { name: 'Open details' })).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(select).toHaveFocus()
+  },
+}
+
+export const ListMode: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Rin')
+    await userEvent.click(canvas.getByRole('button', { name: 'List' }))
+    expect(canvasElement.querySelectorAll('article.list').length).toBeGreaterThan(0)
+  },
+}
+
 export const LargeDataset: Story = {
   parameters: parameters('large'),
   play: async ({ canvasElement }) => {

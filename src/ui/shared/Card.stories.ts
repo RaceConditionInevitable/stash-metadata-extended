@@ -1,44 +1,29 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
-import { createRawSnippet } from 'svelte'
+import { waitFor } from 'storybook/test'
 
-import Card from './Card.svelte'
-import { cover, type CoverKind } from './covers'
+import CardHarness from '../../../.storybook/CardHarness.svelte'
 
 const noop = () => {}
 
-type CardVariant = 'scene' | 'character' | 'unknown' | 'tag' | 'category' | 'song' | 'media' | 'entity'
-
-const coverKinds: Record<CardVariant, CoverKind> = {
-  scene: 'scene',
-  media: 'scene',
-  character: 'character',
-  unknown: 'character',
-  entity: 'character',
-  tag: 'tag',
-  category: 'tag',
-  song: 'tag',
-}
-
-function placeholder(variant: CardVariant, id: string) {
-  return createRawSnippet(() => ({
-    render: () => `<img src="${cover(coverKinds[variant], id)}" alt="" />`,
-  }))
-}
-
 const meta = {
   title: 'Shared/Card',
-  component: Card,
+  component: CardHarness,
   tags: ['autodocs'],
   parameters: {
     layout: 'centered',
     docs: {
       description: {
         component:
-          'Shared media/entity card for scene, character, tag, category, song, media and entity collections. Supports static, link, button and separate select actions, plus list mode, selected/current state, badges, durations, descriptions and generated placeholder cover art.',
+          'Shared media/entity card for scene, character, tag, category, song, media and entity collections. Supports static, link, button and separate select actions, plus list mode, selected/current state, badges, durations, descriptions and production Cover/Picture artwork with missing and failed fallbacks.',
       },
     },
   },
   argTypes: {
+    artMode: {
+      control: { type: 'select' },
+      options: ['cover', 'picture', 'none'],
+      description: 'Production artwork snippet used inside the reserved media well.',
+    },
     variant: {
       control: { type: 'select' },
       options: ['scene', 'character', 'unknown', 'tag', 'category', 'song', 'media', 'entity'],
@@ -48,7 +33,6 @@ const meta = {
     meta: { control: 'text' },
     href: { control: 'text' },
     image: { control: 'text' },
-    art: { control: false },
     open: { control: false },
     select: { control: false },
     selected: { control: 'boolean' },
@@ -60,14 +44,14 @@ const meta = {
     actionLabel: { control: 'text' },
   },
   args: {
+    artMode: 'cover',
     variant: 'scene',
     title: 'Night Signal',
     meta: 'Metadata Band · 2 recordings',
-    art: placeholder('scene', 'scene-night-signal'),
     open: noop,
     select: noop,
   },
-} satisfies Meta<typeof Card>
+} satisfies Meta<typeof CardHarness>
 
 export default meta
 type Story = StoryObj<typeof meta>
@@ -77,7 +61,6 @@ export const SceneCard: Story = {
     variant: 'scene',
     title: 'Night Signal',
     meta: 'Metadata Band · 2 recordings',
-    art: placeholder('scene', 'scene-night-signal'),
     duration: '0:42',
     badge: 'Current',
     description: 'Scene card with duration, badge, description and separate open and select actions.',
@@ -91,7 +74,7 @@ export const CharacterCard: Story = {
     variant: 'character',
     title: 'SMX Ada',
     meta: 'Identified · 2 appearances',
-    art: placeholder('character', 'performer/ada'),
+    artMode: 'picture',
     badge: 'Identified',
     description: 'Portrait-oriented character card with a secondary status badge.',
   },
@@ -102,7 +85,7 @@ export const UnknownCharacterCard: Story = {
     variant: 'unknown',
     title: 'Unknown 1',
     meta: 'Sample solo · 1 appearance',
-    art: placeholder('unknown', 'scene-solo/unknown-1'),
+    artMode: 'picture',
     badge: 'Unidentified',
     description: 'Unknown character card using the portrait ratio.',
   },
@@ -113,7 +96,7 @@ export const TagCard: Story = {
     variant: 'tag',
     title: 'Glasses',
     meta: 'Clothing / Accessories',
-    art: placeholder('tag', 'tag/glasses'),
+    artMode: 'picture',
     badge: 'Catalog',
     description: 'Square tag card with a generated placeholder illustration.',
   },
@@ -124,7 +107,7 @@ export const CategoryCard: Story = {
     variant: 'category',
     title: 'Clothing',
     meta: 'Branch category',
-    art: placeholder('category', 'category/clothing'),
+    artMode: 'picture',
     description: 'Square category card with title, metadata and description.',
   },
 }
@@ -134,7 +117,7 @@ export const SongCard: Story = {
     variant: 'song',
     title: 'Night Signal',
     meta: 'Metadata Band · 2 recordings',
-    art: placeholder('song', 'song/work-a'),
+    artMode: 'picture',
     href: '#songs/work-a',
     selected: true,
     description: 'Linked song card with a separate pressed selection control.',
@@ -146,7 +129,6 @@ export const MediaCard: Story = {
     variant: 'media',
     title: 'solo.mp4',
     meta: '320 × 180 · 3.0 s',
-    art: placeholder('media', 'media/solo'),
     duration: '0:03',
     badge: 'Scene',
     description: '16:9 media card with duration overlay and badge.',
@@ -158,7 +140,7 @@ export const EntityCard: Story = {
     variant: 'entity',
     title: 'Planning work',
     meta: '2 recordings',
-    art: placeholder('entity', 'entity/planning-work'),
+    artMode: 'picture',
     description: 'Generic entity card using the portrait ratio.',
   },
 }
@@ -168,7 +150,6 @@ export const ListRow: Story = {
     variant: 'scene',
     title: 'Night Signal',
     meta: 'Metadata Band · 2 recordings',
-    art: placeholder('scene', 'scene-night-signal'),
     duration: '0:42',
     description: 'List mode uses a compact 64px thumbnail row.',
     list: true,
@@ -177,12 +158,22 @@ export const ListRow: Story = {
   },
 }
 
+export const PortraitListRow: Story = {
+  args: {
+    variant: 'character',
+    title: 'SMX Ada',
+    meta: 'Identified · 2 appearances',
+    artMode: 'picture',
+    list: true,
+    description: 'Portrait list rows keep the 2:3 ratio inside the 64px media well.',
+  },
+}
+
 export const LinkOnly: Story = {
   args: {
     variant: 'scene',
     title: 'Archived Work',
     meta: 'Archive Artist · 1 recording',
-    art: placeholder('scene', 'scene-work-c'),
     href: '#songs/work-c',
     open: undefined,
     select: undefined,
@@ -195,9 +186,45 @@ export const StaticCard: Story = {
     variant: 'tag',
     title: 'Draft',
     meta: 'No actions',
-    art: placeholder('tag', 'tag/draft'),
+    artMode: 'picture',
     open: undefined,
     select: undefined,
     description: 'Static card rendered as non-interactive content.',
+  },
+}
+
+export const MissingArtwork: Story = {
+  args: {
+    variant: 'scene',
+    title: 'Missing artwork',
+    meta: 'No stored image · generated fallback unavailable',
+    artMode: 'none',
+    description: 'Missing artwork keeps the reserved 16:9 well and visible fallback text.',
+  },
+}
+
+export const FailedArtwork: Story = {
+  args: {
+    variant: 'scene',
+    title: 'Failed artwork',
+    meta: 'Image request failed · production Cover fallback',
+    image: '/__missing__/card-artwork.png',
+    description: 'A failed image request falls back to the production generated cover.',
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      if (!canvasElement.querySelector('[data-cover="scene"]')) throw new Error('Fallback cover not rendered yet')
+    })
+  },
+}
+
+export const LongTitle: Story = {
+  parameters: { layout: 'padded' },
+  args: {
+    variant: 'scene',
+    title: 'A deliberately long scene title that must truncate without moving or overflowing its neighbours',
+    meta: '2026-12-27 · 1080p · Metadata Band · Extended performer, character and soundtrack metadata',
+    actionLabel: 'Open a deliberately long scene title that must truncate without moving or overflowing its neighbours',
+    description: 'Long names and metadata remain contained in both grid and list layouts without page overflow.',
   },
 }

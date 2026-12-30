@@ -117,7 +117,7 @@
     {@const allowed=eligible.has(d.key)}
     {@const a=art.get(d.key)}
     <li><button class="select tag" disabled={!allowed} title={!allowed?'Tag is incompatible with the selected context':undefined} aria-pressed={active} aria-label={'Select tag '+d.displayName+' '+d.key} onclick={()=>pickTag(d.key)}>
-      {#if showArtwork}<span class="thumbnail"><Picture src={a?.native??image(a?.artwork)} fallback={{kind:'tag',id:d.key}}/></span>
+      {#if showArtwork}<span class="thumbnail smx-media-well smx-media-well--square"><Picture src={a?.native??image(a?.artwork)} fallback={{kind:'tag',id:d.key}}/></span>
       {:else}<span aria-hidden="true">#</span>{/if}
       <strong>{d.displayName}</strong><small class:search-result={!!query.trim()} title={locations(d)+' · '+d.key}>{allowed?tagCaption(d):'Incompatible'}{query.trim()&&showKeys?' · '+locations(d):''}</small><span class="mark" aria-hidden="true">{active?'✓':'+'}</span>
     </button></li>
@@ -130,17 +130,17 @@
   <li>
     <div class="folder-row">
       {#if row.kind==='branch'||showsTags}
-        <button class="expand" aria-label={(showing?'Collapse ':'Expand ')+row.label} aria-expanded={showing} onclick={()=>toggleFolder(path)}>{showing?'▾':'▸'}</button>
+        <button class="expand smx-icon-button smx-icon-button--compact" aria-label={(showing?'Collapse ':'Expand ')+row.label} aria-expanded={showing} onclick={()=>toggleFolder(path)}>{showing?'▾':'▸'}</button>
       {:else}<span class="space"></span>{/if}
       {#if selectsCategory}
         <button class="select" disabled={!allowed} title={!allowed?'No compatible tags for this context':undefined} aria-pressed={selected===row.id} aria-label={'Select category '+row.label} onclick={()=>{browse(path);if(collection) changePath?.(path);void pick(row.id)}}>
-          {#if showArtwork}<span class="thumbnail"><Picture src={image(row.artwork)} fallback={{kind:'tag',id:'category/'+row.id}}/></span>
+          {#if showArtwork}<span class="thumbnail smx-media-well smx-media-well--square"><Picture src={image(row.artwork)} fallback={{kind:'tag',id:'category/'+row.id}}/></span>
           {:else}<span class="folder-icon" aria-hidden="true"></span>{/if}
           <strong>{row.label}</strong><small>{allowed?(row.kind==='branch'?'Branch':'Leaf')+' · '+(counts.get(row.id)?.size??0)+' tags':'No compatible tags'}</small><span class="mark" aria-hidden="true">{selected===row.id?'✓':collection?'›':'+'}</span>
         </button>
       {:else}
         <button class="select" disabled={!allowed} title={!allowed?'No compatible tags for this context':undefined} aria-expanded={showing} aria-label={row.label+' '+(allowed?(row.kind==='branch'?'Branch':'Leaf'):'No compatible tags')} onclick={()=>toggleFolder(path)}>
-          {#if showArtwork}<span class="thumbnail"><Picture src={image(row.artwork)} fallback={{kind:'tag',id:'category/'+row.id}}/></span>
+          {#if showArtwork}<span class="thumbnail smx-media-well smx-media-well--square"><Picture src={image(row.artwork)} fallback={{kind:'tag',id:'category/'+row.id}}/></span>
           {:else}<span class="folder-icon" aria-hidden="true"></span>{/if}
           <strong>{row.label}</strong><small>{allowed?(row.kind==='branch'?'Branch':'Leaf')+' · '+(counts.get(row.id)?.size??0)+' tags':'No compatible tags'}</small>
         </button>
@@ -208,9 +208,9 @@
       <ul class="roots">
         {#each roots as row (row.id)}{@render folder(row,[row.id])}{:else}<li class="empty">No categories configured</li>{/each}
         {#if showsTags&&(kind!=='selection'||uncategorized.length>0)}
-          <li><div class="folder-row"><button class="expand" aria-label="Expand uncategorized" aria-expanded={expanded.includes('uncategorized')} onclick={()=>{toggle('uncategorized');path=['uncategorized']}}>{expanded.includes('uncategorized')?'▾':'▸'}</button>
+          <li><div class="folder-row"><button class="expand smx-icon-button smx-icon-button--compact" aria-label="Expand uncategorized" aria-expanded={expanded.includes('uncategorized')} onclick={()=>{toggle('uncategorized');path=['uncategorized']}}>{expanded.includes('uncategorized')?'▾':'▸'}</button>
             <button class="select" disabled={!available.has('uncategorized')} onclick={()=>{toggle('uncategorized');path=['uncategorized']}}>
-              {#if showArtwork}<span class="thumbnail"><Picture fallback={{kind:'tag',id:'category/uncategorized'}}/></span>
+              {#if showArtwork}<span class="thumbnail smx-media-well smx-media-well--square"><Picture fallback={{kind:'tag',id:'category/uncategorized'}}/></span>
               {:else}<span class="folder-icon" aria-hidden="true"></span>{/if}
               <strong>Uncategorized</strong>{#if !available.has('uncategorized')}<small>No compatible tags</small>{/if}
             </button></div>

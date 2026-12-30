@@ -668,7 +668,7 @@
     <h1>Song not found</h1>
     <Notice kind="missing" message="This song or recording address is invalid."/>
   {:else if route.kind==='unknown'}
-    <div class="header smx-page-head"><div class="title"><h1 class="smx-page-title">Unidentified Songs</h1></div>
+    <div class="header smx-page-head"><div class="smx-title-block"><div class="smx-title-row"><h1 class="smx-page-title">Unidentified Songs</h1></div></div>
       <div class="actions smx-actions"><a class="smx-action-link" href="#songs">Songs</a></div></div>
     {#if usageError}<Notice kind="error" message={usageError} retry={retryUsage}/>
     {:else if !usage && !usageLoading}<Notice kind="loading" message="Reading unidentified song usages…"/>
@@ -689,8 +689,10 @@
     {/if}
   {:else if route.kind==='collection'}
     <div class="header smx-page-head">
-      <div class="title"><h1 tabindex="-1" bind:this={heading} class="smx-page-title">Songs</h1>
-        {#if catalog}<span aria-live="polite">{rows.length} / {catalog.songs.length} {catalog.songs.length===1?'song':'songs'}</span>{/if}</div>
+      <div class="smx-title-block"><div class="smx-title-row">
+        <h1 tabindex="-1" bind:this={heading} class="smx-page-title">Songs</h1>
+        {#if catalog}<span class="smx-meta smx-numeric" aria-live="polite">{rows.length} / {catalog.songs.length} {catalog.songs.length===1?'song':'songs'}</span>{/if}
+      </div></div>
       <div class="actions smx-actions">
         <a class="smx-button-link" href="#unknown-songs">Unidentified Songs</a>
         {#if catalog&&!edit}
@@ -718,21 +720,22 @@
         {/snippet}
         {#snippet inspector()}
           {#if selectedSong&&catalog}
-            <div class="inspector-art"><Picture src={selectedSong.artwork??undefined} fallback={{kind:'tag',id:selectedSong.id}}/></div>
-            <h2>{selectedSong.title}</h2>
-            <p>{selectedSong.artists.join(', ')||'Artist not recorded'}</p>
-            <p>{recordingsFor(catalog.recordings,selectedSong.id).length} {recordingsFor(catalog.recordings,selectedSong.id).length===1?'recording':'recordings'} · {selectedSong.archived?'Archived':'Active'}</p>
+            <div class="smx-inspector-art smx-inspector-art--square smx-media-well smx-media-well--square"><Picture src={selectedSong.artwork??undefined} fallback={{kind:'tag',id:selectedSong.id}}/></div>
+            <h2 class="smx-section-title">{selectedSong.title}</h2>
+            <p class="smx-meta">{selectedSong.artists.join(', ')||'Artist not recorded'}</p>
+            <p class="smx-meta">{recordingsFor(catalog.recordings,selectedSong.id).length} {recordingsFor(catalog.recordings,selectedSong.id).length===1?'recording':'recordings'} · {selectedSong.archived?'Archived':'Active'}</p>
             {#if selectedSong.description}<p>{selectedSong.description}</p>{/if}
-            <button data-primary onclick={()=>openSong(selectedSong!.id)}>Open details</button>
-          {:else}<p>No song selected.</p>{/if}
+            <div class="smx-actions"><button data-primary onclick={()=>openSong(selectedSong!.id)}>Open details</button></div>
+          {:else}<p class="smx-meta">No song selected.</p>{/if}
         {/snippet}
         <Toolbar label="Songs" bind:search bind:sort sorts={songOrders} bind:list bind:size
           minSize={100} maxSize={300} step={10} count={filterCount}
           filters={()=>workspace?.show('Filters')} inspect={()=>workspace?.show('Inspector')}/>
         {#if filterCount||search}
-          <div class="row applied">
+          <div class="smx-applied" role="group" aria-label="Applied filters and search">
+            {#if search}<button onclick={()=>{search='';page=1}}>Search · {search} ×</button>{/if}
             {#if showArchived}<button onclick={()=>{showArchived=false;archiveDraft=false;page=1}}>Archived included ×</button>{/if}
-            {#if filterCount||search}<button onclick={clearAll}>Clear all</button>{/if}
+            <button onclick={clearAll}>Clear all</button>
           </div>
         {/if}
         <div class="results" bind:this={grid} role="region" aria-label="Song results"
@@ -752,9 +755,9 @@
             {:else}<Notice kind="empty" message={search||filterCount?'No songs match the current filters.':'No songs in the catalog yet. Add a song to begin.'}/>{/each}
           </MediaGrid>
         </div>
-        <div class="pager">
+        <div class="smx-pager">
           <button disabled={currentPage<=1} onclick={()=>void turn(currentPage-1)}>Previous</button>
-          <span>Page {currentPage} of {pages}</span>
+          <span class="smx-meta smx-numeric">Page {currentPage} of {pages}</span>
           <button disabled={currentPage>=pages} onclick={()=>void turn(currentPage+1)}>Next</button>
         </div>
       </Workspace>
@@ -783,24 +786,28 @@
       <div class="work">
         <div class="work-art smx-media-well smx-media-well--square"><Picture src={currentSong.artwork??undefined} fallback={{kind:'tag',id:currentSong.id}} alt={'Artwork for '+currentSong.title}/></div>
         <div class="work-copy">
-          <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{currentSong.title}</h1>
-          <p class="credits">{currentSong.artists.join(', ')||'Artist not recorded'}</p>
-          <p>{songRecordings.length} {songRecordings.length===1?'recording':'recordings'}</p>
+          <div class="smx-page-head">
+            <div class="smx-title-block">
+              <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{currentSong.title}</h1>
+              <p class="credits">{currentSong.artists.join(', ')||'Artist not recorded'}</p>
+              <p class="smx-meta">{songRecordings.length} {songRecordings.length===1?'recording':'recordings'}</p>
+            </div>
+            <div class="smx-actions"><button data-action="edit-song" onclick={()=>editSong(currentSong)}>Edit song</button></div>
+          </div>
           {#if currentSong.archived}<Notice kind="partial" message="Archived song"/> {/if}
-          {#if currentSong.aliases?.length}<p><strong>Aliases</strong> · {currentSong.aliases.join(', ')}</p>{/if}
+          {#if currentSong.aliases?.length}<p class="smx-meta"><strong>Aliases</strong> · {currentSong.aliases.join(', ')}</p>{/if}
           {#if currentSong.description}<p class="description">{currentSong.description}</p>{/if}
-          {#if currentSong.release}<p><strong>Release</strong> · {currentSong.release}</p>{/if}
-          {#if currentSong.rating}<p><strong>Rating</strong> · {currentSong.rating}/100</p>{/if}
+          {#if currentSong.release}<p class="smx-meta"><strong>Release</strong> · {currentSong.release}</p>{/if}
+          {#if currentSong.rating}<p class="smx-meta"><strong>Rating</strong> · {currentSong.rating}/100</p>{/if}
           {#if currentSong.links?.length}
             <ul class="links">{#each currentSong.links as link}<li><a href={link} target="_blank" rel="noopener noreferrer">{link}</a></li>{/each}</ul>
           {/if}
           {#if currentSong.tags?.length}<div class="tag-row">{#each currentSong.tags as key (key)}<TagChip label={tagName(key)}/>{/each}</div>{/if}
-          <div class="actions smx-actions"><button data-action="edit-song" onclick={()=>editSong(currentSong)}>Edit song</button></div>
         </div>
       </div>
 
       <section class="recordings" aria-label="Recordings">
-        <div class="section-head"><h2 class="smx-section-title">Recordings</h2><button data-action="add-recording" onclick={()=>addRecording(currentSong)}>Add recording</button></div>
+        <div class="section-head smx-section-head"><h2 class="smx-section-title">Recordings</h2><button data-action="add-recording" onclick={()=>addRecording(currentSong)}>Add recording</button></div>
         {#if songRecordings.length}
           <MediaGrid size={180}>
             {#each songRecordings as recording (recording.id)}
@@ -819,7 +826,10 @@
 
       {#if selectedRecording}
         <section class="recording-details" aria-label={`${selectedRecording.version} recording details`}>
-          <h2 class="smx-section-title">{selectedRecording.version} · Recording details</h2>
+          <div class="section-head smx-section-head">
+            <h2 class="smx-section-title">{selectedRecording.version} · Recording details</h2>
+            <button data-action="edit-recording" onclick={()=>editRecording(currentSong,selectedRecording)}>Edit recording</button>
+          </div>
           {#if selectedRecording.archived}<Notice kind="partial" message="Archived recording"/> {/if}
           <dl class="recording-fields">
             <div><dt class="smx-meta">Version</dt><dd>{selectedRecording.version}</dd></div>
@@ -833,7 +843,6 @@
             <div><dt class="smx-meta">Tags</dt><dd>{selectedRecording.tags?.length?selectedRecording.tags.map(tagName).join(', '):'Not recorded'}</dd></div>
             <div><dt class="smx-meta">Archive state</dt><dd>{selectedRecording.archived?'Archived':'Active'}</dd></div>
           </dl>
-          <div class="actions smx-actions"><button data-action="edit-recording" onclick={()=>editRecording(currentSong,selectedRecording)}>Edit recording</button></div>
         </section>
 
         <section class="linked-scenes" aria-label="Linked scenes">
@@ -879,32 +888,32 @@
 
 <style>
   .songs {overflow-wrap:anywhere}
-  .header {margin-bottom:var(--space-3)}
-  .title {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .header {margin-bottom:0}
+  .header .actions {margin:0}
 
   .actions {margin:var(--space-2) 0}
-  .row,.pager {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin:10px 0}
-  .applied {margin-top:0}
   .results {min-width:0}
-  .work {display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;align-items:start;padding-bottom:14px;border-bottom:var(--border-width) solid var(--line)}
+  .work {display:grid;grid-template-columns:170px minmax(0,1fr);gap:var(--space-4);align-items:start;padding-bottom:var(--space-3);border-bottom:var(--border-width) solid var(--line)}
   .work-art {width:170px;max-width:100%;border:var(--border-width) solid var(--line)}
+  .work-copy {display:grid;gap:var(--space-2);min-width:0}
   .work-copy h1 {margin-top:0}
-  .credits {font-size:var(--text-subhead);color:var(--ink);margin:var(--space-1) 0}
-  .work-copy p {margin:6px 0;color:var(--sub)}
+  .work-copy .credits {font-size:var(--text-subhead);line-height:var(--leading-subhead);color:var(--ink);margin:var(--space-1) 0 0}
+  .work-copy p {margin:0;color:var(--sub)}
   .work-copy .description {color:var(--ink);white-space:pre-wrap}
-  .links {padding-left:18px;margin:6px 0}
-  .tag-row {display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
-  .section-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:18px}
-  h2 {margin:18px 0 var(--space-2)}
-  .recording-details {border-top:1px solid var(--line);margin-top:18px;padding-top:2px}
-  .recording-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 16px;margin:8px 0}
+  .links {padding-left:18px;margin:0}
+  .tag-row {display:flex;gap:var(--space-1);flex-wrap:wrap;margin:0}
+  .section-head {margin-top:var(--space-4)}
+  .section-head h2 {margin:0}
+  .recordings > .section-head, .recording-details > .section-head {margin:0 0 var(--space-2)}
+  h2 {margin:var(--space-4) 0 var(--space-2)}
+  .recording-details {border-top:var(--border-width) solid var(--line);margin-top:var(--space-4);padding-top:var(--space-3)}
+  .recording-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-2) var(--space-4);margin:var(--space-2) 0}
   .recording-fields div {min-width:0}
 
   .recording-fields dd {margin:0}
-  .linked-scenes {border-top:var(--border-width) solid var(--line);margin-top:18px;padding-top:2px}
-  .linked-scenes details {margin:8px 0;color:var(--sub)}
-  .linked-scenes details a,.scene-links a {margin-right:8px;color:var(--accent)}
-  .inspector-art {max-width:180px;margin:8px 0}
+  .linked-scenes {border-top:var(--border-width) solid var(--line);margin-top:var(--space-4);padding-top:var(--space-3)}
+  .linked-scenes details {margin:var(--space-2) 0;color:var(--sub)}
+  .linked-scenes details a,.scene-links a {margin-right:var(--space-2);color:var(--accent)}
   .archive-blockers {border-top:var(--border-width) solid var(--line);margin:var(--space-3) 0;padding-top:var(--space-2)}
   .archive-blockers ul {padding-left:18px}
   .archive-blockers li {margin:4px 0}
@@ -926,7 +935,6 @@
   .unknown-scene h2 {margin:0 0 var(--space-1)}
   .unknown-scene p {margin:4px 0;color:var(--sub)}
   .scene-links {color:var(--sub)}
-  .inspector-art button {margin-top:6px}
   @media(max-width:600px) {
     .work {grid-template-columns:minmax(0,1fr)}
     .work-art {width:min(170px,100%)}

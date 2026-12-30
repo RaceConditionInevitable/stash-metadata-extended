@@ -160,10 +160,11 @@
   {/snippet}
   {#snippet inspector()}
     {#if row}
-      <h2>{title(row)}</h2>
-      <div class="row">
-        <button data-primary onclick={()=>details(row!.id)}>{guided?'Start tagging':'Open details'}</button>
+      <div class="smx-inspector-art smx-inspector-art--scene smx-media-well smx-media-well--scene">
+        <img alt="" use:poster={{id:row.id,raw:row.paths.screenshot}}/>
       </div>
+      <h2 class="smx-section-title">{title(row)}</h2>
+      <Metadata {row}/>
       {#if match}
         <section class="match" aria-label="Match explanation">
           <h3>Why this scene matches</h3>
@@ -179,18 +180,32 @@
           {/each}
         </section>
       {/if}
-      <Metadata {row}/>
-    {:else}<p>Choose a scene from the results.</p>{/if}
+      <div class="smx-actions">
+        <button data-primary onclick={()=>details(row!.id)}>{guided?'Start tagging':'Open details'}</button>
+      </div>
+    {:else}<p class="smx-meta">Choose a scene from the results.</p>{/if}
   {/snippet}
-  <section>
-    <div class="row">
-      <h1 bind:this={heading} tabindex="-1">{guided?'Guided Tagger':'Scenes'}</h1>
-      {#if guided}
-        <label>Profile <select bind:value={profile} onchange={()=>profileTouched=true}>{#each available as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
-        <span>Choose a scene to start or resume.</span>
+  <section class="smx-page">
+    <header class="smx-page-head">
+      <div class="smx-title-block">
+        <div class="smx-title-row">
+          <h1 bind:this={heading} tabindex="-1" class="smx-page-title">{guided?'Guided Tagger':'Scenes'}</h1>
+          {#if result}<span class="smx-meta smx-numeric" role="status">{result.count} {result.count===1?'result':'results'}</span>{/if}
+        </div>
+        {#if guided}
+          <div class="smx-actions guided-context">
+            <label class="smx-meta">Profile <select bind:value={profile} onchange={()=>profileTouched=true}>{#each available as p}<option value={p.id}>{p.label}</option>{/each}</select></label>
+            <span class="smx-meta">Choose a scene to start or resume.</span>
+          </div>
+        {/if}
+      </div>
+      {#if !guided}
+        <div class="smx-actions">
+          <button aria-expanded={savedPanel==='save'} onclick={()=>savedPanel=savedPanel==='save'?undefined:'save'}>Save search</button>
+          <button aria-expanded={savedPanel==='load'} onclick={()=>savedPanel=savedPanel==='load'?undefined:'load'}>Load Search</button>
+        </div>
       {/if}
-      {#if result}<span role="status">{result.count} {result.count===1?'result':'results'}</span>{/if}
-    </div>
+    </header>
     <Toolbar label="Scenes" {sorts} pagesOnly bind:search bind:sort bind:list bind:size {count}
       filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}>
       {#snippet options()}
@@ -198,41 +213,34 @@
         <label><input type="checkbox" bind:checked={inspectOnClick}/> Inspect on click</label>
       {/snippet}
     </Toolbar>
-    <div class="row">
-      {#each kinds as kind}
-        {#each applied[kind] as item}
-          <button onclick={()=>{
-            applied[kind]=applied[kind].filter(x=>x.id!==item.id)
-            draft[kind]=draft[kind].filter(x=>x.id!==item.id)
-          }}>{kind==='tags'?'Tag':'Performer'} · {item.name} ×</button>
-        {/each}
-      {/each}
-      {#if advanced.terms.length}
-        <span>{describeScope(advanced)}</span>
-        {#each advanced.terms as t,i}
-          <button onclick={()=>{
-            const at=editing.terms.findIndex(x=>JSON.stringify(x)===JSON.stringify(t))
-            if(at>=0) editing.terms.splice(at,1)
-            advanced.terms.splice(i,1)
-          }}>{describeCondition(t,result?.index)} ×</button>
-        {/each}
-      {/if}
-      {#if !guided}
-        <button aria-expanded={savedPanel==='save'} onclick={()=>savedPanel=savedPanel==='save'?undefined:'save'}>Save search</button>
-        <button aria-expanded={savedPanel==='load'} onclick={()=>savedPanel=savedPanel==='load'?undefined:'load'}>Load Search</button>
-      {/if}
-      {#if search||count}<button onclick={clear}>Clear all</button>{/if}
-      <select aria-label="Scenes per page" bind:value={limit}>
-        {#each [2,5,20,50] as n}<option value={n}>{n} per page</option>{/each}
-      </select>
-      <button disabled={page===1} onclick={()=>page--}>Previous</button>
-      <span>Page {page}{result?' of '+Math.max(page,Math.ceil(result.count/limit)):''}</span>
-      <button disabled={!result||page*limit>=result.count} onclick={()=>page++}>Next</button>
-    </div>
     {#if savedPanel==='save'}
       <Saved query={querySchema.parse({version:1,search,sort,advanced,...nativeFilters.parse(applied)})}/>
     {:else if savedPanel==='load'}
       <Saved onLoad={loadSearch}/>
+    {/if}
+    {#if search||count}
+      <div class="smx-applied" role="group" aria-label="Applied filters and search">
+        {#each kinds as kind}
+          {#each applied[kind] as item}
+            <button onclick={()=>{
+              applied[kind]=applied[kind].filter(x=>x.id!==item.id)
+              draft[kind]=draft[kind].filter(x=>x.id!==item.id)
+            }}>{kind==='tags'?'Tag':'Performer'} · {item.name} ×</button>
+          {/each}
+        {/each}
+        {#if search}<button onclick={()=>search=''}>Search · {search} ×</button>{/if}
+        {#if advanced.terms.length}
+          <span class="smx-meta">{describeScope(advanced)}</span>
+          {#each advanced.terms as t,i}
+            <button onclick={()=>{
+              const at=editing.terms.findIndex(x=>JSON.stringify(x)===JSON.stringify(t))
+              if(at>=0) editing.terms.splice(at,1)
+              advanced.terms.splice(i,1)
+            }}>{describeCondition(t,result?.index)} ×</button>
+          {/each}
+        {/if}
+        <button onclick={clear}>Clear all</button>
+      </div>
     {/if}
     {#if result?.incomplete!==undefined}
       <Notice kind={result.incomplete?'partial':'success'} message={result.incomplete?
@@ -266,16 +274,30 @@
         {/each}
       </MediaGrid>
     {/if}
+    <div class="smx-pager">
+      <select aria-label="Scenes per page" bind:value={limit}>
+        {#each [2,5,20,50] as n}<option value={n}>{n} per page</option>{/each}
+      </select>
+      <button disabled={page===1} onclick={()=>page--}>Previous</button>
+      <span class="smx-meta smx-numeric">Page {page}{result?' of '+Math.max(page,Math.ceil(result.count/limit)):''}</span>
+      <button disabled={!result||page*limit>=result.count} onclick={()=>page++}>Next</button>
+    </div>
   </section>
 </Workspace>
 <style>
-  section {padding:var(--margin)}
-  .filter-status{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.filter-status small{color:var(--sub)}
-  .match{padding:0;margin:12px 0}.match article{padding:8px;border:1px solid var(--line);margin:8px 0}.match small{display:block;color:var(--sub)}.reason{border-top:1px solid var(--line);padding:6px 0}.reason b{font-size:13px;font-weight:500}
-  .row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-  .actions {position:sticky;bottom:0;background:var(--panel);padding:8px 0;border-top:1px solid var(--line)}
-  label {display:flex;align-items:center;gap:8px;min-height:var(--control);font-size:13px;cursor:pointer}
-  h2 {margin-bottom:12px}
-  span,p {color:var(--sub);font-size:13px}
+  .filter-status{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2)}
+  .filter-status small{color:var(--sub)}
+  .match{padding:0;margin:var(--space-3) 0}
+  .match article{padding:var(--space-2);border:var(--border-width) solid var(--line);margin:var(--space-2) 0}
+  .match small{display:block;color:var(--sub);font-size:var(--text-meta);line-height:var(--leading-meta)}
+  .match p{color:var(--sub);font-size:var(--text-meta);line-height:var(--leading-meta);margin:0 0 var(--space-2)}
+  .reason{border-top:var(--border-width) solid var(--line);padding:var(--space-1) 0;margin-top:var(--space-1)}
+  .reason b{font-size:var(--text-control);font-weight:var(--weight-medium)}
+  .row{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-3)}
+  .match + .smx-actions{margin-top:var(--space-3)}
+  .actions {position:sticky;bottom:0;background:var(--panel);padding:var(--space-2) 0;border-top:var(--border-width) solid var(--line)}
+  label {display:flex;align-items:center;gap:var(--space-2);min-height:var(--control);font-size:var(--text-control);cursor:pointer}
+  .guided-context {margin-top:var(--space-2)}
+  h2 {margin-bottom:var(--space-3)}
   [id^=scene-] {min-width:0}
 </style>

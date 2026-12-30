@@ -122,8 +122,8 @@
   {#if section==='Overview'}
     {#if editing}
       <div class="overview">
-        <section>
-          <div class="row"><h2 class="smx-section-title">Tag metadata</h2>
+        <section class="smx-section">
+          <div class="row smx-section-head"><h2 class="smx-section-title">Tag metadata</h2>
             {#if initialEdit&&cancelEdit}<a class="smx-action-link" href={cancelEdit}>Cancel</a>{/if}
           </div>
           <Field label="Tag name" required bind:value={draft.name}/>
@@ -131,15 +131,15 @@
           <Artwork tag bind:upload bind:working native={currentImage} bind:value={ext.artwork}/>
           {#if tag}<p>Aliases · {aliasError?'Unavailable':aliases?.join(', ')||'None'}</p>{/if}
         </section>
-        <section>
-          <h2 class="smx-section-title">Category membership</h2>
+        <section class="smx-section">
+          <div class="smx-section-head"><h2 class="smx-section-title">Category membership</h2></div>
           <Links {categories} bind:primary={ext.primary} bind:secondary={ext.secondary}/>
         </section>
       </div>
     {:else}
       <div class="overview">
-        <section>
-          <div class="row"><h2 class="smx-section-title">Assignment summary</h2></div>
+        <section class="smx-section">
+          <div class="row smx-section-head"><h2 class="smx-section-title">Assignment summary</h2></div>
           <p>{draft.description||'No description'}</p>
           <p>Aliases · {aliasError?'Unavailable':aliases===undefined?'Loading…':aliases.join(', ')||'None'}</p>
           {#if tag?.extension||configure}
@@ -151,8 +151,8 @@
             {#if tag?.extension}<p>Edit revision {ext.revision} · Assignment compatibility revision {ext.definitionRevision}</p>{/if}
           </details>
         </section>
-        <section>
-          <h2 class="smx-section-title">Categories</h2>
+        <section class="smx-section">
+          <div class="smx-section-head"><h2 class="smx-section-title">Categories</h2></div>
           {#if links(ext).length}
             <div class="category-cards">
               <MediaGrid size={160}>
@@ -201,13 +201,13 @@
 <style>
   .tag-detail{width:100%;min-width:0;overflow-wrap:anywhere}
   header{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:var(--space-3);align-items:center;margin:10px 0}
-  .row,.actions{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
-  .row{justify-content:space-between}
-  .art{width:104px}.identity .smx-meta{display:block}
-  h1{margin:0 0 var(--space-1)}
-  h2{margin:0 0 6px}
-  nav{flex-wrap:wrap;margin:10px 0 var(--space-3)}
-  .overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+  .art{width:104px}
+  .identity{display:grid;gap:var(--space-1);min-width:0}
+  .identity .smx-meta{display:block}
+  h1{margin:0}
+  h2{margin:0}
+  nav{flex-wrap:wrap;margin:var(--space-2) 0 var(--space-3)}
+  .overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}
   .overview section{min-width:0}.signature-summary{color:var(--ink)}
   .category-cards{margin-top:var(--space-2);max-width:760px}
   label{margin:var(--space-2) 0}textarea{width:100%;font:inherit}

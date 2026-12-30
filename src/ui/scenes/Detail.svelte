@@ -30,9 +30,19 @@
     return ()=>controller.abort()
   })
 </script>
-<section tabindex="-1" bind:this={heading} aria-label="Scene detail">
-  <h1>{row?title(row):mode==='guided'?'Guided Tagger':'Scenes'}</h1>
+<section class="smx-page" aria-label="Scene detail">
   <Breadcrumbs ancestors={[{label:fromGuide?'Guided Tagger':'Scenes',href:fromGuide?'#guided-tagger':'#scenes',back:fromResults && returnToResults}]} current={row?title(row):'Scene detail'}/>
+  <header class="smx-page-head">
+    <div class="smx-title-block">
+      <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{row?title(row):mode==='guided'?'Guided Tagger':'Scenes'}</h1>
+    </div>
+    <div class="smx-actions">
+      {#if fromResults}
+        <button onclick={returnToResults}>Return to results</button>
+      {:else if fromGuide}<a class="smx-button-link" href="#guided-tagger">Return to Guided Tagger</a>
+      {:else}<a class="smx-button-link" href="#scenes">Return to scenes</a>{/if}
+    </div>
+  </header>
 
   {#if error}
     <Notice kind="error" message={error} retry={()=>retry++}/>
@@ -80,22 +90,16 @@
       {/snippet}
     </Editor>
   {/if}
-  {#if fromResults}
-    <button onclick={returnToResults}>Return to results</button>
-  {:else if fromGuide}<a href="#guided-tagger">Return to Guided Tagger</a>
-  {:else}<a href="#scenes">Return to scenes</a>{/if}
 </section>
 <style>
-  section {padding:var(--margin);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;overflow-wrap:anywhere}
-  section>button,section>a {justify-self:start}
+  section {overflow-wrap:anywhere}
   .playback {min-width:0}
-  .facts,.tags {display:flex;flex-wrap:wrap;gap:6px}
-  .facts,small {color:var(--sub);font-size:12px}
-  .facts span+span::before {content:'·';margin-right:6px}
-  h3 {font-size:14px;margin:16px 0 8px}
-  label,.filename {display:block;margin-top:8px}
-  .editing details{margin-top:4px;color:var(--sub);font-size:12px}.editing summary{cursor:pointer}.editing .filename{margin-top:4px}
+  .facts,.tags {display:flex;flex-wrap:wrap;gap:var(--space-1)}
+  .facts,small {color:var(--sub);font-size:var(--text-meta);line-height:var(--leading-meta)}
+  .facts span+span::before {content:'·';margin-right:var(--space-1)}
+  h3 {font-size:var(--text-control);margin:var(--space-4) 0 var(--space-2)}
+  label,.filename {display:block;margin-top:var(--space-2)}
+  .editing details{margin-top:var(--space-1);color:var(--sub);font-size:var(--text-meta)}.editing summary{cursor:pointer}.editing .filename{margin-top:var(--space-1)}
   @media(min-width:1001px){.editing :global(video){max-height:48vh}}
-  .playback select {margin-left:8px;max-width:75%}
-  a {color:var(--accent)}
+  .playback select {margin-left:var(--space-2);max-width:75%}
 </style>

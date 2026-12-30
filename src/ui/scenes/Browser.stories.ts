@@ -68,6 +68,34 @@ export const GuidedTagger: Story = {
   },
 }
 
+export const Inspection: Story = {
+  args: { guided: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Night Signal')
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Inspect on click/ }))
+    const cards = await canvas.findAllByRole('article')
+    const trigger = within(cards[0]).getAllByRole('button')[0]
+    await userEvent.click(trigger)
+    const inspector = await canvas.findByRole('complementary', { name: 'Inspector' })
+    expect(within(inspector).getByRole('button', { name: 'Open details' })).toBeTruthy()
+    expect(canvasElement.querySelector<HTMLElement>('article button.check')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    expect(trigger).toHaveFocus()
+  },
+}
+
+export const ListMode: Story = {
+  args: { guided: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Night Signal')
+    await userEvent.click(canvas.getByRole('button', { name: 'List' }))
+    expect(canvasElement.querySelectorAll('article.list').length).toBeGreaterThan(0)
+    expect(canvasElement.querySelectorAll('article button.item').length).toBe(6)
+  },
+}
+
 export const LargeDataset: Story = {
   parameters: parameters('large'),
   play: async ({ canvasElement }) => {

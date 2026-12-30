@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
-import { expect, within } from 'storybook/test'
+import { expect, waitFor, within } from 'storybook/test'
 
 import Picture from './Picture.svelte'
 import { cover } from '../shared/covers'
@@ -31,6 +31,10 @@ export const CharacterFallback: Story = {
   args: { fallback: { kind: 'character', id: 'performer/ada' } },
 }
 
+export const SceneFallback: Story = {
+  args: { fallback: { kind: 'scene', id: 'scene/night-signal' } },
+}
+
 export const AssetArtwork: Story = {
   args: { src: STORY_PNG_KEY },
   play: async ({ canvasElement }) => {
@@ -43,5 +47,14 @@ export const MissingAsset: Story = {
   args: { src: 'png:0000000000000000000000000000000000000000000000000000000000000000', fallback: undefined },
   play: async ({ canvasElement }) => {
     expect(await within(canvasElement).findByText('Image unavailable')).toBeTruthy()
+  },
+}
+
+export const FailedImage: Story = {
+  args: { src: '/__missing__/picture.png' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      if (!canvasElement.querySelector('[data-cover="tag"]')) throw new Error('Fallback cover not rendered yet')
+    })
   },
 }

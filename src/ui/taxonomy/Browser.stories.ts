@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
+import { expect, userEvent, within } from 'storybook/test'
 
 import Browser from './Browser.svelte'
 import { indexSnapshot } from '../../core/taxonomy'
@@ -33,4 +34,27 @@ export const AllTags: Story = {}
 
 export const Categories: Story = {
   args: { route: categories },
+}
+
+export const Inspection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Glasses')
+    const select = canvas.getByRole('button', { name: 'Select Glasses' })
+    await userEvent.click(select)
+    const inspector = await canvas.findByRole('complementary', { name: 'Inspector' })
+    expect(within(inspector).getByRole('link', { name: 'Open details →' })).toBeTruthy()
+    expect(within(inspector).getByRole('link', { name: 'Edit tag' })).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(select).toHaveFocus()
+  },
+}
+
+export const ListMode: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Glasses')
+    await userEvent.click(canvas.getByRole('button', { name: 'List' }))
+    expect(canvasElement.querySelectorAll('article.list').length).toBeGreaterThan(0)
+  },
 }

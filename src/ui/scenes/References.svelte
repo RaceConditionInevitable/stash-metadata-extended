@@ -45,12 +45,14 @@
     {#each item.references as ref,i}
       {@const staged=uploads.find(u=>u.key===ref.assetId)}
       <figure>
-        {#if ref.assetId}
-          {#if staged}<img src={png+staged.data} alt={'Draft frame for '+item.label}/>
-          {:else if /^png:[a-f0-9]{64}$/.test(ref.assetId)}
-            <Picture src={ref.assetId} alt={'Saved frame for '+item.label}/>
-          {:else}<span>Unknown image reference</span>{/if}
-        {/if}
+        <div class="ref-frame smx-media-well">
+          {#if ref.assetId}
+            {#if staged}<img src={png+staged.data} alt={'Draft frame for '+item.label}/>
+            {:else if /^png:[a-f0-9]{64}$/.test(ref.assetId)}
+              <Picture src={ref.assetId} alt={'Saved frame for '+item.label}/>
+            {:else}<span class="smx-media-fallback">Unknown image reference</span>{/if}
+          {:else}<span class="smx-media-fallback">No frame</span>{/if}
+        </div>
         <figcaption>
           {#if ref.timestamp!==undefined}
             {#if !editing && !video}
@@ -79,9 +81,8 @@
   {#if message}<Notice kind="missing" {message}/>{/if}
 {/if}
 <style>
-  .refs,.actions,figcaption {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
-  figure {margin:0;width:min(100%,200px)}
-  figure :global(span:has(img)),figure :global(span img) {aspect-ratio:auto}
-  img {width:100%;display:block}
-  input {width:112px}
+  .refs,.actions,figcaption {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-2) 0}
+  figure {margin:0;width:min(100%,200px);display:grid;gap:var(--space-1);min-width:0}
+  .ref-frame {width:100%;aspect-ratio:16/9;border:var(--border-width) solid var(--line)}
+  input {width:112px;max-width:100%}
 </style>

@@ -94,85 +94,92 @@
 </script>
 
 <section>
-  <div class="row">
-    <h1 tabindex="-1" bind:this={heading}>{label}</h1>
-    {#if data}<small aria-live="polite">{rows.length} {unit}</small>{/if}
-    <select aria-label="Browse by" bind:value={appearances}>
-      <option value={false}>Characters</option><option value={true}>Appearances</option>
-    </select>
-    <a href="#characters">All characters</a>
-    {#if !unknown}<a href="#unknown-characters">Unknown characters</a>{/if}
-  </div>
   <Workspace bind:this={workspace}>
     {#snippet filters()}
       {#if !unknown}
-        <label>Identity
+        <label class="smx-field"><span class="smx-label">Identity</span>
           <select bind:value={status}>
             <option value="all">All</option><option value="unknown">Unknown</option>
             <option value="identified">Identified</option><option value="missing">Missing performer</option>
           </select>
         </label>
       {/if}
-      <label><input type="checkbox" bind:checked={multiple}/> Multiple appearances</label>
-      <button onclick={clear}>Clear filters</button>
+      <label class="smx-check"><input type="checkbox" bind:checked={multiple}/> Multiple appearances</label>
+      <div class="smx-actions"><button onclick={clear}>Clear filters</button></div>
     {/snippet}
     {#snippet inspector()}
       {#if active}
-        <Portrait entry={active}/>
-        <p>{active.title} · Scene #{active.scene}</p>
-        <p>{active.person?.name??(active.character.performerId?'Missing performer':'Local unknown')}</p>
+        <div class="smx-inspector-art smx-inspector-art--portrait"><Portrait entry={active}/></div>
+        <p class="smx-meta">{active.title} · Scene #{active.scene}</p>
+        <p class="smx-meta">{active.person?.name??(active.character.performerId?'Missing performer':'Local unknown')}</p>
         <p>{active.variants.map(a=>a.label).join(', ')}</p>
-        <button data-primary onclick={()=>open(active)}>Open details</button>
-      {:else}<p>No selection</p>{/if}
+        <div class="smx-actions"><button data-primary onclick={()=>open(active)}>Open details</button></div>
+      {:else}<p class="smx-meta">No selection</p>{/if}
     {/snippet}
-    <Toolbar {label} bind:search bind:sort sorts={orders} bind:list bind:size pagesOnly {count}
-      filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}/>
-    {#if count || search}
-      <div class="row">
-        {#if !unknown && status!=='all'}<button onclick={()=>status='all'}>{status} ×</button>{/if}
-        {#if multiple}<button onclick={()=>multiple=false}>Multiple appearances ×</button>{/if}
-        <button onclick={clear}>Clear all</button>
-      </div>
-    {/if}
-    {#if error}
-      <Notice kind={error.startsWith('Permission')?'permission':'error'} message={error} retry={()=>retry++}/>
-    {:else if !data}
-      <Notice kind="loading" message={'Reading scenes… '+progress}/>
-    {:else}
-      {#if data.skipped.length}
-        <Notice kind="partial" message={'Incomplete results. Invalid or mismatched scene data in '+data.skipped.length+' scenes.'}/>
-        <details><summary>Skipped scenes</summary>
-          {#each data.skipped as id}<a href={'#scenes/'+id}>Scene #{id}</a> {/each}
-        </details>
+    <div class="smx-page">
+      <header class="smx-page-head">
+        <div class="smx-title-block">
+          <div class="smx-title-row">
+            <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{label}</h1>
+            {#if data}<span class="smx-meta smx-numeric" aria-live="polite">{rows.length} {unit}</span>{/if}
+          </div>
+          <div class="smx-actions">
+            <label class="smx-meta">Browse by
+              <select aria-label="Browse by" bind:value={appearances}>
+                <option value={false}>Characters</option><option value={true}>Appearances</option>
+              </select>
+            </label>
+            <a class="smx-action-link" href="#characters">All characters</a>
+            {#if !unknown}<a class="smx-action-link" href="#unknown-characters">Unknown characters</a>{/if}
+          </div>
+        </div>
+      </header>
+      <Toolbar {label} bind:search bind:sort sorts={orders} bind:list bind:size pagesOnly {count}
+        filters={()=>workspace.show('Filters')} inspect={()=>workspace.show('Inspector')}/>
+      {#if count || search}
+        <div class="smx-applied" role="group" aria-label="Applied filters and search">
+          {#if search}<button onclick={()=>search=''}>Search · {search} ×</button>{/if}
+          {#if !unknown && status!=='all'}<button onclick={()=>status='all'}>{status} ×</button>{/if}
+          {#if multiple}<button onclick={()=>multiple=false}>Multiple appearances ×</button>{/if}
+          <button onclick={clear}>Clear all</button>
+        </div>
       {/if}
-      <div bind:this={grid}>
-        <MediaGrid {size} {list}>
-          {#each visible as entry (link(entry))}
-            <Portrait {entry} {list} open={()=>open(entry)} selected={selected===link(entry)}
-              select={()=>{selected=link(entry);void workspace.show('Inspector')}}/>
-          {/each}
-        </MediaGrid>
-      </div>
-      {#if !rows.length}
-        <Notice kind="empty" message={search||count?'No matches.':appearances?'No appearances yet.':unknown?'No unknown characters.':'No local characters yet. Add one in a scene.'}/>
+      {#if error}
+        <Notice kind={error.startsWith('Permission')?'permission':'error'} message={error} retry={()=>retry++}/>
+      {:else if !data}
+        <Notice kind="loading" message={'Reading scenes… '+progress}/>
+      {:else}
+        {#if data.skipped.length}
+          <Notice kind="partial" message={'Incomplete results. Invalid or mismatched scene data in '+data.skipped.length+' scenes.'}/>
+          <details class="smx-disclosure"><summary>Skipped scenes</summary>
+            {#each data.skipped as id}<a class="smx-action-link" href={'#scenes/'+id}>Scene #{id}</a> {/each}
+          </details>
+        {/if}
+        <div bind:this={grid}>
+          <MediaGrid {size} {list}>
+            {#each visible as entry (link(entry))}
+              <Portrait {entry} {list} open={()=>open(entry)} selected={selected===link(entry)}
+                select={()=>{selected=link(entry);void workspace.show('Inspector')}}/>
+            {/each}
+          </MediaGrid>
+        </div>
+        {#if !rows.length}
+          <Notice kind="empty" message={search||count?'No matches.':appearances?'No appearances yet.':unknown?'No unknown characters.':'No local characters yet. Add one in a scene.'}/>
+        {/if}
+        <div class="smx-pager">
+          <select aria-label="Items per page" bind:value={limit}>
+            {#each [2,20,50] as n}<option value={n}>{n} per page</option>{/each}
+          </select>
+          <button disabled={current===1} onclick={()=>turn(current-1)}>Previous</button>
+          <span class="smx-meta smx-numeric">Page {current} of {pages}</span>
+          <button disabled={current===pages} onclick={()=>turn(current+1)}>Next</button>
+        </div>
       {/if}
-      <div class="row pager">
-        <button disabled={current===1} onclick={()=>turn(current-1)}>Previous</button>
-        <span>Page {current} of {pages}</span>
-        <button disabled={current===pages} onclick={()=>turn(current+1)}>Next</button>
-        <select aria-label="Items per page" bind:value={limit}>
-          {#each [2,20,50] as n}<option value={n}>{n} per page</option>{/each}
-        </select>
-      </div>
-    {/if}
+    </div>
   </Workspace>
 </section>
 <style>
-  section {padding:var(--margin)}
-  .row {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-  .pager {margin-top:16px}
-  label {display:block;margin-bottom:12px}
-  small,p {color:var(--sub)}
-  a {color:var(--accent)}
-  details {margin:8px 0}
+  .smx-inspector-art{margin-bottom:var(--space-3)}
+  p{margin:var(--space-2) 0;overflow-wrap:anywhere}
+  details{display:grid;gap:var(--space-2);margin-bottom:var(--space-3)}
 </style>

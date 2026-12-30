@@ -1,53 +1,69 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
-import { createRawSnippet } from 'svelte'
 
-import MediaGrid from './MediaGrid.svelte'
-import { cover } from './covers'
-
-function cards(kind: 'scene' | 'character', count = 6) {
-  return createRawSnippet(() => ({
-    render: () => `<div style="display:contents">${Array.from({ length: count }, (_, index) => {
-      const label = (kind === 'scene' ? 'Scene ' : 'Character ') + String(index + 1).padStart(2, '0')
-      const image = cover(kind, `${kind}-${index + 1}`)
-      return `<article style="min-width:0"><img src="${image}" alt="" style="display:block;width:100%;height:auto" /><b style="display:block;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</b><small style="color:var(--sub)">Sample metadata · ${index + 1}</small></article>`
-    }).join('')}</div>`,
-  }))
-}
-
-function listRows(count = 4) {
-  return createRawSnippet(() => ({
-    render: () => `<div style="display:contents">${Array.from({ length: count }, (_, index) => `<article style="display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);min-width:0"><img src="${cover('scene', `list-${index + 1}`)}" alt="" style="width:64px;height:36px;object-fit:cover;flex:none" /><span style="min-width:0"><b style="display:block;color:var(--ink)">List row ${index + 1}</b><small style="color:var(--sub)">Metadata Band · 2 recordings</small></span></article>`).join('')}</div>`,
-  }))
-}
+import MediaGridHarness from '../../../.storybook/MediaGridHarness.svelte'
 
 const meta = {
   title: 'Shared/MediaGrid',
-  component: MediaGrid,
+  component: MediaGridHarness,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
   argTypes: {
+    variant: {
+      control: { type: 'select' },
+      options: ['scene', 'character', 'unknown', 'tag', 'category', 'song', 'media', 'entity'],
+    },
     size: { control: { type: 'range', min: 100, max: 460, step: 10 } },
     list: { control: 'boolean' },
-    children: { control: false },
+    count: { control: { type: 'range', min: 1, max: 18, step: 1 } },
+    state: {
+      control: { type: 'select' },
+      options: ['normal', 'selected', 'missing', 'failed', 'long'],
+    },
   },
   args: {
+    variant: 'scene',
     size: 260,
     list: false,
-    children: cards('scene'),
+    count: 6,
+    state: 'normal',
   },
-} satisfies Meta<typeof MediaGrid>
+} satisfies Meta<typeof MediaGridHarness>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Grid: Story = {
-  args: { size: 260, children: cards('scene') },
+  args: { variant: 'scene', size: 260 },
 }
 
 export const SmallGrid: Story = {
-  args: { size: 170, children: cards('character') },
+  args: { variant: 'character', size: 170, count: 8 },
 }
 
 export const List: Story = {
-  args: { size: 260, list: true, children: listRows() },
+  args: { variant: 'scene', size: 260, list: true, count: 4 },
+}
+
+export const SquareGrid: Story = {
+  args: { variant: 'tag', size: 170, count: 8 },
+}
+
+export const SongGrid: Story = {
+  args: { variant: 'song', size: 180, count: 6 },
+}
+
+export const SelectedCards: Story = {
+  args: { variant: 'scene', size: 220, state: 'selected' },
+}
+
+export const MixedArtworkStates: Story = {
+  args: { variant: 'tag', size: 170, state: 'missing' },
+}
+
+export const FailedArtworkFeedback: Story = {
+  args: { variant: 'scene', size: 220, state: 'failed' },
+}
+
+export const LongTitles: Story = {
+  args: { variant: 'character', size: 240, state: 'long', count: 6 },
 }
