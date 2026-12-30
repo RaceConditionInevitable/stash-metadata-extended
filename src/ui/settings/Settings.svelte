@@ -202,17 +202,17 @@
   }
 </script>
 
-<section class="settings">
-  <header class="page-head">
-    <div>
-      <h1 tabindex="-1" bind:this={heading}>Settings</h1>
-      <small>Instance-wide SMX preferences · revision {base.revision}</small>
+<section class="smx-page settings">
+  <header class="smx-page-head">
+    <div class="title-block">
+      <h1 tabindex="-1" bind:this={heading} class="smx-page-title">Settings</h1>
+      <small class="smx-meta">Instance-wide SMX preferences · revision {base.revision}</small>
     </div>
-    <div class="actions">
-      <span class="status" role="status" aria-live="polite">{liveStatus}</span>
-      <button data-primary disabled={!canSave} onclick={()=>void save()}>Save preferences</button>
-      <button disabled={busy||!prefs.verified||!dirty} onclick={cancelChanges}>Cancel changes</button>
-      <button disabled={!canReset} onclick={requestReset}>Reset SMX defaults</button>
+    <div class="smx-actions actions">
+      <span class="status smx-meta" role="status" aria-live="polite">{liveStatus}</span>
+      <button type="button" data-primary disabled={!canSave} onclick={()=>void save()}>Save preferences</button>
+      <button type="button" disabled={busy||!prefs.verified||!dirty} onclick={cancelChanges}>Cancel changes</button>
+      <button type="button" disabled={!canReset} onclick={requestReset}>Reset SMX defaults</button>
     </div>
   </header>
 
@@ -222,7 +222,7 @@
   {#if notice}
     <div class="notice-row">
       <Notice kind={notice.kind} message={notice.message} retry={notice.retry?()=>void save():undefined}/>
-      {#if requiresReload}<button disabled={busy} onclick={()=>void reloadCurrent()}>Reload saved preferences</button>{/if}
+      {#if requiresReload}<button type="button" disabled={busy} onclick={()=>void reloadCurrent()}>Reload saved preferences</button>{/if}
     </div>
   {/if}
   {#if profilesError}
@@ -233,52 +233,52 @@
 
   <div class="form">
     <fieldset disabled={!prefs.verified||busy}>
-      <section aria-labelledby="settings-display">
-        <h2 id="settings-display">Display</h2>
-        <div class="row">
-          <span class="label">Theme</span>
+      <section class="smx-section" aria-labelledby="settings-display">
+        <h2 id="settings-display" class="smx-section-title">Display</h2>
+        <div class="smx-form-row">
+          <span class="smx-label">Theme</span>
           <select aria-label="Theme" bind:value={draft.display.theme} onchange={changed}>
             <option value="dark">Graphite</option><option value="light">Light</option>
           </select>
         </div>
-        <div class="row">
-          <span class="label">Density</span>
+        <div class="smx-form-row">
+          <span class="smx-label">Density</span>
           <select aria-label="Density" bind:value={draft.display.density} onchange={changed}>
             <option value="compact">Compact</option><option value="comfortable">Comfortable</option>
           </select>
         </div>
-        <div class="row">
-          <span class="label">Desktop navigation</span>
+        <div class="smx-form-row">
+          <span class="smx-label">Desktop navigation</span>
           <div class="control">
             <select aria-label="Desktop navigation" bind:value={draft.display.navigation} onchange={changed}>
               <option value="collapsed">Collapsed</option><option value="expanded">Expanded</option>
             </select>
             {#if prefs.navOverride!==undefined}
-              <small>Local override active: navigation {prefs.navOverride?'expanded':'collapsed'}; saved default is {base.values.display.navigation}.</small>
+              <small class="smx-meta">Local override active: navigation {prefs.navOverride?'expanded':'collapsed'}; saved default is {base.values.display.navigation}.</small>
             {/if}
           </div>
         </div>
-        <div class="local-overrides">
-          <p><strong>Local browser overrides</strong> · {localOverrideActive?overrideSummary:'None; saved defaults apply in this browser.'}</p>
-          <p>Desktop navigation expansion and player split can be overridden only in this browser. They are separate from saved SMX preferences.</p>
-          {#if !prefs.storageAvailable}<p>Browser storage is unavailable; local controls apply only in this open session and may not persist after reload.</p>{/if}
-          <button disabled={!prefs.verified||busy||!localOverrideActive} onclick={requestLocalReset}>Use saved layout in this browser</button>
+        <div class="local-overrides smx-panel">
+          <p class="smx-meta"><strong>Local browser overrides</strong> · {localOverrideActive?overrideSummary:'None; saved defaults apply in this browser.'}</p>
+          <p class="smx-hint">Desktop navigation expansion and player split can be overridden only in this browser. They are separate from saved SMX preferences.</p>
+          {#if !prefs.storageAvailable}<p class="smx-hint">Browser storage is unavailable; local controls apply only in this open session and may not persist after reload.</p>{/if}
+          <button type="button" disabled={!prefs.verified||busy||!localOverrideActive} onclick={requestLocalReset}>Use saved layout in this browser</button>
         </div>
       </section>
 
-      <section aria-labelledby="settings-browsing">
-        <h2 id="settings-browsing">Browsing defaults</h2>
-        <p class="hint">Apply when a collection opens fresh. Restored history keeps its filters, sort, selection, page and manual Grid/List or size changes.</p>
+      <section class="smx-section" aria-labelledby="settings-browsing">
+        <h2 id="settings-browsing" class="smx-section-title">Browsing defaults</h2>
+        <p class="smx-hint">Apply when a collection opens fresh. Restored history keeps its filters, sort, selection, page and manual Grid/List or size changes.</p>
         {#each browseKinds as kind (kind)}
-          <div class="row browse-row">
-            <span class="label">{browseLabels[kind]}</span>
+          <div class="smx-form-row browse-row">
+            <span class="smx-label">{browseLabels[kind]}</span>
             <div class="control browse">
-              <label>{browseLabels[kind]} default view
+              <label class="smx-field"><span class="smx-label">{browseLabels[kind]} default view</span>
                 <select aria-label={`${browseLabels[kind]} default view`} bind:value={draft.browse[kind].view} onchange={changed}>
                   <option value="grid">Grid</option><option value="list">List</option>
                 </select>
               </label>
-              <label>{browseLabels[kind]} default size
+              <label class="smx-field"><span class="smx-label">{browseLabels[kind]} default size</span>
                 <input aria-label={`${browseLabels[kind]} default size`} type="number"
                   min={browseBounds[kind].min} max={browseBounds[kind].max} step="10"
                   bind:value={draft.browse[kind].size} oninput={changed}/>
@@ -288,16 +288,16 @@
         {/each}
       </section>
 
-      <section aria-labelledby="settings-tagging">
-        <h2 id="settings-tagging">Tagging defaults</h2>
-        <div class="row">
-          <span class="label">Mode</span>
+      <section class="smx-section" aria-labelledby="settings-tagging">
+        <h2 id="settings-tagging" class="smx-section-title">Tagging defaults</h2>
+        <div class="smx-form-row">
+          <span class="smx-label">Mode</span>
           <select aria-label="Mode" bind:value={draft.tagging.mode} onchange={changed}>
             <option value="guided">Guided</option><option value="free-form">Free-form</option>
           </select>
         </div>
-        <div class="row">
-          <span class="label">Profile</span>
+        <div class="smx-form-row">
+          <span class="smx-label">Profile</span>
           <div class="control">
             <select aria-label="Profile" bind:value={draft.tagging.profile} disabled={profilesLoading} onchange={changed}>
               {#if draft.tagging.profile&&!ruleProfiles.some(profile=>profile.id===draft.tagging.profile)}
@@ -305,38 +305,38 @@
               {/if}
               {#each ruleProfiles as profile (profile.id)}<option value={profile.id}>{profile.label}</option>{/each}
             </select>
-            {#if profilesLoading}<small>Reading profiles…</small>{/if}
+            {#if profilesLoading}<small class="smx-meta">Reading profiles…</small>{/if}
           </div>
         </div>
-        <div class="row">
-          <span class="label">Player split</span>
+        <div class="smx-form-row">
+          <span class="smx-label">Player split</span>
           <div class="control">
             <label class="inline-control"><input aria-label="Player split" type="number" min="35" max="65" step="1"
               bind:value={draft.tagging.playerShare} oninput={changed}/> %</label>
             {#if prefs.splitOverride!==undefined}
-              <small>Local override active: player split {Math.round(prefs.splitOverride)}%; saved default is {base.values.tagging.playerShare}%.</small>
+              <small class="smx-meta">Local override active: player split {Math.round(prefs.splitOverride)}%; saved default is {base.values.tagging.playerShare}%.</small>
             {/if}
           </div>
         </div>
-        <p class="hint">Fresh neutral tagging entries follow this mode and profile. Explicit Guided Tagger and Free-form buttons keep their explicit modes; active queues keep their saved profile.</p>
+        <p class="smx-hint">Fresh neutral tagging entries follow this mode and profile. Explicit Guided Tagger and Free-form buttons keep their explicit modes; active queues keep their saved profile.</p>
       </section>
 
-      <section aria-labelledby="settings-dashboard">
-        <h2 id="settings-dashboard">Dashboard layout</h2>
-        <p class="hint">Toggle sections and move them in reading order. Hidden sections stay listed here; all hidden gives Dashboard an empty state with a link back to Settings.</p>
+      <section class="smx-section" aria-labelledby="settings-dashboard">
+        <h2 id="settings-dashboard" class="smx-section-title">Dashboard layout</h2>
+        <p class="smx-hint">Toggle sections and move them in reading order. Hidden sections stay listed here; all hidden gives Dashboard an empty state with a link back to Settings.</p>
         <div class="layout-list" bind:this={layoutList}>
           {#each draft.dashboard as section,index (section.kind)}
             {@const title=dashboardSectionTitle(section.kind)}
             <div class="layout-row" data-layout-kind={section.kind}>
-              <label class="layout-check">
+              <label class="layout-check smx-check">
                 <input type="checkbox" aria-label={'Show '+title} checked={section.visible}
                   onchange={event=>{updateSection(index,row=>({...row,visible:event.currentTarget.checked}));changed()}}/>
                 <span>{title}</span>
               </label>
               <div class="move-actions">
-                <button data-move="up" aria-label={'Move '+title+' up'} disabled={index===0}
+                <button type="button" class="smx-button--compact" data-move="up" aria-label={'Move '+title+' up'} disabled={index===0}
                   onclick={()=>void moveSection(index,-1)}>↑ Move up</button>
-                <button data-move="down" aria-label={'Move '+title+' down'} disabled={index===draft.dashboard.length-1}
+                <button type="button" class="smx-button--compact" data-move="down" aria-label={'Move '+title+' down'} disabled={index===draft.dashboard.length-1}
                   onclick={()=>void moveSection(index,1)}>↓ Move down</button>
               </div>
             </div>
@@ -359,42 +359,34 @@
 </Confirm>
 
 <style>
-  .settings {padding:var(--margin);display:grid;gap:14px;min-width:0}
-  .page-head {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .page-head h1 {margin:0}
-  .page-head small {color:var(--sub);display:block;margin-top:4px}
-  .actions {display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
-  .status {color:var(--sub);font-size:12px;max-width:280px;overflow-wrap:anywhere}
+  .settings {min-width:0}
+  .title-block {display:grid;gap:var(--space-1)}
+  .actions {justify-content:flex-end}
+  .status {max-width:280px;overflow-wrap:anywhere}
   .form {max-width:780px;min-width:0}
   fieldset {margin:0;padding:0;border:0;min-width:0}
-  section {display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line);min-width:0}
-  section:first-child {border-top:0;padding-top:0}
-  h2 {font-size:17px;margin:0}
-  .row {display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:8px 16px;align-items:center;min-width:0}
-  .label {font-weight:600;color:var(--ink)}
-  .row select {width:min(100%,360px)}
+  .form section {padding:var(--space-3) 0;border-top:var(--border-width) solid var(--line)}
+  .form section:first-child {border-top:0;padding-top:0}
+  .form select {width:min(100%,360px)}
   .control {display:grid;gap:6px;min-width:0}
   .control select {width:min(100%,360px)}
-  .browse {display:flex;gap:12px;align-items:end;flex-wrap:wrap}
-  .browse label {display:grid;gap:4px;color:var(--sub);font-size:12px}
+  .browse {display:flex;gap:var(--space-3);align-items:end;flex-wrap:wrap}
   .browse select {width:140px}
   .browse input {width:110px}
   .inline-control {display:flex;align-items:center;gap:6px;color:var(--sub)}
   .inline-control input {width:90px}
-  small,.hint,.local-overrides p {color:var(--sub);font-size:12px;margin:0}
-  .local-overrides {display:grid;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);max-width:640px}
+  .local-overrides {display:grid;gap:var(--space-2);max-width:640px}
+  .local-overrides p {margin:0}
   .local-overrides strong {color:var(--ink)}
   .local-overrides button {justify-self:start}
-  .layout-list {display:grid;border-top:1px solid var(--line)}
-  .layout-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .layout-check {display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;min-width:0}
+  .layout-list {display:grid;border-top:var(--border-width) solid var(--line)}
+  .layout-row {display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:var(--border-width) solid var(--line);flex-wrap:wrap}
+  .layout-check {font-weight:var(--weight-semibold)}
   .layout-check span {overflow-wrap:anywhere}
   .move-actions {display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-  .move-actions button {font-size:12px}
-  .notice-row {display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;max-width:780px}
+  .notice-row {display:flex;align-items:flex-start;gap:var(--space-2);flex-wrap:wrap;max-width:780px}
   .notice-row :global(div) {flex:1 1 300px}
   @media(max-width:700px){
-    .row {grid-template-columns:minmax(0,1fr)}
     .actions {justify-content:flex-start}
     .status {max-width:none}
     .browse {align-items:stretch}

@@ -144,7 +144,7 @@
   }
 </script>
 
-<label for={inputId}>{label}</label>
+<label for={inputId} class="smx-label">{label}</label>
 <div class="search" bind:this={boundary} onkeydowncapture={keydown} onfocusout={leave} onpointermovecapture={hover}>
   <Combobox.Root
     type="single"
@@ -169,7 +169,7 @@
         {/snippet}
       </Combobox.Input>
       {#if clearable}
-        <button type="button" class="clear" aria-label={'Clear ' + label} title={'Clear ' + label} onclick={clear}>×</button>
+        <button type="button" class="clear smx-icon-button smx-icon-button--compact" aria-label={'Clear ' + label} title={'Clear ' + label} onclick={clear}>×</button>
       {/if}
     </div>
     <Combobox.Content
@@ -183,44 +183,44 @@
       onEscapeKeydown={() => input?.focus()}
     >
       {#snippet child({ props, wrapperProps })}
-        <div {...wrapperProps} class="menu-shell" inert={!open}
+        <div {...wrapperProps} class="menu-shell smx-popup" inert={!open}
           style:min-width="min(var(--bits-floating-anchor-width), calc(100vw - 16px))"
           style:z-index="5">
           <div {...props} class="menu-list" aria-label={'Available ' + label.toLowerCase()}>
             <Combobox.Viewport class="menu-viewport">
               {#each rows as item (item.id)}
-                <Combobox.Item value={encode(item.id)} label={item.name} disabled={item.disabled} class="choice-item">
+                <Combobox.Item value={encode(item.id)} label={item.name} disabled={item.disabled} class="smx-option">
                   <span class="option-body">
                     {#if option}
                       {@render option(item)}
                     {:else}
                       <span class="option-copy">
                         <span>{item.name}</span>
-                        {#if item.meta}<small>{item.meta}</small>{/if}
+                        {#if item.meta}<small class="smx-meta">{item.meta}</small>{/if}
                       </span>
                     {/if}
-                    <span class="option-check" aria-hidden="true">✓</span>
+                    <span class="smx-option-check" aria-hidden="true">✓</span>
                   </span>
                 </Combobox.Item>
               {/each}
             </Combobox.Viewport>
           </div>
           {#if load && remote.status === 'error'}
-            <div class="menu-message">
+            <div class="menu-message smx-meta">
               <span role="alert">Cannot load choices.</span>
-              <button type="button" onmousedown={keepInputFocus} onclick={event => retry(event.currentTarget)}>Retry</button>
+              <button type="button" class="smx-button--compact" onmousedown={keepInputFocus} onclick={event => retry(event.currentTarget)}>Retry</button>
             </div>
           {:else if load && remote.status === 'loading'}
-            <div class="menu-message" role="status">Loading…</div>
+            <div class="menu-message smx-meta" role="status">Loading…</div>
           {:else if !rows.length}
-            <div class="menu-message" role="status">No matches</div>
+            <div class="menu-message smx-meta" role="status">No matches</div>
           {/if}
           {#if load && showPager}
-            <div class="menu-message">
-              <button type="button" bind:this={previous} aria-disabled={request.page <= 1} tabindex={request.page <= 1 ? -1 : 0}
+            <div class="menu-message smx-meta">
+              <button type="button" class="smx-button--compact" bind:this={previous} aria-disabled={request.page <= 1} tabindex={request.page <= 1 ? -1 : 0}
                 aria-label="Previous page" onmousedown={keepInputFocus} onclick={event => turnPage(-1, event.currentTarget)}>Previous</button>
               <span>Page {request.page} of {pages}</span>
-              <button type="button" bind:this={next} aria-disabled={request.page >= pages} tabindex={request.page >= pages ? -1 : 0}
+              <button type="button" class="smx-button--compact" bind:this={next} aria-disabled={request.page >= pages} tabindex={request.page >= pages ? -1 : 0}
                 aria-label="Next page" onmousedown={keepInputFocus} onclick={event => turnPage(1, event.currentTarget)}>Next</button>
             </div>
           {/if}
@@ -231,25 +231,17 @@
 </div>
 
 <style>
-  label { display: block; font-size: 13px; margin: 6px 0 4px; }
+  label { margin: 0 0 var(--space-1); }
   .search, .control { position: relative; min-width: 0; }
   .control input { width: 100%; }
-  .clearable input { padding-inline-end: 32px; }
-  .clear { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); min-width: 28px; padding: 0 4px; border: 0; background: transparent; color: var(--sub); }
+  .clearable input { padding-inline-end: calc(var(--control-mini) + var(--space-1)); }
+  .clear { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); }
   /* Let collision detection flip a populated menu instead of squeezing it into a sliver. */
-  .menu-shell { display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: max(min(160px, 40dvh), var(--bits-floating-available-height)); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); overflow: auto; color: var(--ink); }
+  .menu-shell { display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: max(min(160px, 40dvh), var(--bits-floating-available-height)); overflow: auto; }
   .menu-list { max-height: 220px; min-height: 0; overflow: hidden; }
-  .menu-list :global(.menu-viewport) { min-height: 0; overflow-y: auto; padding: 4px; }
-  .search :global(.choice-item) { color: var(--ink); font-size: 13px; cursor: pointer; }
-  .search :global(.choice-item[data-highlighted]) { background: var(--active); color: var(--accent); }
-  .search :global(.choice-item[data-selected]) { color: var(--accent); }
-  .search :global(.choice-item[data-disabled]) { color: var(--sub); opacity: .55; cursor: not-allowed; }
-  .option-body { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; overflow-wrap: anywhere; }
+  .menu-list :global(.menu-viewport) { min-height: 0; overflow-y: auto; padding: var(--space-1); }
+  .option-body { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-1) 6px; overflow-wrap: anywhere; }
   .option-copy { display: grid; min-width: 0; flex: 1; }
-  .option-copy small { color: var(--sub); }
-  .option-check { visibility: hidden; color: var(--accent); }
-  .search :global(.choice-item[data-selected] .option-check) { visibility: visible; }
-  .menu-message { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 8px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--line); }
-  .menu-message button { padding: 1px 6px; font-size: 12px; }
-  .menu-message button[aria-disabled=true] { opacity: .62; cursor: not-allowed; }
+  .menu-message { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: 5px var(--space-2); border-top: var(--border-width) solid var(--line); }
+  .menu-message button[aria-disabled=true] { opacity: var(--disabled-opacity); cursor: not-allowed; }
 </style>

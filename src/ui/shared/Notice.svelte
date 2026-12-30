@@ -4,20 +4,15 @@
     message:string,retry?:()=>void,dismiss?:()=>void
   } = $props()
   let urgent = $derived(kind==='error' || kind==='conflict')
+  const markers = {
+    loading:'◷', empty:'–', missing:'?', permission:'!', error:'!',
+    partial:'◐', success:'✓', unsaved:'●', conflict:'!'
+  } as const
 </script>
 
-<div class:urgent data-kind={kind}>
-  <span role={urgent?'alert':'status'}>{message}</span>
-  {#if retry}<button type="button" onclick={retry}>Retry</button>{/if}
-  {#if dismiss}<button type="button" onclick={dismiss}>Dismiss</button>{/if}
+<div class="smx-notice" data-kind={kind}>
+  <span class="smx-notice-marker" aria-hidden="true">{markers[kind]}</span>
+  <span class="smx-notice-message" role={urgent?'alert':'status'}>{message}</span>
+  {#if retry}<button type="button" class="smx-button--compact" onclick={retry}>Retry</button>{/if}
+  {#if dismiss}<button type="button" class="smx-button--compact" onclick={dismiss}>Dismiss</button>{/if}
 </div>
-
-<style>
-  div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:var(--raised);
-    border-inline-start:3px solid var(--sub); padding:8px 12px; border-radius:var(--radius) }
-  span { flex:1 1 10rem }
-  .urgent { border-color:var(--danger); color:var(--danger) }
-  [data-kind=success] { color:var(--success); border-color:currentColor }
-  [data-kind=conflict],[data-kind=unsaved] { border-color:var(--warning); color:var(--warning) }
-  [data-kind=loading] span::before { content:'◷  ' }
-</style>

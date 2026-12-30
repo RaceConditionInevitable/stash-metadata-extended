@@ -36,6 +36,25 @@ export const Interaction: Story = {
   },
 }
 
+export const CancelKeepsSavedValues: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('option', { name: 'Detailed Tagging' })
+    const profile = canvas.getByRole('combobox', { name: 'Profile' }) as HTMLSelectElement
+    const save = canvas.getByRole('button', { name: 'Save preferences' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await userEvent.selectOptions(profile, 'detailed')
+    expect(save.disabled).toBe(false)
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel changes' }))
+    const dialog = await canvas.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }))
+    expect((canvas.getByRole('combobox', { name: 'Profile' }) as HTMLSelectElement).value).toBe('quick')
+    expect(save.disabled).toBe(true)
+    expect(await canvas.findByText('Changes discarded.')).toBeTruthy()
+  },
+}
+
 export const LoadingProfiles: Story = {
   parameters: { layout: 'fullscreen', smxMock: { scenario: 'default', fail: 'Operation:rules.read' } },
   play: async ({ canvasElement }) => {

@@ -181,9 +181,12 @@
   function drafts(){try{return draftSummaries()}catch{return []}}
 </script>
 
-<section class="configuration">
-  <header><h1 bind:this={heading} tabindex="-1">Configuration</h1>
-    {#if draft}<small>Revision {base?.revision}{dirty?' · Unsaved changes':''}</small>{/if}
+<section class="smx-page configuration">
+  <header class="smx-page-head">
+    <div class="title-block">
+      <h1 bind:this={heading} tabindex="-1" class="smx-page-title">Configuration</h1>
+      {#if draft}<small class="smx-meta">Revision {base?.revision}{dirty?' · Unsaved changes':''}</small>{/if}
+    </div>
   </header>
   {#if error}<Notice kind="error" message={error}/>{/if}
   {#if status}<Notice kind="success" message={status}/>{/if}
@@ -203,7 +206,7 @@
           <details><summary>Recovery copies in this tab</summary>
             {#each drafts() as copy}<p><strong>Scene #{copy.scene}</strong> · {copy.valid?(base?.profiles.find(p=>p.id===copy.profile)?.label??copy.profile)+' · revision '+copy.revision+' · '+copy.answers+' review states':'Invalid recovery copy'}</p>{:else}<p>None</p>{/each}
           </details>
-          <div class="row"><button onclick={()=>reviewing=false}>Back</button><button class="success" onclick={save}>Save configuration</button></div>
+          <div class="row smx-actions"><button type="button" onclick={()=>reviewing=false}>Back</button><button type="button" class="smx-button--success" onclick={save}>Save configuration</button></div>
         </section>
       {:else}
         <nav aria-label="Configuration sections">
@@ -251,43 +254,43 @@
           <Notice kind="missing" message="Configuration record not found."/>
           <a href={root+'/'+section}>Back to collection</a>
         {:else if section==='profiles'}
-          <div class="collection"><h2>Profiles <small>{draft.profiles.length}</small></h2><button data-primary onclick={addProfile}>+ Profile</button></div>
+          <div class="collection"><h2 class="smx-section-title">Profiles <small class="smx-meta smx-numeric">{draft.profiles.length}</small></h2><button type="button" data-primary onclick={addProfile}>+ Profile</button></div>
           {#each draft.profiles as p}<a class="item" href={link('profiles',p.id)}><strong>{p.label}</strong><small>{p.questions.length} questions · {p.ruleIds?.length??0} profile rules</small></a>{/each}
         {:else if section==='questions'}
-          <div class="collection"><h2>Questions <small>{libraryQuestions.length} / {draft.questions.length}</small></h2><button data-primary onclick={()=>addQuestion()}>+ New question</button></div>
+          <div class="collection"><h2 class="smx-section-title">Questions <small class="smx-meta smx-numeric">{libraryQuestions.length} / {draft.questions.length}</small></h2><button type="button" data-primary onclick={()=>addQuestion()}>+ New question</button></div>
           <div class="row toolbar">
             <input aria-label="Search questions" type="search" placeholder="Search questions" bind:value={questionSearch}/>
             <select aria-label="Filter by context" bind:value={contextFilter}><option value="">All contexts</option>{#each contexts as c}<option value={c}>{c.replaceAll('_',' ')}</option>{/each}</select>
-            <button aria-pressed={unused} onclick={()=>unused=!unused}>Unused</button>
+            <button type="button" aria-pressed={unused} onclick={()=>unused=!unused}>Unused</button>
           </div>
-          <div class="question-row tablehead" aria-hidden="true"><span>Question</span><span>Context</span><span>Profiles</span><span>Rules</span><span></span></div>
+          <div class="question-row tablehead smx-meta" aria-hidden="true"><span>Question</span><span>Context</span><span>Profiles</span><span>Rules</span><span></span></div>
           {#each libraryQuestions as {q,refs} (q.id)}
             <div class="question-row">
-              <div><strong>{q.name??questionPrompt(q)}</strong>{#if q.name}<small>{questionPrompt(q)}</small>{/if}{#if q.archived}<small>Archived</small>{/if}</div>
+              <div><strong>{q.name??questionPrompt(q)}</strong>{#if q.name}<small class="smx-meta">{questionPrompt(q)}</small>{/if}{#if q.archived}<small class="smx-meta">Archived</small>{/if}</div>
               <span>{q.context.replaceAll('_',' ')}</span>
-              <small><span class="narrow">Profiles · </span>{refs.profiles.length?refs.profiles.length+' · '+refs.profiles.map(p=>p.label).join(', '):refs.rules.length?'—':'Unused'}</small>
-              <small><span class="narrow">Rules · </span>{refs.rules.length?refs.rules.length+' · '+refs.rules.map(r=>r.label??r.id).join(', '):'—'}</small>
-              <a href={link('questions',q.id)} aria-label={'Edit '+(q.name??questionPrompt(q))}>Edit</a>
+              <small class="smx-meta"><span class="narrow">Profiles · </span>{refs.profiles.length?refs.profiles.length+' · '+refs.profiles.map(p=>p.label).join(', '):refs.rules.length?'—':'Unused'}</small>
+              <small class="smx-meta"><span class="narrow">Rules · </span>{refs.rules.length?refs.rules.length+' · '+refs.rules.map(r=>r.label??r.id).join(', '):'—'}</small>
+              <a class="smx-action-link" href={link('questions',q.id)} aria-label={'Edit '+(q.name??questionPrompt(q))}>Edit</a>
             </div>
           {:else}<p>No questions match.</p>{/each}
         {:else}
-          <div class="collection"><h2>Rules <small>{draft.rules.length}</small></h2><button data-primary onclick={addRule}>+ Rule</button></div>
+          <div class="collection"><h2 class="smx-section-title">Rules <small class="smx-meta smx-numeric">{draft.rules.length}</small></h2><button type="button" data-primary onclick={addRule}>+ Rule</button></div>
           {#each [true,false] as ground}
-            <h3>{ground?'Ground rules':'Profile rules'}</h3>
+            <h3 class="smx-subheading">{ground?'Ground rules':'Profile rules'}</h3>
             {#each draft.rules.filter(r=>isGroundRule(r)===ground) as r}
               <a class="item" href={link('rules',r.id)}><strong>{r.label??r.id}</strong>
-                <small>{r.context} · {r.severity}{r.enabled===false?' · Disabled':''}
+                <small class="smx-meta">{r.context} · {r.severity}{r.enabled===false?' · Disabled':''}
                   {ground?'':' · '+(draft.profiles.filter(p=>p.ruleIds?.includes(r.id)).map(p=>p.label).join(', ')||'Unassigned')}</small>
-                <small>{ruleSummary(r,draft,library)}</small>
+                <small class="smx-meta">{ruleSummary(r,draft,library)}</small>
               </a>
-            {:else}<p>No {ground?'ground':'profile'} rules yet.</p>{/each}
+            {:else}<p class="smx-meta">No {ground?'ground':'profile'} rules yet.</p>{/each}
           {/each}
         {/if}
         <div class="footer">
-          {#if rule}<button type="button" class="remove" onclick={()=>removeRule(rule.id)}>Remove rule</button>{/if}
-          <button class="reload" disabled={dirty} onclick={load}>Reload saved</button>
-          <button class="danger" disabled={!dirty} onclick={()=>{draft=structuredClone($state.snapshot(base!));origins={};location.hash=root+'/'+section}}>Discard changes</button>
-          <button class="success" disabled={!dirty} onclick={review}>Validate and review</button>
+          {#if rule}<button type="button" class="remove smx-button--danger" onclick={()=>removeRule(rule.id)}>Remove rule</button>{/if}
+          <button type="button" disabled={dirty} onclick={load}>Reload saved</button>
+          <button type="button" class="smx-button--danger" disabled={!dirty} onclick={()=>{draft=structuredClone($state.snapshot(base!));origins={};location.hash=root+'/'+section}}>Discard changes</button>
+          <button type="button" class="smx-button--success" disabled={!dirty} onclick={review}>Validate and review</button>
         </div>
       {/if}
     </fieldset>
@@ -295,41 +298,36 @@
 </section>
 
 <style>
-  .configuration{padding:16px;min-width:0;overflow-wrap:anywhere}
+  .configuration{min-width:0;overflow-wrap:anywhere}
   .configuration :global(a){color:var(--accent)}
-  header,.row,nav,.footer,.collection{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .title-block{display:grid;gap:var(--space-1)}
+  header,.row,nav,.footer,.collection{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
   header,.collection{justify-content:space-between}
-  h1,h2{margin:0}h2{font-size:20px}h3{font-size:15px;margin:12px 0 4px}
-  nav{margin:12px 0;border-bottom:1px solid var(--line);gap:0}
-  nav a{padding:7px 12px;border-bottom:2px solid transparent;text-decoration:none;color:var(--sub)}
-  nav a[aria-current]{border-color:var(--accent);color:var(--accent)}
+  h1,h2{margin:0}
+  .configuration h3{margin:var(--space-3) 0 var(--space-1)}
+  nav{margin:var(--space-3) 0;border-bottom:var(--border-width) solid var(--line);gap:0}
+  nav a{padding:7px var(--space-3);border-bottom:2px solid transparent;text-decoration:none;color:var(--sub)}
+  nav a:hover{color:var(--ink)}
+  nav a[aria-current]{border-color:var(--accent);color:var(--accent);font-weight:var(--weight-semibold)}
   fieldset{border:0;padding:0;min-width:0;margin:0}
   small,p{color:var(--sub)}
-  .item{display:grid;gap:4px;padding:8px 4px;border-bottom:1px solid var(--line);text-decoration:none}
+  .item{display:grid;gap:var(--space-1);padding:var(--space-2) 4px;border-bottom:var(--border-width) solid var(--line);text-decoration:none}
   .item:hover,.question-row:hover{background:var(--panel)}.item strong{color:var(--ink)}
-  .question-row{display:grid;grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1.2fr)) auto;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);min-height:44px}
-  .question-row small{display:block}.tablehead{font-size:12px;color:var(--sub)}
+  .question-row{display:grid;grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1.2fr)) auto;gap:var(--space-3);align-items:center;padding:var(--space-2) 4px;border-bottom:var(--border-width) solid var(--line);min-height:44px}
+  .question-row small{display:block}
   .narrow{display:none}
-  .toolbar{margin:12px 0}.toolbar input{width:min(270px,100%)}
-  .footer{justify-content:flex-end;margin-top:16px;padding:8px 0;border-top:1px solid var(--line)}
-  .footer button.reload,.footer button.danger,.footer button.success,.review button.success{background:var(--panel)}
-  .footer button.remove{margin-right:auto;color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,var(--panel))}
-  .footer button.remove:hover:enabled{color:var(--danger);border-color:var(--danger)}
-  .footer button.reload{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--panel))}
-  .footer button.reload:hover:enabled{color:var(--accent);border-color:var(--accent)}
-  .footer button.danger{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,var(--panel))}
-  .footer button.danger:hover:enabled{color:var(--danger);border-color:var(--danger)}
-  .footer button.success,.review button.success{color:var(--success);border-color:var(--success);background:color-mix(in srgb,var(--success) 14%,var(--panel))}
-  .footer button.success:hover:enabled,.review button.success:hover:enabled{color:var(--success);border-color:var(--success)}
-  .review{max-width:980px}.review details{margin:12px 0}
-  .diagnostics label{display:grid;gap:4px;margin:6px 0;height:auto}
+  .toolbar{margin:var(--space-3) 0}.toolbar input{width:min(270px,100%)}
+  .footer{justify-content:flex-end;margin-top:var(--space-4);padding:var(--space-2) 0;border-top:var(--border-width) solid var(--line)}
+  .footer button.remove{margin-right:auto}
+  .review{max-width:980px}.review details{margin:var(--space-3) 0}
+  .diagnostics label{display:grid;gap:var(--space-1);margin:6px 0;height:auto}
   .diagnostics .row{align-items:end;margin:6px 0}.diagnostics .row button{margin-bottom:6px}
-  .decision{padding:8px 0;border-top:1px solid var(--line)}
-  .decision p{margin:4px 0}
-  .choices{display:flex;gap:4px;flex-wrap:wrap}
+  .decision{padding:var(--space-2) 0;border-top:var(--border-width) solid var(--line)}
+  .decision p{margin:var(--space-1) 0}
+  .choices{display:flex;gap:var(--space-1);flex-wrap:wrap}
   @media(max-width:640px){
     .configuration{padding:10px}.tablehead{display:none}
-    .question-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px}
+    .question-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:var(--space-1) var(--space-2)}
     .question-row>div{grid-column:span 2}.question-row>a{grid-column:3;grid-row:1}
     .question-row>span{grid-column:1/-1}.narrow{display:inline}
   }

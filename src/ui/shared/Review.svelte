@@ -12,10 +12,10 @@
 </dl>
 
 <style>
-  dl { margin:.5rem 0 }
-  dt { color:var(--sub); font-size:.88rem }
-  dd { margin:0 0 .75rem; overflow-wrap:anywhere }
+  dl { margin:var(--space-2) 0 }
+  dt { color:var(--sub); font-size:var(--text-meta); line-height:var(--leading-meta) }
+  dd { margin:0 0 var(--space-3); overflow-wrap:anywhere }
   del { color:var(--sub) }
   ins { color:var(--accent); text-decoration:none }
-  strong { margin-left:.5rem; color:var(--danger) }
+  strong { margin-left:var(--space-2); color:var(--danger) }
 </style>

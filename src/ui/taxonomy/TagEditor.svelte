@@ -88,63 +88,63 @@
   function switchSection(next:Section){section=next}
 </script>
 
-<div class="tag-detail">
-  {#if tag}<a href={cancel}>← Back to {backLabel}</a>{:else}<a href={cancel}>Cancel</a>{/if}
+<div class="tag-detail smx-page">
+  {#if tag}<a class="smx-action-link" href={cancel}>← Back to {backLabel}</a>{:else}<a class="smx-action-link" href={cancel}>Cancel</a>{/if}
   {#if tag}
     <header>
-      <div class="art"><Picture alt={tag.name} src={source} fallback={{kind:'tag',id:tag.id}}/></div>
-      <div class="identity"><h1 tabindex="-1">{draft.name||tag.name}</h1>
-        <small>{ext.primary?(trail?.(ext.primary)??[]).map(c=>c.label).join(' / '):'Uncategorized'}</small>
-        <small>{tag.extension||configure?ext.signatures.length+' assignment signature'+(ext.signatures.length===1?'':'s'):'No configured signature'}{dirty?' · Unsaved changes':editing?' · Editing':''}</small>
+      <div class="art smx-media-well smx-media-well--square"><Picture alt={tag.name} src={source} fallback={{kind:'tag',id:tag.id}}/></div>
+      <div class="identity"><h1 tabindex="-1" class="smx-page-title">{draft.name||tag.name}</h1>
+        <small class="smx-meta">{ext.primary?(trail?.(ext.primary)??[]).map(c=>c.label).join(' / '):'Uncategorized'}</small>
+        <small class="smx-meta">{tag.extension||configure?ext.signatures.length+' assignment signature'+(ext.signatures.length===1?'':'s'):'No configured signature'}{dirty?' · Unsaved changes':editing?' · Editing':''}</small>
       </div>
-      <div class="actions">
+      <div class="actions smx-actions">
         {#if editing}
-          {#if dirty}<button type="button" class="danger" onclick={()=>discard.show()}>Discard changes</button>{/if}
-          <button type="button" class="success" disabled={!dirty||working||!draft.name.trim()} onclick={preview}>Review changes</button>
+          {#if dirty}<button type="button" class="smx-button--danger" onclick={()=>discard.show()}>Discard changes</button>{/if}
+          <button type="button" class="smx-button--success" disabled={!dirty||working||!draft.name.trim()} onclick={preview}>Review changes</button>
         {:else}
-          {#if editHref}<a class="action edit" href={editHref}>Edit tag</a>{/if}
-          <button type="button" class="success" disabled={!dirty||working||!draft.name.trim()} onclick={preview}>Review changes</button>
+          {#if editHref}<a class="smx-button-link" href={editHref}>Edit tag</a>{/if}
+          <button type="button" class="smx-button--success" disabled={!dirty||working||!draft.name.trim()} onclick={preview}>Review changes</button>
         {/if}
       </div>
     </header>
   {/if}
-  <nav aria-label="Tag detail sections">
-    {#each tag?sectionNames:sectionNames.slice(0,3) as name}<button class="tab" aria-current={section===name?'page':undefined} onclick={()=>switchSection(name)}>{name}</button>{/each}
+  <nav class="smx-tablist" aria-label="Tag detail sections">
+    {#each tag?sectionNames:sectionNames.slice(0,3) as name}<button type="button" class="smx-tab" aria-current={section===name?'page':undefined} onclick={()=>switchSection(name)}>{name}</button>{/each}
   </nav>
   {#if section==='Overview'}
     {#if editing}
       <div class="overview">
         <section>
-          <div class="row"><h2>Tag metadata</h2>
-            {#if initialEdit&&cancelEdit}<a href={cancelEdit}>Cancel</a>{/if}
+          <div class="row"><h2 class="smx-section-title">Tag metadata</h2>
+            {#if initialEdit&&cancelEdit}<a class="smx-action-link" href={cancelEdit}>Cancel</a>{/if}
           </div>
           <Field label="Tag name" required bind:value={draft.name}/>
-          <label>Description<textarea rows="3" value={draft.description??''} oninput={e=>draft.description=e.currentTarget.value}></textarea></label>
+          <label class="smx-field"><span class="smx-label">Description</span><textarea rows="3" value={draft.description??''} oninput={e=>draft.description=e.currentTarget.value}></textarea></label>
           <Artwork tag bind:upload bind:working native={currentImage} bind:value={ext.artwork}/>
           {#if tag}<p>Aliases · {aliasError?'Unavailable':aliases?.join(', ')||'None'}</p>{/if}
         </section>
         <section>
-          <h2>Category membership</h2>
+          <h2 class="smx-section-title">Category membership</h2>
           <Links {categories} bind:primary={ext.primary} bind:secondary={ext.secondary}/>
         </section>
       </div>
     {:else}
       <div class="overview">
         <section>
-          <div class="row"><h2>Assignment summary</h2></div>
+          <div class="row"><h2 class="smx-section-title">Assignment summary</h2></div>
           <p>{draft.description||'No description'}</p>
           <p>Aliases · {aliasError?'Unavailable':aliases===undefined?'Loading…':aliases.join(', ')||'None'}</p>
           {#if tag?.extension||configure}
             <p class="signature-summary">{ext.signatures.map((s,i)=>signatureLabel(s,i)).join('; ')}</p>
           {:else}<p>No assignment definition configured.</p>{/if}
-          <details><summary>Native details</summary>
+          <details class="smx-disclosure"><summary>Native details</summary>
             <p>Native tag {tag?.id} · {parents?.join(', ')||'No genre parents'}</p>
             <p>Instance · {tag?.extension?.instanceId??'No extension yet'}</p>
             {#if tag?.extension}<p>Edit revision {ext.revision} · Assignment compatibility revision {ext.definitionRevision}</p>{/if}
           </details>
         </section>
         <section>
-          <h2>Categories</h2>
+          <h2 class="smx-section-title">Categories</h2>
           {#if links(ext).length}
             <div class="category-cards">
               <MediaGrid size={160}>
@@ -181,7 +181,7 @@
     {#if editing}<button onclick={()=>{configure=true;section='Assignment definition'}}>Configure assignment</button>{/if}
   {/if}
   {#if !tag}<div class="actions create">
-    <button type="button" class="success" disabled={working||!draft.name.trim()} onclick={preview}>Review changes</button>
+    <button type="button" class="smx-button--success" disabled={working||!draft.name.trim()} onclick={preview}>Review changes</button>
   </div>{/if}
 </div>
 <Confirm bind:this={discard} title="Discard tag changes?" action="Discard changes" tone="danger" confirm={reset}>
@@ -190,29 +190,22 @@
 
 <style>
   .tag-detail{width:100%;min-width:0;overflow-wrap:anywhere}
-  header{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;margin:10px 0}
-  .row,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:var(--space-3);align-items:center;margin:10px 0}
+  .row,.actions{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .row{justify-content:space-between}
-  .action{padding:6px 10px;border:1px solid var(--edge);text-decoration:none;color:var(--ink)}
-  .actions button.success,.actions a.edit{min-height:var(--control)}
-  .actions button.success{color:var(--success);border-color:var(--success);background:color-mix(in srgb,var(--success) 14%,var(--panel))}
-  .actions button.success:hover:enabled{color:var(--success);border-color:var(--success)}
-  .actions button.danger{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,var(--panel))}
-  .actions button.danger:hover:enabled{color:var(--danger);border-color:var(--danger)}
-  .art{width:104px}.identity small{display:block;color:var(--sub)}
-  h1{margin:0 0 4px}h2{font-size:17px;margin:0 0 6px}
-  nav{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:10px 0 12px}
-  nav button.tab{border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent}
-  nav button.tab[aria-current]{border-bottom-color:var(--accent);color:var(--accent)}
+  .art{width:104px}.identity .smx-meta{display:block}
+  h1{margin:0 0 var(--space-1)}
+  h2{margin:0 0 6px}
+  nav{flex-wrap:wrap;margin:10px 0 var(--space-3)}
   .overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
   .overview section{min-width:0}.signature-summary{color:var(--ink)}
-  .category-cards{margin-top:8px;max-width:760px}
-  label{display:grid;gap:4px;margin:8px 0}textarea{width:100%;font:inherit}
-  .create{margin-top:12px}
-  details{margin-top:8px}summary{cursor:pointer}
+  .category-cards{margin-top:var(--space-2);max-width:760px}
+  label{margin:var(--space-2) 0}textarea{width:100%;font:inherit}
+  .create{margin-top:var(--space-3)}
+  details{margin-top:var(--space-2)}
   @media(max-width:680px){
     .overview{grid-template-columns:1fr}
-    header{grid-template-columns:76px minmax(0,1fr);gap:8px}.art{width:76px}
+    header{grid-template-columns:76px minmax(0,1fr);gap:var(--space-2)}.art{width:76px}
     header .actions{grid-column:1/-1}
   }
 </style>

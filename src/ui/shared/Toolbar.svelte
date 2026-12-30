@@ -7,7 +7,7 @@
     minSize?:number,maxSize?:number,step?:number
   }=$props()
 </script>
-<div role="group" aria-label="Display and search">
+<div class="toolbar smx-actions" role="group" aria-label="Display and search">
   <input type="search" aria-label={'Search '+label} placeholder={'Search '+label.toLowerCase()+'…'} bind:value={search}/>
   <button onclick={filters}>Filters ({count})</button>
   <select aria-label="Sort" bind:value={sort}>{#each sorts as option}<option>{option}</option>{/each}</select>
@@ -16,15 +16,14 @@
   </select>{/if}
   <button class:push={pagesOnly} aria-pressed={!list} onclick={()=>list=false}>Grid</button>
   <button aria-pressed={list} onclick={()=>list=true}>List</button>
-  <label>Size <input aria-label="Image size" type="range" min={minSize} max={maxSize} step={step} bind:value={size} disabled={list}/>{size}px</label>
+  <label class="smx-meta">Size <input aria-label="Image size" type="range" min={minSize} max={maxSize} step={step} bind:value={size} disabled={list}/>{size}px</label>
   {@render options?.()}
   <button onclick={inspect}>Inspector</button>
 </div>
 <style>
-  div,label { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
-  div { margin-bottom:12px }
+  .toolbar { margin-bottom:var(--space-3) }
+  label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); font-variant-numeric:tabular-nums }
   input[type=search] { width:min(300px,100%) }
-  label { font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums }
   input[type=range] { width:88px }
   .push { margin-left:auto }
   @media(max-width:1100px) { .push { margin-left:0 } }

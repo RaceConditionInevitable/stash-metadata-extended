@@ -221,18 +221,18 @@
   $effect(()=>{void loadBase()})
 </script>
 
-<section class="workspace">
-  <header>
-    <h1 tabindex="-1">Dashboard</h1>
-    <div class="controls">
+<section class="workspace smx-page">
+  <header class="smx-page-head">
+    <h1 tabindex="-1" class="smx-page-title">Dashboard</h1>
+    <div class="controls smx-actions">
       <label>Profile
         <select aria-label="Profile" value={profile} disabled={baseLoading||!profiles.length}
           onchange={event=>void selectProfile(event.currentTarget.value)}>
           {#each profiles as entry}<option value={entry.id}>{entry.label}</option>{/each}
         </select>
       </label>
-      <button disabled={baseLoading} onclick={refresh}>Refresh</button>
-      <a href={queueLink('pending',profile)}>Open queue</a>
+      <button type="button" disabled={baseLoading} onclick={refresh}>Refresh</button>
+      <a class="smx-action-link" href={queueLink('pending',profile)}>Open queue</a>
     </div>
   </header>
   {#if baseLoading&&!baseReady}<Notice kind="loading" message="Reading the saved queue and profiles…"/>{/if}
@@ -241,7 +241,7 @@
   {#if !sections.length}
     <div class="empty-dashboard">
       <Notice kind="empty" message="All dashboard sections are hidden in saved preferences."/>
-      <a href="#settings">Open Settings to show dashboard sections</a>
+      <a class="smx-action-link" href="#settings">Open Settings to show dashboard sections</a>
     </div>
   {/if}
   <div class="columns" class:single={columns.length<=1} hidden={!sections.length}>
@@ -249,42 +249,42 @@
       <div class="column" data-column={columnIndex}>
         {#each column as section (section.kind)}
           <section class="section" data-section={section.kind} aria-labelledby={'dashboard-'+section.kind}>
-            <h2 id={'dashboard-'+section.kind}>{section.title}</h2>
+            <h2 id={'dashboard-'+section.kind} class="smx-section-title">{section.title}</h2>
             {#if section.kind==='resume'}
               {#if !queue}
                 {#if baseLoading||!baseReady}<Notice kind="loading" message="Reading saved queue…"/>
-                {:else}<Notice kind="partial" message="Saved queue unavailable."/><a href="#queue">Open Tagging queue</a>{/if}
+                {:else}<Notice kind="partial" message="Saved queue unavailable."/><a class="smx-action-link" href="#queue">Open Tagging queue</a>{/if}
               {:else if !queue.ids.length}
                 {#if draftsLoading}<Notice kind="loading" message="Reading drafts in this tab…"/>
                 {:else if drafts.length}
                   <div class="draft-list">
-                    <p>No saved queue. Continue a draft from this tab:</p>
+                    <p class="smx-hint">No saved queue. Continue a draft from this tab:</p>
                     {#each drafts as entry (entry.scene)}
-                      <button onclick={()=>openDraft(entry)}>Draft in this tab · {entry.title}</button>
+                      <button type="button" onclick={()=>openDraft(entry)}>Draft in this tab · {entry.title}</button>
                     {/each}
                   </div>
-                {:else}<a class="primary-link" href={queueLink('pending',profile)}>Choose work</a>{/if}
+                {:else}<a class="smx-button-link smx-button-link--primary primary-link" href={queueLink('pending',profile)}>Choose work</a>{/if}
               {:else if queueEnded(queue)}
-                <div class="continue-card finished">
-                  <div><strong>Queue finished</strong><small>{queue.ids.length} / {queue.ids.length} · {profileLabel(queue.profile)}</small></div>
-                  <a class="button-link" href={queueLink('queue',profile)}>Open queue to restart</a>
+                <div class="continue-card smx-panel finished">
+                  <div><strong>Queue finished</strong><small class="smx-meta">{queue.ids.length} / {queue.ids.length} · {profileLabel(queue.profile)}</small></div>
+                  <a class="smx-button-link button-link" href={queueLink('queue',profile)}>Open queue to restart</a>
                 </div>
               {:else}
-                <div class="continue-card">
-                  <div class="continue-art">
+                <div class="continue-card smx-panel">
+                  <div class="continue-art smx-media-well smx-media-well--scene">
                     <img alt="" use:poster={{id:currentId!,raw:resumeScreenshot}}/>
                   </div>
                   <div class="continue-copy">
                     <strong>{resumeTitle}</strong>
-                    <small>Scene {queue.cursor+1} / {queue.ids.length} · {profileLabel(queue.profile)}</small>
-                    <small class="status">{resumeStatus}</small>
+                    <small class="smx-meta">Scene {queue.cursor+1} / {queue.ids.length} · {profileLabel(queue.profile)}</small>
+                    <small class="smx-meta status">{resumeStatus}</small>
                     {#if currentRow?.queueSummary&&queue.profile!==profile}
-                      <small>Evaluated with saved queue profile · {profileLabel(profile)} selected for dashboard</small>
+                      <small class="smx-meta">Evaluated with saved queue profile · {profileLabel(profile)} selected for dashboard</small>
                     {/if}
                   </div>
                   <div class="continue-actions">
-                    <button data-primary disabled={!resumeEnabled} onclick={resumeQueue}>Resume tagging</button>
-                    <a href={queueLink('queue',profile)}>View active queue</a>
+                    <button type="button" data-primary disabled={!resumeEnabled} onclick={resumeQueue}>Resume tagging</button>
+                    <a class="smx-action-link" href={queueLink('queue',profile)}>View active queue</a>
                   </div>
                 </div>
               {/if}
@@ -297,28 +297,28 @@
                     <span>Questions reviewed</span>
                     <strong>{percent(total)}</strong>
                     {#if total.total}<progress aria-label="Library review coverage" value={total.reviewed} max={total.total}></progress>{/if}
-                    <small>{total.reviewed} / {total.total} · {profileLabel(profile)}</small>
-                    <small>{total.unknown} reviewed unknown · {total.notApplicable} marked N/A</small>
+                    <small class="smx-meta">{total.reviewed} / {total.total} · {profileLabel(profile)}</small>
+                    <small class="smx-meta">{total.unknown} reviewed unknown · {total.notApplicable} marked N/A</small>
                   </a>
                   <a class="measure" href={queueLink('pending',profile)}>
                     <span>Scenes needing review</span>
                     <strong>{pending.length}</strong>
-                    <small>{total.unanswered} unanswered questions</small>
+                    <small class="smx-meta">{total.unanswered} unanswered questions</small>
                   </a>
                   <a class="measure" href={queueLink('complete',profile)}>
                     <span>Reviewed scenes</span>
                     <strong>{complete.length}</strong>
-                    <small>All applicable required questions reviewed</small>
+                    <small class="smx-meta">All applicable required questions reviewed</small>
                   </a>
                   <a class="measure" href={queueLink('na',profile)}>
                     <span>No applicable questions</span>
                     <strong>{na.length}</strong>
-                    <small>Zero applicable required questions · N/A</small>
+                    <small class="smx-meta">Zero applicable required questions · N/A</small>
                   </a>
                   <a class="measure" href={queueLink('invalid',profile)}>
                     <span>Unavailable evidence</span>
                     <strong>{invalid.length}</strong>
-                    <small>{rows.length} total scenes</small>
+                    <small class="smx-meta">{rows.length} total scenes</small>
                   </a>
                 </div>
               {:else}<Notice kind="loading" message="Calculating library review…"/>
@@ -332,10 +332,10 @@
                     <div class="context-row" data-context={key}>
                       <div class="context-head"><span>{contextLabel(key)}</span><b>{percent(count)}</b></div>
                       {#if count.total}<progress aria-label={contextLabel(key)+' review coverage'} value={count.reviewed} max={count.total}></progress>{/if}
-                      <small>{count.reviewed}/{count.total} reviewed · {count.unknown} reviewed unknown · {count.notApplicable} marked N/A · {count.unanswered} unanswered</small>
+                      <small class="smx-meta">{count.reviewed}/{count.total} reviewed · {count.unknown} reviewed unknown · {count.notApplicable} marked N/A · {count.unanswered} unanswered</small>
                       {#if count.unanswered>0}
-                        <a href={queueLink('pending',profile,key)} aria-label={'Review '+contextLabel(key)+' questions'}>Review</a>
-                      {:else}<small>No pending questions in this context</small>{/if}
+                        <a class="smx-action-link" href={queueLink('pending',profile,key)} aria-label={'Review '+contextLabel(key)+' questions'}>Review</a>
+                      {:else}<small class="smx-meta">No pending questions in this context</small>{/if}
                     </div>
                   {/each}
                 </div>
@@ -349,18 +349,18 @@
                   <strong>{identification?identification.unknownCharacters:scanError?'Unavailable':scanDone?'Unavailable':'Loading…'}</strong>
                   {#if identification}
                     {#if identification.incompleteCharacters}
-                      <small>Known count · incomplete evidence in {identification.incompleteCharacters} {identification.incompleteCharacters===1?'scene':'scenes'}</small>
-                    {:else}<small>Local unknown occurrences</small>{/if}
-                  {:else}<small>{scanError?'Linked gallery remains available':'Reading local occurrences…'}</small>{/if}
+                      <small class="smx-meta">Known count · incomplete evidence in {identification.incompleteCharacters} {identification.incompleteCharacters===1?'scene':'scenes'}</small>
+                    {:else}<small class="smx-meta">Local unknown occurrences</small>{/if}
+                  {:else}<small class="smx-meta">{scanError?'Linked gallery remains available':'Reading local occurrences…'}</small>{/if}
                 </a>
                 <a class="task" href="#unknown-songs">
                   <span>Unidentified Songs</span>
                   <strong>{identification?identification.unknownSongs:scanError?'Unavailable':scanDone?'Unavailable':'Loading…'}</strong>
                   {#if identification}
                     {#if identification.incompleteSongs}
-                      <small>Known count · incomplete evidence in {identification.incompleteSongs} {identification.incompleteSongs===1?'scene':'scenes'}</small>
-                    {:else}<small>Local unidentified usages</small>{/if}
-                  {:else}<small>{scanError?'Linked gallery remains available':'Reading local usages…'}</small>{/if}
+                      <small class="smx-meta">Known count · incomplete evidence in {identification.incompleteSongs} {identification.incompleteSongs===1?'scene':'scenes'}</small>
+                    {:else}<small class="smx-meta">Local unidentified usages</small>{/if}
+                  {:else}<small class="smx-meta">{scanError?'Linked gallery remains available':'Reading local usages…'}</small>{/if}
                 </a>
               </div>
             {:else if section.kind==='pending'}
@@ -377,7 +377,7 @@
                     </Card>
                   {/each}
                 </div>
-                <a href={queueLink('pending',profile)}>View all</a>
+                <a class="smx-action-link" href={queueLink('pending',profile)}>View all</a>
               {/if}
             {/if}
           </section>
@@ -388,50 +388,40 @@
 </section>
 
 <style>
-  .workspace {padding:var(--margin);display:grid;gap:16px;min-width:0}
-  .empty-dashboard {display:grid;gap:10px;justify-items:start;padding:16px 0;border-top:1px solid var(--line)}
-  .empty-dashboard a {color:var(--accent)}
-  header,.controls {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .workspace {min-width:0}
+  .empty-dashboard {display:grid;gap:10px;justify-items:start;padding:var(--space-4) 0;border-top:var(--border-width) solid var(--line)}
   header {justify-content:space-between}
-  a {color:var(--accent)}
-  .columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;min-width:0}
+  .columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-6);align-items:start;min-width:0}
   .columns.single {grid-template-columns:minmax(0,1fr)}
-  .column {display:grid;gap:16px;min-width:0;align-content:start}
-  .section {display:grid;gap:12px;min-width:0}
-  .section+ .section {border-top:1px solid var(--line);padding-top:16px}
-  h2 {font-size:16px;margin:0}
-  .continue-card {display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;background:var(--panel);border:1px solid var(--line);min-width:0}
+  .column {display:grid;gap:var(--space-4);min-width:0;align-content:start}
+  .section {display:grid;gap:var(--space-3);min-width:0}
+  .section+ .section {border-top:var(--border-width) solid var(--line);padding-top:var(--space-4)}
+  .continue-card {display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr) auto;gap:var(--space-3);align-items:center;min-width:0}
   .continue-card.finished {grid-template-columns:minmax(0,1fr) auto}
-  .continue-art {aspect-ratio:16/9;background:var(--raised);overflow:hidden;min-width:0}
-  .continue-art img {width:100%;height:100%;object-fit:contain;display:block}
+  .continue-art {min-width:0}
   .continue-copy {display:grid;gap:3px;min-width:0}
-  .continue-copy strong {font-size:16px;overflow-wrap:anywhere}
-  .continue-copy small,.continue-card small {color:var(--sub);font-size:12px}
+  .continue-copy strong {font-size:var(--text-subhead);overflow-wrap:anywhere}
   .continue-copy .status {color:var(--ink)}
-  .continue-actions {display:grid;gap:8px;justify-items:stretch;min-width:0}
-  .continue-actions button,.continue-actions a,.primary-link,.button-link {text-align:center}
-  .primary-link,.button-link {display:inline-flex;align-items:center;justify-content:center;min-height:var(--control);padding:4px 10px;border:1px solid var(--edge);border-radius:var(--radius);color:var(--ink);text-decoration:none;background:var(--panel)}
-  .primary-link {border-color:var(--accent);color:var(--accent)}
-  .draft-list {display:grid;gap:8px;justify-items:start}
-  .draft-list p {margin:0;color:var(--sub);font-size:12px}
-  .metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
-  .measure {display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-width:0}
+  .continue-actions {display:grid;gap:var(--space-2);justify-items:stretch;min-width:0}
+  .draft-list {display:grid;gap:var(--space-2);justify-items:start}
+  .draft-list p {margin:0}
+  .metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--space-3)}
+  .measure {display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel);border:var(--border-width) solid var(--line);border-radius:var(--radius);color:var(--ink);text-decoration:none;min-width:0}
   .measure strong {font-size:26px;font-weight:600;line-height:1.15}
   a.measure:hover,a.task:hover,.context-row a:hover {border-color:var(--accent)}
-  small {color:var(--sub);display:block;overflow-wrap:anywhere}
   progress {width:100%;height:8px;accent-color:var(--accent)}
-  .contexts {display:grid;gap:12px}
-  .context-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-width:0}
-  .context-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;grid-column:1/-1;align-items:center;min-width:0}
+  .contexts {display:grid;gap:var(--space-3)}
+  .context-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;padding:var(--space-2) 0;border-bottom:var(--border-width) solid var(--line);min-width:0}
+  .context-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);grid-column:1/-1;align-items:center;min-width:0}
   .context-head span {font-weight:600;overflow-wrap:anywhere}
   .context-row progress,.context-row small {grid-column:1/-1}
-  .context-row a {grid-column:2;grid-row:1;border:1px solid var(--edge);padding:3px 8px;border-radius:var(--radius);text-decoration:none;background:var(--panel)}
+  .context-row a {grid-column:2;grid-row:1;border:var(--border-width) solid var(--edge);padding:3px var(--space-2);border-radius:var(--radius);text-decoration:none;background:var(--panel)}
   .tasks {display:grid;gap:10px}
-  .task {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;min-width:0}
+  .task {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px var(--space-3);align-items:center;padding:10px 0;border-bottom:var(--border-width) solid var(--line);color:var(--ink);text-decoration:none;min-width:0}
   .task span {font-weight:600;overflow-wrap:anywhere}
   .task strong {font-size:22px;justify-self:end;font-variant-numeric:tabular-nums}
   .task small {grid-column:1/-1}
-  .pending-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+  .pending-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);min-width:0}
   @media(max-width:1050px){.columns{grid-template-columns:minmax(0,1fr)}}
   @media(max-width:600px){
     .continue-card {grid-template-columns:minmax(0,1fr)}

@@ -32,9 +32,9 @@
 </script>
 
 <div class="signature-tabs">
-  <div class="tabs" role="tablist" aria-label="Assignment signatures">
+  <div class="tabs smx-tablist" role="tablist" aria-label="Assignment signatures">
     {#each signatures as signature,index (index)}
-      <button type="button" role="tab" id={`signature-tab-${index}`} aria-selected={selected===index}
+      <button type="button" class="smx-tab" role="tab" id={`signature-tab-${index}`} aria-selected={selected===index}
         aria-controls={panelId} tabindex={selected===index?0:-1}
         onclick={()=>selected=index} onkeydown={event=>key(event,index)}>{labels[index]}</button>
     {/each}
@@ -43,12 +43,9 @@
 </div>
 
 <style>
-  .signature-tabs{display:flex;align-items:stretch;gap:8px;height:var(--control);min-height:var(--control);
-    box-shadow:inset 0 -1px var(--line);margin:8px 0 12px;min-width:0}
-  .tabs{display:flex;align-items:stretch;gap:2px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden}
-  .tabs button[role=tab]{height:var(--control);min-height:var(--control);padding:4px 10px;border:0;
-    border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--sub);white-space:nowrap}
-  .tabs button[role=tab]:hover{color:var(--accent)}
-  .tabs button[role=tab][aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);background:var(--active)}
+  .signature-tabs{display:flex;align-items:stretch;gap:var(--space-2);height:var(--control);min-height:var(--control);
+    margin:var(--space-2) 0 var(--space-3);min-width:0}
+  .tabs{flex:1;min-width:0}
+  .tabs button[role=tab]{height:var(--control);min-height:var(--control);padding:4px 10px}
   .add{height:var(--control);min-height:var(--control);flex:none;align-self:stretch}
 </style>

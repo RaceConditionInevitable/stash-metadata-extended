@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/svelte-vite'
+import { expect, within } from 'storybook/test'
 
 import Notice from './Notice.svelte'
 
@@ -32,7 +33,11 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Loading: Story = {}
+export const Loading: Story = {
+  play: async ({ canvasElement }) => {
+    expect(within(canvasElement).getByRole('status').textContent).toBe('Loading scenes…')
+  },
+}
 
 export const Empty: Story = {
   args: { kind: 'empty', message: 'No scenes match the current filters.' },
@@ -57,6 +62,12 @@ export const Error: Story = {
     retry: () => {},
     dismiss: () => {},
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.getByRole('alert').textContent).toBe('Scene save could not be verified. Review before retrying.')
+    expect(canvas.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(canvas.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+  },
 }
 
 export const Partial: Story = {
@@ -72,6 +83,11 @@ export const Success: Story = {
     kind: 'success',
     message: 'Scene saved and verified.',
     dismiss: () => {},
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.getByRole('status').textContent).toBe('Scene saved and verified.')
+    expect(canvas.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
   },
 }
 

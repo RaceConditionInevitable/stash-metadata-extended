@@ -130,9 +130,9 @@
     {#snippet filters()}
       {#if folders}
         <p>Browse all tags below a category, including secondary links.</p>
-        <a href={all}>Filter All Tags by subtree →</a>
+        <a class="smx-action-link" href={all}>Filter All Tags by subtree →</a>
       {:else}
-        <label>Category subtree
+        <label class="smx-field"><span class="smx-label">Category subtree</span>
           <select bind:value={current.draft}>
             <option value="">All categories</option>
             <option value="uncategorized">Uncategorized</option>
@@ -149,25 +149,25 @@
       {#if inspected}
         {@const row=inspected}
         <Picture src={row.src} fallback={{kind:'tag',id:folders?'category/'+row.id:row.id}}/>
-        <h2>{row.title}</h2><p>{row.meta}</p><p>{row.description}</p>
-        <a class="action" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
-        <a class="action" href={row.href} onclick={()=>remember(row)}>Open details →</a>
+        <h2 class="smx-section-title">{row.title}</h2><p class="smx-meta">{row.meta}</p><p>{row.description}</p>
+        <a class="smx-button-link" href={folders?withOrigin(editCategory(row.id),route):withOrigin(edit(row.id),route)}>Edit {folders?'category':'tag'}</a>
+        <a class="smx-button-link" href={row.href} onclick={()=>remember(row)}>Open details →</a>
       {:else}<Notice kind="empty" message="No matching items."/>{/if}
     {/snippet}
     {#if current}
-      <section>
+      <section class="smx-page">
         <div class="bar">
-          <h1 tabindex="-1" bind:this={heading}>{title}</h1>
-          <small>{items.length} items</small>
-          <a href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
-          {#if !tree}<a href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
-          {#if route===all}<a href={mappings}>Catalog mappings</a>{/if}
-          <div class="actions">
-            {#if node}<a class="action" href={withOrigin(editCategory(node.id),route)}>Edit category</a>{/if}
+          <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{title}</h1>
+          <small class="smx-meta smx-numeric">{items.length} items</small>
+          <a class="smx-action-link" href={tree?all:categories}>{tree?'All Tags':'Categories'}</a>
+          {#if !tree}<a class="smx-action-link" href={bulk?all:unclassified}>{bulk?'All Tags':'Uncategorized tags'}</a>{/if}
+          {#if route===all}<a class="smx-action-link" href={mappings}>Catalog mappings</a>{/if}
+          <div class="actions smx-actions">
+            {#if node}<a class="smx-button-link" href={withOrigin(editCategory(node.id),route)}>Edit category</a>{/if}
             {#if folders}
-              <a class="action add" href={withOrigin(manage,route)}><span aria-hidden="true">+ </span>Add category</a>
+              <a class="smx-button-link smx-button-link--primary" href={withOrigin(manage,route)}><span aria-hidden="true">+ </span>Add category</a>
             {:else}
-              <a class="action add" href={withOrigin(addTag,route)}><span aria-hidden="true">+ </span>Add tag</a>
+              <a class="smx-button-link smx-button-link--primary" href={withOrigin(addTag,route)}><span aria-hidden="true">+ </span>Add tag</a>
             {/if}
           </div>
         </div>
@@ -175,7 +175,7 @@
           <Breadcrumbs ancestors={[{label:'Categories',href:categories},...trail.slice(0,-1).map(c=>({label:c.label,href:category(c.id)}))]} current={node.label}/>
           <p>{node.description} · {index.members.get(node.id)?.size} distinct tags</p>
           {#if node.secondary.length}<p>Also under
-            {#each node.secondary as id}<a href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
+            {#each node.secondary as id}<a class="smx-action-link" href={category(id)}>{index.byId.get(id)?.label}</a> {/each}
           </p>{/if}
         {/if}
         <Toolbar label={title} bind:search={current.search} bind:sort={current.sort} bind:paged={current.paged}
@@ -236,15 +236,11 @@
 </div>
 
 <style>
-  section { padding:var(--margin) }
-  .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px }
+  .bar { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; margin-bottom:var(--space-3) }
   .bar h1 { margin-right:4px }
-  .action { display:inline-block; text-decoration:none; padding:6px 10px; border:1px solid var(--edge); border-radius:var(--radius) }
-  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto }
-  .add { background:var(--active); border-color:var(--accent) }
+  .actions { margin-left:auto }
   small,p { color:var(--sub) }
-  label,fieldset { display:grid; min-width:0; gap:8px; margin:0 0 12px }
-  fieldset { border:1px solid var(--line); padding:12px; max-width:760px }
-  .bar+fieldset { margin-top:12px }
+  fieldset { display:grid; min-width:0; gap:var(--space-2); margin:0 0 var(--space-3); border:var(--border-width) solid var(--line); padding:var(--space-3); max-width:760px }
+  .bar+fieldset { margin-top:var(--space-3) }
   @media(max-width:700px){.actions { margin-left:0 }}
 </style>

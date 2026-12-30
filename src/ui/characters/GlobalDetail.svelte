@@ -127,9 +127,31 @@
   }
   function message(error:unknown) {return error instanceof Error&&error.name!=='ZodError'?error.message:'Cannot verify global character data.'}
 </script>
-<section>
-  <Breadcrumbs ancestors={[{label:'Characters',href:'#characters',back:fromLibrary}]} current={person?.name??'Global character'}/>
-  <h1 tabindex="-1" bind:this={heading}>{person?.name??'Global character'}</h1>
+<section class="smx-page">
+  <header class="smx-page-head">
+    <div class="title-block">
+      <Breadcrumbs ancestors={[{label:'Characters',href:'#characters',back:fromLibrary}]} current={person?.name??'Global character'}/>
+      <h1 tabindex="-1" bind:this={heading} class="smx-page-title">{person?.name??'Global character'}</h1>
+    </div>
+    {#if person}
+      {#if draft&&!extensionError}
+        {#if proposal}
+          <div class="smx-actions">
+            <button type="button" disabled={busy} onclick={()=>proposal=undefined}>Back to editing</button>
+            <button type="button" data-primary disabled={busy||!compare.length} onclick={save}>Save global character</button>
+          </div>
+        {:else}
+          <div class="smx-actions">
+            <button type="button" disabled={busy} onclick={()=>{start(person!);choosing=false;error=''}}>Discard global edits</button>
+            <a class="smx-button-link" href={performerLink(id)}>Global profile</a>
+            <button type="button" data-primary disabled={busy||!dirty} onclick={review}>Review global changes</button>
+          </div>
+        {/if}
+      {:else if !extensionError}
+        <div class="smx-actions"><a class="smx-button-link" href={performerLink(id,true)}>Edit global character</a></div>
+      {/if}
+    {/if}
+  </header>
   {#if error}<Notice kind="error" message={error} retry={!person?load:undefined}/>{/if}
   {#if success}<Notice kind="success" message={success}/>{/if}
   {#if extensionError}<Notice kind="error" message={extensionError}/>{/if}
@@ -138,86 +160,92 @@
   {:else if person}
     <div class="detail">
       <GlobalCard {person}/>
-      <div>
-        <p>Global character · Native performer #{person.id}</p>
+      <div class="detail-copy">
+        <p class="smx-meta">Global character · Native performer #{person.id}</p>
         {#if draft&&!extensionError}
-          <p>Edits here update the native performer in Classic Stash and every scene. Scene occurrences and reviews are stored separately.</p>
+          <p class="smx-meta">Edits here update the native performer in Classic Stash and every scene. Scene occurrences and reviews are stored separately.</p>
           <fieldset disabled={busy}>
             {#if proposal}
               <h2 tabindex="-1" bind:this={reviewHeading}>Review global character changes</h2>
               <Review changes={compare}/>
               {#if image}<img src={image} alt="Proposed global portrait"/>{/if}
-              <div class="row"><button onclick={()=>proposal=undefined}>Back to editing</button>
-                <button data-primary disabled={!compare.length} onclick={save}>Save global character</button></div>
             {:else}
               <ProfileFields bind:value={draft}/>
-              <label>Replace global portrait <input type="file" accept="image/*" onchange={e=>void upload(e.currentTarget.files?.[0])}/></label>
-              {#if image}<button onclick={()=>image=undefined}>Discard proposed portrait</button>{/if}
-              <h3>General character tags</h3>
-              <div class="row">{#each tags as tag (tag.id)}<TagChip label={tag.name} pressed toggle={()=>tags=tags.filter(t=>t.id!==tag.id)}/>{/each}</div>
-              <button onclick={()=>choosing=!choosing}>{choosing?'Close tag picker':'Choose general tags'}</button>
+              <label class="smx-field"><span class="smx-label">Replace global portrait</span>
+                <input type="file" accept="image/*" onchange={e=>void upload(e.currentTarget.files?.[0])}/></label>
+              {#if image}<button type="button" onclick={()=>image=undefined}>Discard proposed portrait</button>{/if}
+              <h3 class="smx-subheading">General character tags</h3>
+              <div class="smx-actions">{#each tags as tag (tag.id)}<TagChip label={tag.name} pressed toggle={()=>tags=tags.filter(t=>t.id!==tag.id)}/>{/each}</div>
+              <button type="button" onclick={()=>choosing=!choosing}>{choosing?'Close tag picker':'Choose general tags'}</button>
               {#if choosing}<Choices kind="tags" bind:selected={tags}/>{/if}
-              <div class="row"><button onclick={()=>{start(person!);choosing=false;error=''}}>Discard global edits</button>
-                <a href={performerLink(id)}>Global profile</a><button data-primary disabled={!dirty} onclick={review}>Review global changes</button></div>
             {/if}
           </fieldset>
         {:else}
-          {#if !extensionError}<a href={performerLink(id,true)}>Edit global character</a>{/if}
           <dl><dt>Aliases</dt><dd>{person.alias_list.join(' · ')||'None'}</dd>
             <dt>Gender</dt><dd>{genderLabel(person.gender)}</dd>
             <dt>Description</dt><dd>{person.details||'None'}</dd></dl>
-          <h3>General character tags</h3>
-          <div class="row">{#each person.tags as tag (tag.id)}<TagChip label={tag.name}/>{:else}<span>None</span>{/each}</div>
+          <h3 class="smx-subheading">General character tags</h3>
+          <div class="smx-actions">{#each person.tags as tag (tag.id)}<TagChip label={tag.name}/>{:else}<span class="smx-meta">None</span>{/each}</div>
         {/if}
       </div>
     </div>
     <h2>Scenes and appearances</h2>
-    <p>{person.scene_count} native scenes
+    <p class="smx-meta">{person.scene_count} native scenes
       {#if occurrences} · {occurrences.length}{skipped.length?'+':''} recorded occurrences · {occurrences.reduce((total,o)=>total+o.variants.length,0)}{skipped.length?'+':''} recorded appearances{/if}
     </p>
     {#if occurrenceError}<Notice kind="partial" message={occurrenceError}/>{/if}
     {#if skipped.length}
-      <details><summary>Some scenes could not be included ({skipped.length})</summary>
-        {#each skipped as scene}<a href={'#scenes/'+scene}>Scene #{scene}</a> {/each}
+      <details class="smx-disclosure"><summary>Some scenes could not be included ({skipped.length})</summary>
+        {#each skipped as scene}<a class="smx-action-link" href={'#scenes/'+scene}>Scene #{scene}</a> {/each}
       </details>
     {/if}
     {#if !occurrences&&!occurrenceError}<Notice kind="loading" message="Reading scene occurrences…"/>{/if}
     {#each occurrences??[] as occurrence (occurrence.scene+'/'+occurrence.character.id)}
       <article class="occurrence">
-        <h3><a href={characterLink(occurrence.scene,occurrence.character.id)}>{occurrence.title} · Open occurrence</a></h3>
-        <p>{occurrence.person?'Identified occurrence':'Native scene link missing'} · {occurrence.facts} confirmed assignments</p>
-        <div class="row">{#each occurrence.variants as look,index (look.id)}
-          <a href={characterLink(occurrence.scene,occurrence.character.id,look.id)}>{look.label}{occurrence.variants.some(other=>other.id!==look.id&&other.label===look.label)?` · ${index+1}`:''}</a>
+        <h3><a class="smx-action-link" href={characterLink(occurrence.scene,occurrence.character.id)}>{occurrence.title} · Open occurrence</a></h3>
+        <p class="smx-meta">{occurrence.person?'Identified occurrence':'Native scene link missing'} · {occurrence.facts} confirmed assignments</p>
+        <div class="smx-actions">{#each occurrence.variants as look,index (look.id)}
+          <a class="smx-action-link" href={characterLink(occurrence.scene,occurrence.character.id,look.id)}>{look.label}{occurrence.variants.some(other=>other.id!==look.id&&other.label===look.label)?` · ${index+1}`:''}</a>
         {/each}</div>
-        <button onclick={()=>inspect(occurrence.scene,occurrence.character.id)}>Inspect contextual assignments</button>
+        <button type="button" onclick={()=>inspect(occurrence.scene,occurrence.character.id)}>Inspect contextual assignments</button>
       </article>
     {/each}
     {#each nativeOnly as scene (scene.id)}
-      <article class="occurrence"><a href={'#scenes/'+scene.id}>{scene.title}</a> · {skipped.includes(scene.id)?'Context unavailable':'Native association · no recorded occurrence'}
-        <button onclick={()=>inspect(scene.id)}>Inspect contextual assignments</button>
+      <article class="occurrence"><a class="smx-action-link" href={'#scenes/'+scene.id}>{scene.title}</a> · <span class="smx-meta">{skipped.includes(scene.id)?'Context unavailable':'Native association · no recorded occurrence'}</span>
+        <button type="button" onclick={()=>inspect(scene.id)}>Inspect contextual assignments</button>
       </article>
     {/each}
     {#each factsOnly as scene (scene.id)}
-      <article class="occurrence"><a href={'#scenes/'+scene.id}>{scene.title}</a> · {scene.count} global-participant assignments · no recorded occurrence
-        <button onclick={()=>inspect(scene.id)}>Inspect contextual assignments</button>
+      <article class="occurrence"><a class="smx-action-link" href={'#scenes/'+scene.id}>{scene.title}</a> · <span class="smx-meta">{scene.count} global-participant assignments · no recorded occurrence</span>
+        <button type="button" onclick={()=>inspect(scene.id)}>Inspect contextual assignments</button>
       </article>
     {/each}
-    {#if occurrences&&!occurrences.length&&!nativeOnly.length&&!factsOnly.length}<p>No scene associations or occurrences.</p>{/if}
+    {#if occurrences&&!occurrences.length&&!nativeOnly.length&&!factsOnly.length}<p class="smx-meta">No scene associations or occurrences.</p>{/if}
     {#if inspection}
       {#key inspection.row.id}
-        <section class="occurrence" aria-label="Contextual assignments">
-          <h3>Contextual assignments · Scene #{inspection.row.id}</h3>
+        <section class="occurrence smx-section" aria-label="Contextual assignments">
+          <h2>Contextual assignments · Scene #{inspection.row.id}</h2>
           <Facts row={inspection.row} character={inspection.occurrence} performer={id}/>
-          <button onclick={()=>inspection=undefined}>Close contextual assignments</button>
+          <button type="button" onclick={()=>inspection=undefined}>Close contextual assignments</button>
         </section>
       {/key}
     {/if}
   {/if}
 </section>
 <style>
-  section{padding:var(--margin)}section h2{margin-top:16px}.detail{display:grid;grid-template-columns:minmax(125px,220px) minmax(0,1fr);gap:20px}
-  .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.occurrence{border-top:1px solid var(--line);padding:10px 0}
-  fieldset{display:grid;gap:8px;border:0;padding:0;min-width:0;max-width:640px}img{max-width:180px}dt,p{color:var(--sub)}
-  dd{margin:0 0 8px;white-space:pre-wrap}a{color:var(--accent)}
+  .title-block{display:grid;gap:var(--space-1)}
+  .detail{display:grid;grid-template-columns:minmax(125px,220px) minmax(0,1fr);gap:20px}
+  .detail-copy{display:grid;gap:var(--space-2);min-width:0}
+  .detail-copy :global(.smx-actions){margin:6px 0}
+  .occurrence{display:grid;gap:var(--space-1);border-top:var(--border-width) solid var(--line);padding:10px 0}
+  .occurrence h3{margin:0}
+  .occurrence p{margin:0}
+  .occurrence > button{justify-self:start}
+  .occurrence :global(.smx-actions){margin:0}
+  fieldset{display:grid;gap:var(--space-2);border:0;padding:0;min-width:0;max-width:640px}
+  img{max-width:180px}
+  dt{color:var(--sub)}
+  dd{margin:0 0 var(--space-2);white-space:pre-wrap}
+  h2{margin-top:var(--space-4)}
   @media(max-width:550px){.detail{grid-template-columns:1fr}.detail>:global(article){max-width:175px}}
 </style>

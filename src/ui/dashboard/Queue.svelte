@@ -584,16 +584,16 @@
     !queueProfileMissing&&!draftDirty&&!editConflict&&!(scanDone&&!byId.has(queueCurrent(queue)!)))
 </script>
 
-<section class="workspace">
-  <header>
-    <h1 tabindex="-1">Tagging queue</h1>
-    <div class="controls">
-      <button data-primary disabled={!canResume||busy} onclick={resumeFromHeader}>Resume tagging</button>
-      <a href={'#dashboard?'+new URLSearchParams({profile})}>Dashboard</a>
-      <button disabled={queueLoading||configLoading||busy} onclick={()=>void refreshBase()}>Refresh</button>
+<section class="workspace smx-page">
+  <header class="smx-page-head">
+    <h1 tabindex="-1" class="smx-page-title">Tagging queue</h1>
+    <div class="controls smx-actions">
+      <button type="button" data-primary disabled={!canResume||busy} onclick={resumeFromHeader}>Resume tagging</button>
+      <a class="smx-action-link" href={'#dashboard?'+new URLSearchParams({profile})}>Dashboard</a>
+      <button type="button" disabled={queueLoading||configLoading||busy} onclick={()=>void refreshBase()}>Refresh</button>
     </div>
   </header>
-  <button class="jump" onclick={focusActiveQueue}>Jump to Active queue</button>
+  <button type="button" class="jump" onclick={focusActiveQueue}>Jump to Active queue</button>
   {#if queueLoading&&!queueLoaded}<Notice kind="loading" message="Reading the saved queue…"/>{/if}
   {#if queueError}<Notice kind="error" message={'Saved queue unavailable: '+queueError} retry={()=>void refreshBase()}/>{/if}
   {#if configLoading&&!configLoaded}<Notice kind="loading" message="Reading profiles…"/>{/if}
@@ -602,9 +602,9 @@
   {#if queueNotice}<Notice kind={queueNotice.kind} message={queueNotice.message} dismiss={()=>queueNotice=undefined}/>{/if}
 
   <div class="queue-grid">
-    <section class="region available" aria-labelledby="available-work-heading">
+    <section class="region smx-section available" aria-labelledby="available-work-heading">
       <div class="region-head">
-        <h2 id="available-work-heading">Available work</h2>
+        <h2 id="available-work-heading" class="smx-section-title">Available work</h2>
         <div class="controls">
           <label>Available profile
             <select aria-label="Profile" value={profile} disabled={!profilesReady||busy}
@@ -646,21 +646,21 @@
           <Notice kind="partial" message="Save or discard staged Active queue changes before appending or replacing."/>
         {/if}
         {#if workSelectedUnique.length}
-          <div class="selection-tray" aria-label="Local queue selection">
+          <div class="selection-tray smx-panel" aria-label="Local queue selection">
             <strong>{workSelectedUnique.length} selected for queue</strong>
             <span>{workSelectedUnique.slice(0,4).map(rowTitle).join(', ')}{workSelectedUnique.length>4?` +${workSelectedUnique.length-4} more`:''}</span>
             {#if queue?.ids.length}
               <button disabled={busy||!profilesReady||!!draftDirty||!!editConflict||!appendAdditions.length||!appendCapacityOk||queueProfileMissing} onclick={()=>openQueueAction('append')}>Append selected</button>
               <button disabled={busy||!profilesReady||!!draftDirty||!!editConflict||!replaceCapacityOk} onclick={()=>openQueueAction('replace')}>Replace queue</button>
-              <small>{appendAdditions.length} new · existing {labelFor(queue.profile)} queue unchanged by append</small>
+              <small class="smx-meta">{appendAdditions.length} new · existing {labelFor(queue.profile)} queue unchanged by append</small>
             {:else if queue}
               <button disabled={busy||!profilesReady||!!draftDirty||!!editConflict||!replaceCapacityOk} onclick={()=>openQueueAction('start')}>Start queue</button>
-              <small>Starts with {labelFor(profile)}</small>
+              <small class="smx-meta">Starts with {labelFor(profile)}</small>
             {:else}
-              <small>Saved queue unavailable. Refresh before changing it.</small>
+              <small class="smx-meta">Saved queue unavailable. Refresh before changing it.</small>
             {/if}
             {#if queue&&queue.ids.length+appendAdditions.length>queueLimit}
-              <small>Appending would exceed the 20,000 scene queue limit.</small>
+              <small class="smx-meta">Appending would exceed the 20,000 scene queue limit.</small>
             {/if}
           </div>
         {/if}
@@ -677,22 +677,22 @@
               <label class="check"><input type="checkbox" aria-label={'Select '+row.title+' for queue'}
                 checked={workSelected.includes(row.id)} disabled={busy||!queue||draftDirty||!!editConflict}
                 onchange={event=>toggleWork(row.id)}/></label>
-              <div class="art"><img alt="" use:poster={{id:row.id,raw:row.screenshot}}/></div>
+              <div class="art smx-media-well smx-media-well--scene"><img alt="" use:poster={{id:row.id,raw:row.screenshot}}/></div>
               <div class="copy">
                 <strong>{row.title}</strong>
-                <small>{rowStatus(row)}</small>
-                {#if rowSecondary(row)}<small>{rowSecondary(row)}</small>{/if}
+                <small class="smx-meta">{rowStatus(row)}</small>
+                {#if rowSecondary(row)}<small class="smx-meta">{rowSecondary(row)}</small>{/if}
                 {#if row.summary?.pending.length}
-                  <details><summary>Incomplete contexts ({row.summary.pending.length})</summary>
+                  <details class="smx-disclosure"><summary>Incomplete contexts ({row.summary.pending.length})</summary>
                     <ul>{#each row.summary.pending as step}<li>{contextLabel(step.entity.type)} · {step.label} · {step.prompt}</li>{/each}</ul>
                   </details>
                 {/if}
               </div>
               <div class="row-actions">
-                {#if queued}<button disabled>Queued</button>
-                {:else if workSelected.includes(row.id)}<button aria-pressed="true" disabled={busy||draftDirty||!!editConflict} onclick={()=>toggleWork(row.id)}>Selected</button>
-                {:else}<button disabled={busy||!queue||draftDirty||!!editConflict||workSelected.length>=queueLimit} onclick={()=>addWork(row.id)}>+ Queue</button>{/if}
-                <button disabled={busy} onclick={()=>openAvailable(row.id)}>Open</button>
+                {#if queued}<button type="button" class="smx-button--compact" disabled>Queued</button>
+                {:else if workSelected.includes(row.id)}<button type="button" class="smx-button--compact" aria-pressed="true" disabled={busy||draftDirty||!!editConflict} onclick={()=>toggleWork(row.id)}>Selected</button>
+                {:else}<button type="button" class="smx-button--compact" disabled={busy||!queue||draftDirty||!!editConflict||workSelected.length>=queueLimit} onclick={()=>addWork(row.id)}>+ Queue</button>{/if}
+                <button type="button" class="smx-button--compact" disabled={busy} onclick={()=>openAvailable(row.id)}>Open</button>
               </div>
             </article>
           {:else}<Notice kind="empty" message="No scenes match this view."/>{/each}
@@ -707,10 +707,10 @@
       {/if}
     </section>
 
-    <section class="region active" aria-labelledby="active-queue-heading">
+    <section class="region smx-section active" aria-labelledby="active-queue-heading">
       <div class="region-head">
-        <h2 id="active-queue-heading" tabindex="-1" bind:this={activeHeading}>Active queue</h2>
-        <span>{queue?`${queue.ids.length} ${queue.ids.length===1?'scene':'scenes'} · ${labelFor(queue.profile)}`:'No saved queue loaded'}</span>
+        <h2 id="active-queue-heading" class="smx-section-title" tabindex="-1" bind:this={activeHeading}>Active queue</h2>
+        <span class="smx-meta">{queue?`${queue.ids.length} ${queue.ids.length===1?'scene':'scenes'} · ${labelFor(queue.profile)}`:'No saved queue loaded'}</span>
       </div>
       {#if queueProfileMissing&&queue}
         <Notice kind="conflict" message={`Saved queue profile “${labelFor(queue.profile)}” no longer exists. Resume, reorder and queue writes using it are blocked. Replace the queue from Available work with ${labelFor(profile)} to continue.`}/>
@@ -721,19 +721,19 @@
           <button data-primary disabled={busy} onclick={reapplyConflict}>Reapply staged changes</button>
           <button disabled={busy} onclick={discardDraft}>Discard staged changes</button>
         </div>
-        <details class="conflict-review" open>
+        <details class="conflict-review smx-panel smx-disclosure" open>
           <summary>Review staged order and removals</summary>
           <p>Staged order</p>
           <ol>{#each conflictOrder as title}<li>{title}</li>{/each}</ol>
           <p>Staged removals</p>
           {#if conflictRemoved.length}<ul>{#each conflictRemoved as id}<li>{rowTitle(id)}</li>{/each}</ul>
-          {:else}<small>None</small>{/if}
+          {:else}<small class="smx-meta">None</small>{/if}
         </details>
       {:else if draftDirty&&queue}
         <div class="controls">
           <button data-primary disabled={busy||queueProfileMissing} onclick={()=>void saveQueueDraft()}>Save queue changes</button>
           <button disabled={busy} onclick={discardDraft}>Discard</button>
-          <small>Unsaved order/removal changes</small>
+          <small class="smx-meta">Unsaved order/removal changes</small>
         </div>
       {/if}
       {#if editFailure}
@@ -762,27 +762,27 @@
             {@const title=item.row?.title??rowTitle(item.id)}
             {@const missing=rowMissing(item.id)}
             {@const isCurrent=item.current}
-            <article class="active-row" class:current={isCurrent} class:missing={missing}
+            <article class="active-row{isCurrent?' smx-current-step':''}" class:current={isCurrent} class:missing={missing}
               aria-current={isCurrent?'step':undefined} data-queue-id={item.id} data-queue-index={item.index}>
               <label class="check"><input type="checkbox"
                 aria-label={'Select '+title+' for Batch Organized'} checked={batchSelected.includes(item.id)}
                 disabled={busy||batchWorking||missing} onchange={event=>toggleBatch(item.id,event.currentTarget.checked)}/></label>
-              <span class="ordinal">{String(item.index+1).padStart(2,'0')}</span>
-              <div class="art"><img alt="" use:poster={{id:item.id,raw:item.row?.screenshot}}/></div>
+              <span class="ordinal smx-meta smx-numeric">{String(item.index+1).padStart(2,'0')}</span>
+              <div class="art smx-media-well smx-media-well--scene"><img alt="" use:poster={{id:item.id,raw:item.row?.screenshot}}/></div>
               <div class="copy">
                 <strong>{title}</strong>
-                <small>{item.position} · {activeProgressText(item.row)}</small>
+                <small class="smx-meta">{item.position} · {activeProgressText(item.row)}</small>
                 {#if isCurrent}<span class="current-marker">Current</span>{/if}
-                {#if missing}<small>Unavailable scene · remove explicitly or skip this cursor item</small>{/if}
+                {#if missing}<small class="smx-meta">Unavailable scene · remove explicitly or skip this cursor item</small>{/if}
                 {#if isCurrent&&missing}
                   <button disabled={busy||queueProfileMissing||draftDirty||!!editConflict} onclick={()=>void skipMissing()}>Skip unavailable</button>
                 {/if}
               </div>
               <div class="row-actions">
-                <button aria-label={'Move '+title+' up'} disabled={busy||item.index===0||queueProfileMissing||!!editConflict} onclick={()=>stageMove(item.index,-1)}>↑</button>
-                <button aria-label={'Move '+title+' down'} disabled={busy||item.index>=(activeQueue?.ids.length??1)-1||queueProfileMissing||!!editConflict} onclick={()=>stageMove(item.index,1)}>↓</button>
-                <button aria-label={'Remove '+title+' from queue'} disabled={busy||queueProfileMissing||!!editConflict} onclick={()=>stageRemove(item.index)}>Remove</button>
-                <button disabled={busy||!profilesReady||queueProfileMissing||draftDirty||!!editConflict||missing} onclick={()=>void openQueueIndex(item.index)}>Open</button>
+                <button type="button" class="smx-button--compact" aria-label={'Move '+title+' up'} disabled={busy||item.index===0||queueProfileMissing||!!editConflict} onclick={()=>stageMove(item.index,-1)}>↑</button>
+                <button type="button" class="smx-button--compact" aria-label={'Move '+title+' down'} disabled={busy||item.index>=(activeQueue?.ids.length??1)-1||queueProfileMissing||!!editConflict} onclick={()=>stageMove(item.index,1)}>↓</button>
+                <button type="button" class="smx-button--compact" aria-label={'Remove '+title+' from queue'} disabled={busy||queueProfileMissing||!!editConflict} onclick={()=>stageRemove(item.index)}>Remove</button>
+                <button type="button" class="smx-button--compact" disabled={busy||!profilesReady||queueProfileMissing||draftDirty||!!editConflict||missing} onclick={()=>void openQueueIndex(item.index)}>Open</button>
               </div>
             </article>
           {/each}
@@ -795,12 +795,12 @@
         <Notice kind="error" message="Saved queue unavailable."/>
       {/if}
 
-      <section class="batch-panel" aria-label="Batch Organized">
+      <section class="batch-panel smx-section" aria-label="Batch Organized">
         <div class="region-head">
-          <h2>Batch Organized</h2>
+          <h2 class="smx-section-title">Batch Organized</h2>
           <span>{batchSelected.length} active {batchSelected.length===1?'scene':'scenes'} selected for batch</span>
         </div>
-        <p class="hint">Applies only the native Organized field to explicit active-queue selections using per-scene read-back and review. It never saves queue order or review answers.</p>
+        <p class="smx-hint">Applies only the native Organized field to explicit active-queue selections using per-scene read-back and review. It never saves queue order or review answers.</p>
         <div class="controls">
           <label>Organized
             <select aria-label="Organized" bind:value={value} disabled={busy||batch.length>0}>
@@ -812,7 +812,7 @@
         </div>
         {#if batchWorking}<Notice kind="loading" message="Processing selected scenes…"/>{/if}
         {#each batch as item (item.id)}
-          <div class="batch-item">
+          <div class="batch-item smx-panel">
             <strong>{item.title}</strong>
             {#if item.status==='ready'&&item.review}
               <label class="batch-check"><input type="checkbox" checked={item.checked} disabled={busy||item.review.before===item.review.after}
@@ -843,7 +843,7 @@
     <p>{queueActionPreview.cursorNote}</p>
     <ol class="preview-list">
       {#each queueActionPreview.ids as id}
-        <li>{byId.get(id)?.title??('Scene #'+id)} <small>#{id}</small></li>
+        <li>{byId.get(id)?.title??('Scene #'+id)} <small class="smx-meta">#{id}</small></li>
       {/each}
     </ol>
   {/if}
@@ -853,56 +853,47 @@
 </Confirm>
 
 <style>
-  .workspace {padding:var(--margin);display:grid;gap:16px;min-width:0}
-  header,.controls,.region-head,.filter-note,.selection-tray,.failure {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .workspace {min-width:0}
+  header,.controls,.region-head,.filter-note,.selection-tray,.failure {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;min-width:0}
   header,.region-head {justify-content:space-between}
-  h1 {margin:0}
-  h2 {font-size:17px;margin:0}
-  a {color:var(--accent)}
   .jump {display:none;justify-self:start}
-  .queue-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,0.88fr);gap:24px;align-items:start;min-width:0}
-  .region {display:grid;gap:12px;min-width:0}
+  .queue-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,0.88fr);gap:var(--space-6);align-items:start;min-width:0}
+  .region {min-width:0}
   .available {padding-right:4px}
-  .active {border-left:1px solid var(--line);padding-left:20px}
-  .region-head>span,.filter-note,.hint,small {color:var(--sub);font-size:12px}
-  .filter-note {padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .active {border-left:var(--border-width) solid var(--line);padding-left:20px}
+  .filter-note {padding:var(--space-2) 0;border-top:var(--border-width) solid var(--line);border-bottom:var(--border-width) solid var(--line)}
   .filter-note>span:first-child {font-weight:600;color:var(--ink)}
-  .selection-tray {padding:10px;background:var(--panel);border:1px solid var(--line)}
   .selection-tray strong {min-width:0}
   .failure {align-items:flex-start}
   .failure :global(div) {flex:1 1 240px}
   .work-list,.active-list {display:grid;min-width:0}
-  .work-row,.active-row {display:grid;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-width:0}
+  .work-row,.active-row {display:grid;gap:10px;align-items:center;padding:10px 0;border-bottom:var(--border-width) solid var(--line);min-width:0}
   .work-row {grid-template-columns:auto 96px minmax(0,1fr) auto}
-  .active-row {grid-template-columns:auto auto 80px minmax(0,1fr) auto;padding:8px;border:1px solid transparent}
-  .active-row.current {background:var(--active);border-color:var(--accent)}
+  .active-row {grid-template-columns:auto auto 80px minmax(0,1fr) auto;padding:var(--space-2);border-style:solid;border-width:var(--border-width)}
+  .active-row:not(.smx-current-step):not(.missing) {border-color:transparent}
   .active-row.missing {border-style:dashed;border-color:var(--danger)}
   .check {display:grid;place-items:center;min-width:24px;min-height:32px;cursor:pointer}
-  .art {aspect-ratio:16/9;background:var(--raised);overflow:hidden;min-width:0}
-  .art img {width:100%;height:100%;object-fit:contain;display:block}
+  .art {min-width:0}
   .copy {display:grid;gap:2px;min-width:0}
   .copy strong {font-weight:600;overflow-wrap:anywhere}
   .copy small {overflow-wrap:anywhere}
   .copy button {justify-self:start}
-  .ordinal {font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-  .current-marker {justify-self:start;padding:1px 6px;background:var(--accent);color:var(--bg);font-size:11px;font-weight:700}
-  .row-actions {display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:0}
-  .row-actions button {font-size:12px;padding-inline:7px}
+  .current-marker {justify-self:start;padding:1px 6px;background:var(--accent);color:var(--bg);font-size:var(--text-micro);line-height:var(--leading-micro);font-weight:700}
+  .row-actions {display:flex;flex-wrap:wrap;gap:var(--space-1);justify-content:flex-end;min-width:0}
   .pager {justify-content:space-between}
-  .pager span {color:var(--sub);font-size:12px}
-  details {font-size:12px;color:var(--sub)}
-  details summary {cursor:pointer;min-height:24px;padding:2px 0}
-  details ul,details ol {margin:4px 0;padding-left:20px}
-  .conflict-review {padding:8px;background:var(--panel);border:1px solid var(--line)}
-  .batch-panel {display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px;min-width:0}
-  .batch-item {display:grid;gap:8px;padding:10px;background:var(--panel);border:1px solid var(--line);min-width:0}
+  .pager span {color:var(--sub);font-size:var(--text-meta)}
+  details {font-size:var(--text-meta);color:var(--sub)}
+  details summary {min-height:24px;padding:2px 0}
+  details ul,details ol {margin:var(--space-1) 0;padding-left:20px}
+  .batch-panel {border-top:var(--border-width) solid var(--line);padding-top:14px}
+  .batch-item {display:grid;gap:var(--space-2)}
   .batch-check {display:flex;align-items:center;gap:6px;margin:0}
   .batch-check input {margin:0}
   .preview-list {max-height:260px;overflow:auto;padding-left:24px}
   .preview-list li {overflow-wrap:anywhere;margin:2px 0}
   @media(max-width:960px){
     .queue-grid {grid-template-columns:minmax(0,1fr)}
-    .active {border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:16px}
+    .active {border-left:0;border-top:var(--border-width) solid var(--line);padding-left:0;padding-top:var(--space-4)}
     .jump {display:inline-flex}
   }
   @media(max-width:560px){

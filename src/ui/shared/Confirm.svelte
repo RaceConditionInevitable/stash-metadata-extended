@@ -32,21 +32,20 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby={id} oncancel={event=>{event.preventDefault();finish(false)}}>
-  <h2 {id}>{title}</h2>
+  <header><h2 {id} class="smx-section-title">{title}</h2></header>
   {@render children?.()}
   <footer>
-    <button type="button" onclick={()=>finish(false)}>Cancel</button>
-    <button type="button" class:success={tone==='success'} class:danger={tone==='danger'}
+    <button type="button" class="smx-button--secondary" onclick={()=>finish(false)}>Cancel</button>
+    <button type="button"
+      class={tone==='success'?'smx-button--success':tone==='danger'?'smx-button--danger':''}
       data-primary={tone===undefined?true:undefined} disabled={blocked} onclick={()=>finish(true)}>{action}</button>
   </footer>
 </dialog>
 
 <style>
   dialog { width:min(28rem,80vw); box-sizing:border-box; background:var(--panel); color:var(--ink);
-    border:1px solid var(--line); border-radius:var(--radius); padding:16px; overflow-wrap:anywhere }
+    border:var(--border-width) solid var(--line); border-radius:var(--radius); padding:var(--space-4); overflow-wrap:anywhere }
   dialog::backdrop { background:var(--scrim) }
-  h2 { margin:0 0 1rem; font-size:18px }
-  footer { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; justify-content:end }
-  button.success{color:var(--success);border-color:var(--success);background:color-mix(in srgb,var(--success) 14%,var(--panel))}
-  button.danger{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,var(--panel))}
+  header { margin-bottom:var(--space-4) }
+  footer { margin-top:var(--space-4); display:flex; gap:var(--space-2); flex-wrap:wrap; justify-content:end }
 </style>

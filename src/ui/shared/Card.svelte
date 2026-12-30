@@ -23,7 +23,7 @@
 
 <article data-kind={variant} class:list class:selected>
   {#snippet content()}
-    <span class="picture">
+    <span class="picture smx-media-well">
       {#if source && source !== failed}
         <img src={source} alt="" loading="lazy" onerror={()=>failed=source ?? ''} />
       {:else if art}
@@ -55,21 +55,21 @@
 </article>
 
 <style>
-  article { --ratio:1; position:relative; min-width:0 }
-  [data-kind=scene],[data-kind=media] { --ratio:16/9 }
-  [data-kind=character],[data-kind=unknown],[data-kind=entity] { --ratio:2/3 }
+  article { --ratio:var(--ratio-square); position:relative; min-width:0 }
+  [data-kind=scene],[data-kind=media] { --ratio:var(--ratio-scene) }
+  [data-kind=character],[data-kind=unknown],[data-kind=entity] { --ratio:var(--ratio-portrait) }
   article .item,article[data-kind=scene] button.item,article[data-kind=character] button.item,article button.item[aria-pressed]:enabled {
     padding:0; border:0; border-radius:0; width:100%; display:block; text-align:left;
     background:none; color:var(--ink); text-decoration:none; font-size:14px
   }
-  .picture { aspect-ratio:var(--ratio); display:grid; place-items:center; background:var(--raised);
-    color:var(--sub); font-size:12px; position:relative; overflow:hidden }
+  .picture { aspect-ratio:var(--ratio) }
   .picture :global(:is(svg,img)) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
   .badge {position:absolute;top:4px;right:4px;max-width:calc(100% - 8px);padding:2px 5px;background:var(--caption);color:var(--white);font-size:11px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
   time,.mark,article button.check { position:absolute; color:var(--white); background:var(--caption); font-size:12px;
     font-variant-numeric:tabular-nums; padding:2px 6px }
   time { right:6px; bottom:6px }
   .mark,article button.check { top:4px; left:4px; min-width:28px; min-height:28px; font-size:16px; text-align:center }
+  article button.check[aria-pressed=true]:enabled { background:var(--caption); color:var(--white); border-color:transparent }
   .mark { pointer-events:none; background:var(--accent); color:var(--bg) }
   .copy { display:block; min-width:0; padding-top:4px }
   b,small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -79,7 +79,7 @@
   .selected .picture,article:has(.item:is(a,button):hover) .picture { outline:2px solid var(--accent); outline-offset:-2px }
   .selected b,.item:hover b { color:var(--accent) }
   article.list .item,article.list[data-kind=scene] button.item,article.list[data-kind=character] button.item { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:4px 0 }
-  .list .picture { height:64px; flex:none }
+  .list .picture { height:var(--media-list); flex:none }
   .list .copy { padding:0 }
   @media(hover:hover) { article:not(:hover,:focus-within,.selected) .check { opacity:0 } }
   @media(pointer:coarse) { article button.check { min-height:40px; min-width:40px } }

@@ -5,7 +5,7 @@
 </script>
 
 {#if toggle}
-  <button type="button" class="chip" aria-pressed={!!pressed} {disabled} onclick={toggle}>
+  <button type="button" class="chip smx-button--compact" aria-pressed={!!pressed} {disabled} onclick={toggle}>
     <span aria-hidden="true">{pressed?'✓':'+'}</span> {label}
   </button>
 {:else}
@@ -13,7 +13,6 @@
 {/if}
 
 <style>
-  .chip { display:inline-flex; align-items:center; gap:4px; border-radius:var(--radius); font-size:12px; overflow-wrap:anywhere }
-  span.chip { padding:2px 6px 2px 2px; background:var(--raised); border:1px solid var(--line); color:var(--ink) }
-  button.chip[aria-pressed=true] { background:var(--active); color:var(--accent); border-color:currentColor }
+  .chip { display:inline-flex; align-items:center; gap:var(--space-1); border-radius:var(--radius); font-size:var(--text-meta); line-height:var(--leading-meta); overflow-wrap:anywhere }
+  span.chip { padding:2px 6px 2px 2px; background:var(--raised); border:var(--border-width) solid var(--line); color:var(--ink) }
 </style>

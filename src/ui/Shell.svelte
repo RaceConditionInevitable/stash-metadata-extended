@@ -152,7 +152,7 @@
 
 <Theme mode={theme} density={density}>
   <header>
-    <button class="toggle" bind:this={toggle} aria-label="Toggle navigation" aria-expanded={open}
+    <button type="button" class="toggle smx-icon-button" bind:this={toggle} aria-label="Toggle navigation" aria-expanded={open}
       aria-controls="sections" onclick={toggleNav} title="Toggle navigation">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
     </button>
@@ -169,7 +169,7 @@
       </select>
       <select aria-label="Colour scheme" value={theme} onchange={event=>previewTheme=event.currentTarget.value as 'dark'|'light'}><option value="dark">Graphite</option><option value="light">Light</option></select>
     {/if}
-    <a class="classic" href="../../../">Classic Stash <span aria-hidden="true">↗</span></a>
+    <a class="classic smx-button-link" href="../../../">Classic Stash <span aria-hidden="true">↗</span></a>
   </header>
   {#if compact && drawer}
     <button class="backdrop" aria-label="Close navigation" onclick={toggleNav}></button>
@@ -177,9 +177,9 @@
   <nav aria-label="SMX" id="sections" bind:this={nav} class:open>
     {#each groups as group}
       <div role="group" aria-label={group.label}>
-        {#if open}<small>{group.label}</small>{/if}
+        {#if open}<small class="smx-eyebrow">{group.label}</small>{/if}
         {#each group.items as route (route.id)}
-          <a href={"#" + route.id} title={route.title} aria-label={route.title}
+          <a class="smx-nav-item" href={"#" + route.id} title={route.title} aria-label={route.title}
             onclick={()=>{if (drawer) {drawer=false;toggle.focus()}}}
             aria-current={current.id === route.id ? "page" : undefined}>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d={route.icon}/></svg>
@@ -235,31 +235,26 @@
 <style>
   :global(body) { margin:0 }
   header,nav { position:fixed; background:var(--panel); z-index:6; color:var(--sub) }
-  header { inset:0 0 auto; display:flex; align-items:center; gap:12px; height:var(--bar);
-    border-bottom:1px solid var(--line); padding-right:12px; font-size:13px; z-index:7 }
-  header .toggle { border:0; width:var(--rail); display:grid; place-items:center; color:var(--sub) }
+  header { inset:0 0 auto; display:flex; align-items:center; gap:var(--space-3); height:var(--bar);
+    border-bottom:var(--border-width) solid var(--line); padding-right:var(--space-3);
+    font-size:var(--text-control); z-index:7 }
+  .toggle.smx-icon-button { border:0; border-radius:0; width:var(--rail); min-width:var(--rail); color:var(--sub) }
   strong { color:var(--accent); font-size:17px; letter-spacing:.04em; margin-left:-8px }
-  small { font-size:11px; text-transform:uppercase; letter-spacing:.06em }
   header small { margin-left:auto }
-  header .classic { margin-left:auto; padding:5px 10px; color:var(--ink); border:1px solid var(--edge);
-    border-radius:var(--radius); min-height:var(--control); display:flex; align-items:center; gap:6px }
+  .classic { margin-left:auto; gap:6px; padding:5px 10px }
   header select { max-width:160px }
   header select + .classic { margin-left:4px }
   nav { inset:var(--bar) auto 0 0; width:var(--rail); overflow-y:auto; overscroll-behavior:contain;
-    border-right:1px solid var(--line); font-size:13px }
+    border-right:var(--border-width) solid var(--line); font-size:var(--text-control) }
   nav.open { width:var(--expanded) }
-  nav div { padding:8px 0 }
-  nav div+div { border-top:1px solid var(--line) }
-  nav small { display:block; padding:4px 12px 8px }
-  a { text-decoration:none }
-  nav div a { display:flex; gap:10px; align-items:center; min-height:38px; padding:4px 10px; color:var(--sub);
-    border-left:3px solid transparent }
+  nav div { padding:var(--space-2) 0 }
+  nav div+div { border-top:var(--border-width) solid var(--line) }
+  nav small { display:block; padding:var(--space-1) var(--space-3) var(--space-2) }
+  nav div a { display:flex; gap:10px; align-items:center; min-height:38px; padding:4px 10px }
   nav:not(.open) a { justify-content:center; padding:0 3px 0 0 }
   nav:not(.open) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  nav div a:hover,header a:hover { background:var(--raised); color:var(--ink) }
-  nav div a[aria-current] { border-color:currentColor; color:var(--accent); background:var(--active) }
   nav a:focus-visible { outline-offset:-3px }
-  svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round }
+  svg { width:var(--icon); height:var(--icon); flex:none; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round }
   main { margin-left:var(--rail); padding-top:var(--bar); min-height:100dvh; overflow-wrap:anywhere }
   main.wide { margin-left:var(--expanded) }
   .pref-state,.pref-banner { padding:var(--margin) var(--margin) 0 }
@@ -269,11 +264,11 @@
     nav div a { min-height:44px }
     main,main.wide { margin-left:0 }
     .backdrop { position:fixed; inset:var(--bar) 0 0; width:100%; background:var(--scrim); border:0; z-index:5 }
-    header { gap:8px; padding-right:8px }
+    header { gap:var(--space-2); padding-right:var(--space-2) }
     header small { font-size:10px }
     header select { flex:1; max-width:180px }
-    header .classic { padding:4px; font-size:12px }
+    .classic { padding:4px; font-size:var(--text-meta) }
   }
   @media(max-width:850px) { header>span {display:none} }
-  @media(max-width:460px) { header small span { display:none } header .toggle { order:-1; width:40px } }
+  @media(max-width:460px) { header small span { display:none } header .toggle { order:-1; width:40px; min-width:40px } }
 </style>

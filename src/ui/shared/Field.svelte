@@ -5,18 +5,16 @@
   const id = $props.id()
 </script>
 
-<label for={id}>{label}</label>
-<input {id} bind:this={input} bind:value {disabled} {required} aria-invalid={!!error}
-  aria-describedby={error || hint ? id+'-note' : undefined} />
-{#if error || hint}
-  <small id={id+'-note'} class:invalid={error} role={error?'alert':undefined}>{error || hint}</small>
-{/if}
+<div class="smx-field field">
+  <label for={id} class="smx-label">{label}</label>
+  <input {id} bind:this={input} bind:value {disabled} {required} aria-invalid={!!error}
+    aria-describedby={error || hint ? id+'-note' : undefined} />
+  {#if error || hint}
+    <small id={id+'-note'} class={error ? 'smx-field-error' : 'smx-hint'} role={error?'alert':undefined}>{error || hint}</small>
+  {/if}
+</div>
 
 <style>
-  label,small { display:block; margin:.35rem 0 }
-  label { font-weight:600 }
+  .field { width:100% }
   input { width:100% }
-  small { color:var(--sub) }
-  .invalid { color:var(--danger) }
-  input[aria-invalid=true] { border-color:var(--danger) }
 </style>

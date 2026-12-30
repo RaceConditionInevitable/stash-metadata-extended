@@ -47,6 +47,15 @@ test('field links its label, hint and validation message',async()=>{
   expect(input.getAttribute('aria-describedby')).toBe(view.getByRole('alert').id)
 })
 
+test('field keeps hint and disabled reason associated with required input',async()=>{
+  const view=render(Field,{label:'Scene code',hint:'Read-only identifier from the source library.',required:true,disabled:true})
+  const input=view.getByLabelText('Scene code') as HTMLInputElement
+  expect(input.disabled).toBe(true)
+  expect(input.required).toBe(true)
+  expect(input.getAttribute('aria-invalid')).toBe('false')
+  expect(input.getAttribute('aria-describedby')).toBe(view.getByText('Read-only identifier from the source library.').id)
+})
+
 test('notices announce failure, retry and dismiss success',async()=>{
   const retry=vi.fn(), dismiss=vi.fn()
   const view=render(Notice,{kind:'error',message:'Failed',retry})
@@ -85,6 +94,24 @@ test('cancel restores the opener without confirming',async()=>{
   opener.remove()
   expect(cancel).toHaveBeenCalledOnce()
   expect(confirm).not.toHaveBeenCalled()
+})
+
+test('dialog cancel event dismisses without confirming and restores the opener',async()=>{
+  const confirm=vi.fn(), cancel=vi.fn()
+  const view=render(Confirm,{title:'Review',confirm,cancel})
+  const dialog=view.container.querySelector('dialog')!
+  dialog.showModal=()=>{dialog.open=true}
+  dialog.close=()=>{dialog.open=false}
+  const opener=document.createElement('button')
+  document.body.append(opener)
+  opener.focus()
+  view.component.show()
+  dialog.dispatchEvent(new Event('cancel',{cancelable:true}))
+  expect(dialog.open).toBe(false)
+  expect(document.activeElement).toBe(opener)
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(confirm).not.toHaveBeenCalled()
+  opener.remove()
 })
 
 test('dialog wraps focus in both directions and confirms once',async()=>{
